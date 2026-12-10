@@ -42,13 +42,13 @@ This document indexes planned and completed implementation milestones.
 
 ## Proposed engineering-validation roadmap — decouple regressions from milestone receipts
 
-**Priority:** High; schedule before the new UI/workbench regression surface expands substantially, ideally before or alongside M053. **State:** Unassigned candidate, not a ready milestone; no new number is reserved.
+**Status — 2026-12-10:** Historical proposal retained below for its concrete findings. Its high-priority sequencing and standalone infrastructure redesign are superseded by the owner-approved incremental strategy in `docs/PROJECT-GUIDANCE.md`. No standalone validation milestone is scheduled or required before architecture work. No new milestone number is reserved.
 
 **Observed problem:** M050's `m048-review-regression` requires a successful `m048-smoke --verify`, and M048's twelve receipts embed a repository-wide fingerprint. Unrelated source, documentation, or ledger edits can therefore force re-execution of predecessor acceptance shards, including native Raylib capture, without indicating an actual regression.
 
 **Target:** Preserve worthwhile M048/M050 behavior checks as maintained unit/integration tests with focused entry points. Retain milestone-completion evidence and approved human reviews as historical proof; later changes check affected current contracts, not the whole predecessor milestone. Make reusable test-receipt freshness depend on relevant inputs with a conservative fallback for unknown dependencies.
 
-**Proposed implementation sequence:**
+**Former proposed implementation sequence (candidate techniques, not an accepted plan):**
 
 1. Inventory M048/M050 validation by role: permanent behavior, bounded/native integration, historical completion proof, and unverified success assertions.
 2. Establish ordinary fast regression coverage and explicit native integration journeys for shared preview, review and input contracts.
@@ -58,7 +58,7 @@ This document indexes planned and completed implementation milestones.
 
 **Non-goals:** No reopening approved historical reviews, retroactive weakening of ready milestones, silent relaxation of current graphic prerequisites, or M053 workbench migration.
 
-**Research:** `docs/research/milestone-receipts-vs-regression-validation-2026-10-12.md` (non-authoritative). This roadmap records priority and desired outcome, not an executable contract.
+**Research:** `docs/research/milestone-receipts-vs-regression-validation-2026-10-12.md` (non-authoritative). This preserves the earlier proposal, not current priority or an executable contract.
 
 ## Next direction
 

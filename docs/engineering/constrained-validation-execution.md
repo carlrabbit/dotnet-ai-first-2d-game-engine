@@ -4,6 +4,10 @@
 
 This document is authoritative for choosing direct versus resumable validation execution, defining validation-suite shards, writing receipts, computing fingerprints, and establishing aggregate success.
 
+## Applicability
+
+The existing resumable suite interface and ADR-0028 remain operative for suites that use them. Do not infer a requirement to create a suite, receipt, evidence-case registry or acceptance-to-gate mapping for every new milestone. Plan focused direct checks where credible; use resumable infrastructure when execution constraints and the concrete value justify it. Changes to the existing suite contracts or implementation are separate explicitly scoped work. Do not claim aggregate success from stale or partial evidence.
+
 ## Execution modes
 
 Every aggregate validation suite declares one mode:
