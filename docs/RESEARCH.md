@@ -22,6 +22,10 @@ Research preserves evidence, reconstructed planning context, uncertainty, and re
 | Human review/workbench evolution | Current reconstructed rationale — 2026-10-14 | review authority/workbench architecture materially changes | HUMAN-REVIEW; simple review workbench; M048/M050 | `docs/research/human-review-and-workbench-evolution.md` |
 | Agent-oriented UI research context | Active research context — 2026-10-14 | M052/M053 implementation or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
 | Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; guide 0.9 planning/execution authority | `docs/research/planning-and-dogfood-lessons.md` |
+| Game product vision and scope | Current reconstructed product context — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
+| World/map/terrain/procedural authoring | Current planning context — 2026-12-10 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
+| Extensibility/gameplay authoring evolution | Current reconstructed rationale — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
+| Runtime/rendering/distribution evolution | Current reconstructed rationale — 2026-12-10 | renderer migration or production distribution is planned | render/platform/export authority | `docs/research/runtime-rendering-and-distribution-evolution.md` |
 | Early project summary | Historical / substantially superseded in detail | only when investigating early design intent | current project authority supersedes operative conclusions | `docs/research/agentic-2d-game-engine-project-summary.md` |
 
 ## Retrieval rule
@@ -32,6 +36,10 @@ Suggested starting points:
 
 - overall direction: `project-direction-and-roadmap.md`;
 - core engine rationale: `agentic-engine-design-evolution.md`;
+- game/product intent: `game-product-vision-and-scope.md`;
+- world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
+- extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;
+- runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
 - gameplay/simulation: `simulation-and-settlement-evolution.md`;
 - assets/workbench: `asset-authoring-and-workbench-evolution.md`;
 - future product work: `feature-roadmap-reconstruction.md`;
