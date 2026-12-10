@@ -8,24 +8,27 @@ Research preserves evidence, reconstructed planning context, uncertainty, and re
 
 ## Current research map
 
+The owner-directed game-led pivot supersedes previous forward-roadmap recommendations. Research remains non-authoritative; existing implementation contracts are not changed by this update.
+
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
-| Reconstructive adoption baseline | Current — 2026-12-10 | adoption scope expands or contradictory evidence appears | M051; project research boundary | `docs/research/reconstructive-adoption-baseline-2026-10.md` |
-| Project direction and track map | Current — 2026-12-10 | M049 or M053/M054 materially completes/changes direction; explicit roadmap reset | project thesis; agent-oriented UI direction; asset promotion authority | `docs/research/project-direction-and-roadmap.md` |
-| Simulation and settlement evolution | Current — 2026-10-12 | indirect-control, fidelity, population or core settlement semantics change | simulation/runtime/persistence authority; M032–M046 | `docs/research/simulation-and-settlement-evolution.md` |
-| Asset authoring/workbench evolution | Current — 2026-10-12 | M049, substantial M053 workbench migration, new media kinds, or promotion semantics change | M047–M050 asset authority | `docs/research/asset-authoring-and-workbench-evolution.md` |
-| Feature-roadmap reconstruction | Current historical roadmap — 2026-12-10 | M049 or M053/M054 completes; next product objective selected | M037 product shell; current project thesis and capability | `docs/research/feature-roadmap-reconstruction.md` |
+| Game-led engine pivot | Current owner direction — 2026-12-10 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |
+| Reconstructive adoption baseline | Historical baseline — 2026-12-10 | adoption scope expands or contradictory evidence appears | M051; project research boundary | `docs/research/reconstructive-adoption-baseline-2026-10.md` |
+| Project direction and track map | Reset — 2026-12-10 | game selection or major pivot decision; unfinished work reconciled | current thesis; existing operative contracts unchanged | `docs/research/project-direction-and-roadmap.md` |
+| Simulation and settlement evolution | Historical evidence; core scope reopened — 2026-12-10 | indirect-control, fidelity, population or core settlement semantics change | simulation/runtime/persistence authority; M032–M046 | `docs/research/simulation-and-settlement-evolution.md` |
+| Asset authoring/workbench evolution | Historical evidence; workflow redesign — 2026-12-10 | M049, substantial M053 workbench migration, new media kinds, or promotion semantics change | M047–M050 asset authority | `docs/research/asset-authoring-and-workbench-evolution.md` |
+| Feature-roadmap reconstruction | Historical roadmap; ordering superseded — 2026-12-10 | M049 or M053/M054 completes; next product objective selected | M037 product shell; current project thesis and capability | `docs/research/feature-roadmap-reconstruction.md` |
 | Architectural correction lessons | Current — 2026-10-12 | new subsystem intentionally changes authority/equivalence/publication patterns | runtime, persistence, fidelity, asset and UI authority | `docs/research/architectural-correction-lessons.md` |
-| Validation and human-review lessons | Current — 2026-10-12 | review framework, validation host, or guide execution model materially changes | AGENTS; validation tiers; human-review contracts | `docs/research/validation-and-human-review-lessons.md` |
+| Validation and human-review lessons | Historical evidence; validation reset — 2026-12-10 | review framework, validation host, or guide execution model materially changes | AGENTS; validation tiers; human-review contracts | `docs/research/validation-and-human-review-lessons.md` |
 | Platform and development context | Current — 2026-10-12 | platform epoch, renderer, remote-access, graphics or audio topology changes | platform verification; UI direction | `docs/research/platform-and-development-context.md` |
 | Agentic engine design evolution | Current reconstructed rationale — 2026-10-14 | project thesis, runtime/renderer authority, or provider role materially changes | project thesis; runtime/render/CLI authority | `docs/research/agentic-engine-design-evolution.md` |
-| Human review/workbench evolution | Current reconstructed rationale — 2026-10-14 | review authority/workbench architecture materially changes | HUMAN-REVIEW; simple review workbench; M048/M050 | `docs/research/human-review-and-workbench-evolution.md` |
-| Agent-oriented UI research context | M052 implemented; M053/M054 follow-on context — 2026-12-10 | M053 becomes current authority or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
+| Human review/workbench evolution | Historical evidence; tooling reconsidered — 2026-12-10 | review authority/workbench architecture materially changes | HUMAN-REVIEW; simple review workbench; M048/M050 | `docs/research/human-review-and-workbench-evolution.md` |
+| Agent-oriented UI research context | Historical evidence; GUI direction reopened — 2026-12-10 | M053 becomes current authority or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
 | Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; guide 0.9 planning/execution authority | `docs/research/planning-and-dogfood-lessons.md` |
-| Game product vision and scope | Current reconstructed product context — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
+| Game product vision and scope | Historical candidate; game portfolio reopened — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
 | World/map/terrain/procedural authoring | Current planning context — 2026-12-10 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
-| Extensibility/gameplay authoring evolution | Current reconstructed rationale — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
-| Runtime/rendering/distribution evolution | Current reconstructed rationale — 2026-12-10 | renderer migration or production distribution is planned | render/platform/export authority | `docs/research/runtime-rendering-and-distribution-evolution.md` |
+| Extensibility/gameplay authoring evolution | Historical evidence; core redesign — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
+| Runtime/rendering/distribution evolution | Historical evidence; renderer choice reopened — 2026-12-10 | renderer migration or production distribution is planned | render/platform/export authority | `docs/research/runtime-rendering-and-distribution-evolution.md` |
 | Early project summary | Historical / substantially superseded in detail | only when investigating early design intent | current project authority supersedes operative conclusions | `docs/research/agentic-2d-game-engine-project-summary.md` |
 
 ## Retrieval rule
@@ -34,7 +37,8 @@ Planning should load only research relevant to the current decision surface.
 
 Suggested starting points:
 
-- overall direction: `project-direction-and-roadmap.md`;
+- start with the current owner direction: `game-led-engine-pivot-2026-12-10.md`;
+- overall roadmap: `project-direction-and-roadmap.md`;
 - core engine rationale: `agentic-engine-design-evolution.md`;
 - game/product intent: `game-product-vision-and-scope.md`;
 - world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
@@ -44,7 +48,7 @@ Suggested starting points:
 - assets/workbench: `asset-authoring-and-workbench-evolution.md`;
 - future product work: `feature-roadmap-reconstruction.md`;
 - human review/workbenches: `human-review-and-workbench-evolution.md`;
-- active UI hypothesis/rationale: `agent-oriented-ui-research-context.md`;
+- previous UI hypothesis/rationale (under reassessment): `agent-oriented-ui-research-context.md`;
 - project-specific planning/dogfood methodology: `planning-and-dogfood-lessons.md`;
 - why prior corrective work mattered: `architectural-correction-lessons.md` and `validation-and-human-review-lessons.md`;
 - platform-sensitive planning: `platform-and-development-context.md`.

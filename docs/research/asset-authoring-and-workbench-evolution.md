@@ -1,5 +1,7 @@
 # Asset Authoring and Workbench Evolution — Reconstructed Planning Context
 
+> **Planning reset — 2026-12-10:** The existing asset-workbench approach is under redesign. Prior restrictive workflows and promotion/preview assumptions require re-evaluation; no individual asset contract is deleted or relaxed here. M049/M053-related forward priorities are not settled. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current reconstructed planning knowledge; non-authoritative.

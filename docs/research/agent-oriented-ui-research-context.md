@@ -1,5 +1,7 @@
 # Agent-Oriented UI Research Context — Conversation-Led Reconstruction
 
+> **Planning reset — 2026-12-10:** The current GUI requires major overhaul, and the prior workbench approach is too restrictive. Treat the M052–M054 research as historical evidence, not an instruction to continue that track. A separate local Blazor workbench is a candidate; in-game UI remains open. M053's historical open-PR status below is not current verified status. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current research context; non-authoritative.

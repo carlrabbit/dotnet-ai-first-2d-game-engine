@@ -1,0 +1,121 @@
+# Game-led engine pivot — 2026-12-10
+
+## Status and scope
+
+Current owner-directed **planning direction**; non-authoritative research. This is a strategic reset, not a ready implementation milestone, architecture decision record, migration plan, or permission to change product behavior. Existing operative specifications remain applicable until deliberately revised. The owner has not selected the next games, renderer, ECS architecture, GUI stack, preview topology or replacement validation model.
+
+## Provenance and baseline
+
+- Owner's seven-point project pivot in the Game Simulation planning conversation, 2026-12-10 (primary source for the accepted direction below).
+- Engine repository main at `861e9116ac6c53187ecdea4e29269091ab2f2420`: `docs/specs/project-thesis.md`, `docs/RESEARCH.md`, previous `docs/research/project-direction-and-roadmap.md`, product, UI, renderer, workbench, simulation and validation research; `AGENTS.md` and `.guide-profile.json`.
+- The repository's profile currently records guide 0.9.1 and capability-provider role. Neither is silently migrated or reclassified by this research change. The historical research/authority boundary is explicit in ADR-0005.
+- The previous research describes M052 as accepted and M053/M054 as workbench migration/evaluation follow-ups; the GitHub open-PR collection was empty when inspected. The exact subsequent M053 state is not established by that observation. Do not equate historical research with present branch or implementation state.
+
+No runtime source audit, performance measurement, external renderer research, framework compatibility probe or implementation validation was performed for this pivot. Technical suggestions below are questions or candidates, not verified findings.
+
+## 1. Engine exists to serve our games
+
+**Owner direction:** For now the engine supports only our own games. Develop engine and games together, tailoring the engine to their actual needs. Extensive documentation for external consumers is unnecessary.
+
+Planning consequences (inferred):
+- Make game needs the primary reason to introduce or expand engine capabilities. Avoid speculative general-purpose SDK design and standalone feature work justified only by hypothetical consumers.
+- Preserve the internal documentation, examples, semantic contracts and diagnostic surfaces needed for agents to work correctly. Reduced external documentation does not mean abandoning agent-facing authority.
+- Reconsider external-facing APIs, support commitments, public distribution, extension mechanisms and compatibility work where they no longer serve an actual game. Do not automatically delete or break existing APIs.
+- The engine can still share code across our games. Internal-only scope does not imply a particular repository layout, engine/game packaging model, or absence of interfaces.
+
+Open: Which games will drive the next phase? Which existing games are retained as development fixtures, actual products or obsolete experiments? What do they share, and what stays game-specific?
+
+## 2. Simulation-heavy 2D game portfolio
+
+**Owner direction:** 2D and simulation-heavy mechanics remain central. An expanded Stardew Valley-like game is also within scope; the project is not limited to colony management or a RimWorld-style indirect-control interface.
+
+Existing settlement research remains valuable as one candidate genre and source of demanding simulation cases, not the definition of all future games.
+
+Potential contrasting use cases for planning (not game selections):
+- Settlement/logistics: many autonomous agents, resource flow, construction, region-level progression.
+- Farming/life simulation: player-directed movement and interaction, crops, time/weather, NPC routines, economy and longer-term world state.
+
+Open: Choose actual games, their player loops, desired scale and simulation granularity. Establish which features genuinely require shared engine support before choosing the core architecture. Do not generalize every settlement-specific rule into the core.
+
+## 3. Game GUI and development workbench
+
+**Owner direction:** The current GUI needs a major overhaul. The existing asset-workbench approach is too restrictive and is not the direction to continue unchanged.
+
+Separate decision surfaces:
+- Player-facing in-game GUI: input, layout, interaction, presentation, HUD, menus and debugging. Reassess the existing typed C# UI architecture against actual game requirements.
+- Developer-facing asset workbench: flexible local workflows for importing, curating, inspecting, editing and previewing assets. Reconsider restrictive workflows, not just their visual styling.
+- Human milestone review: distinguish subjective feedback from asset-authoring actions and software verification; evaluate whether dedicated tooling is still useful.
+
+Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are evidence to assess, not automatically the next roadmap. Identify which reusable state handling, asset identity, provenance, preview and promotion semantics still solve real problems. The owner has not ordered blanket deletion, removal of every approval rule, or abandonment of all previous UI code. The exact restrictions to remove need discussion and inspection.
+
+## 4. A coherent simulation-oriented core
+
+**Owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”).
+
+Questions to resolve:
+- Entity identity/lifecycle, component storage and queries, system ordering and composition; assess whether current runtime is a sufficient starting point or needs a replacement.
+- Command/intent handling, read projections, domain events, mutation ownership, error semantics and interaction with game input. CQRS-like does not automatically mean event sourcing, separate databases, a message broker, or mandatory event logs.
+- Simulation clocks and scheduling: detailed fixed/variable step, event-driven/accelerated execution, offline progression and fidelity boundaries where justified by the selected games. Keep settlement-specific semantics separate from shared simulation primitives.
+- Persistence, deterministic replay where needed, stable IDs, reproducible scenarios, random sources, concurrency and performance. Choose requirements according to actual game use cases and validation needs.
+- Relationships between engine, simulation modules, game logic, render/audio/input hosts and workbench tooling. Preserve useful headless execution without duplicating gameplay semantics.
+
+Existing evidence: runtime contracts already describe entities, components, snapshots, commands and events; historical simulation research covers multi-fidelity execution and persistence. A new core is not a claim that none of these features exist today. Audit existing architecture, determine which pieces to retain/rework/remove, and compare actual workload characteristics before selecting libraries, storage strategies, scheduling or source generation.
+
+## 5. Blazor workbench and preview topology
+
+**Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.
+
+Candidate A — local Blazor Server (interactive server) with native preview process/window. Investigate access to local asset paths, launch/lifecycle, selection and refresh, error reporting, preview state transfer, shared engine semantics and remote desktop/graphics constraints. Avoid an unnecessary distributed architecture for a local development tool.
+
+Candidate B — browser/WebAssembly preview using engine code where supported. Investigate actual renderer/platform support, browser graphics and audio/input, filesystem and asset transfer, .NET/native interoperability, build size/startup, performance and renderer feature parity. An engine library compiling for WASM is not proof that its renderer or preview host works in a browser.
+
+Candidate C — a hybrid, only if requirements justify it: Blazor asset workflow with embedded simple media previews and native engine previews for actual game rendering. This is a planner-proposed alternative, not an accepted decision.
+
+Compare ease of everyday asset work and agent implementation, native fidelity, iteration latency, debug visibility, complexity, lifecycle and testability. Exercise representative image/tile/animation/audio/scene workflows according to actual needs, not a generic editor platform. Decide the workbench independently of in-game UI; use the actual renderer where engine fidelity matters. Coordinate the choice with renderer investigation rather than choosing a renderer solely to make the editor embedded.
+
+## 6. Reopen renderer choice
+
+**Owner direction:** Evaluate a possible renderer change thoroughly now. No replacement selected; retaining raylib-cs remains a valid result.
+
+Historical candidates from [runtime/rendering research](runtime-rendering-and-distribution-evolution.md): raylib-cs (current baseline), MonoGame, FNA, SDL3/Silk.NET-style lower-level stack and Stride. These are starting points, not a current shortlist ranking or verified feature matrix. Consider additional credible candidates if the game needs justify them.
+
+Proposed evaluation dimensions:
+- 2D batching, tilemaps, animation, lighting/shaders, render targets, textures, fonts/text, UI and input integration, camera/viewport scaling and pixel-art fidelity.
+- CPU/GPU cost, frame pacing, memory and large-scene behavior on representative workloads; measure rather than infer from API appearance.
+- .NET compatibility, native dependencies, debugging, build/deploy on actual Windows development host and other supported targets, licensing, maintenance and ecosystem.
+- Headless operation, screenshot/readback, native preview integration, optional browser/WASM viability and remote graphics behavior; verify actual host capability rather than assume it.
+- Reuse of existing rendering projections, asset formats, audio/input integrations and cost of migration; identify which existing abstractions reduce cost and which get in the way.
+- Agent development ergonomics: simple implementation and debugging, accessible source/docs, predictable failure diagnosis.
+
+Suggested investigation: verify current upstream sources/version/support, then use small comparable prototypes and a game-derived representative scene to resolve uncertainties that materially affect the decision. Define workloads and success criteria with the game requirements; avoid invented performance budgets or forced parity across all candidates. Do not mistake research comparisons for a decision to switch or for a mandate to retain multiple production renderers.
+
+## 7. Validation reset
+
+**Owner direction:** Validation needs a complete overhaul. Treat the current validation and review architecture as a decision surface, not an automatically inherited future requirement.
+
+Reassess the purpose, cost and effectiveness of:
+- Fast local feedback on changed code and affected behavior; unit/integration boundaries, test fixture/setup costs and redundant build/validation invocations.
+- Real headless game scenarios, simulation invariants, persistence/continuation, deterministic checks and targeted regression tests derived from actual risks.
+- Real renderer and preview checks, UI interaction tests, screenshot/artifact evidence and human subjective review.
+- Canonical engineering commands, tiers, sharding, execution ledgers and milestone receipts versus repeatable regression evidence; distinguish one-time investigative proof from permanent suites.
+- Platform verification, false confidence from substitute evidence, flakiness, and evidence generation/retention overhead.
+
+Historical corrective lessons remain evidence, particularly that green aggregate status is not proof of unrelated behavior and human review is not a substitute for machine-checkable correctness. They do not settle how large a new validation framework should be.
+
+Open: inventory and measure the current commands/suites and workflows, identify what catches material defects versus adds ceremony, and design risk-proportionate fast feedback with explicit escalation for wider changes. Establish new policies only after discussion; do not silently remove current gates or add new product validation constraints.
+
+## Planning implications
+
+The previous roadmap is under reassessment. Prefer choosing games and representative workloads early; core, renderer, workbench and validation studies can then inform one another. This is a suggested dependency relationship, not an approved milestone sequence. Some renderer/workbench feasibility checks or validation inventory can be useful before game choices are finalized.
+
+Future planning should make consequential product and architecture decisions explicit with the owner, use small reversible experiments where useful, and promote accepted implementation-affecting outcomes into normal authority before execution. Reassess unfinished work for value, rather than revive the previous milestone sequence automatically. No new milestone IDs, delivery packages, or implementation obligations are established here.
+
+## Related research
+
+- [Direction and roadmap](project-direction-and-roadmap.md)
+- [Game product vision](game-product-vision-and-scope.md), [simulation evolution](simulation-and-settlement-evolution.md), [extensibility](extensibility-and-gameplay-authoring-evolution.md)
+- [Agent-oriented UI](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md), [human review/workbench](human-review-and-workbench-evolution.md)
+- [Renderer evolution](runtime-rendering-and-distribution-evolution.md), [platform context](platform-and-development-context.md)
+- [Validation lessons](validation-and-human-review-lessons.md), [milestone receipts vs regression](milestone-receipts-vs-regression-validation-2026-10-12.md)
+
+Last updated: 2026-12-10. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.

@@ -1,5 +1,7 @@
 # Game Product Vision and Scope — Conversation-Led Reconstruction
 
+> **Planning reset — 2026-12-10:** The settlement/indirect-control design below is one historical game direction, not the entire engine's product scope. The owner has reopened game selection to simulation-heavy 2D genres including extended farming/life simulation. No game has been selected by this reset. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current reconstructed product-planning context; non-authoritative.

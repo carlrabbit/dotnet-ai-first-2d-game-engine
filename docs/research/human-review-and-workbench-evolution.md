@@ -1,5 +1,7 @@
 # Human Review and Workbench Evolution — Conversation-Led Reconstruction
 
+> **Planning reset — 2026-12-10:** Reassess existing review tooling and workbench architecture as part of the GUI, asset workflow and validation reset. Historical lessons remain useful; old follow-on recommendations are not active roadmap decisions. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Reconstructed planning context; non-authoritative.

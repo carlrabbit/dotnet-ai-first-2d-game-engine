@@ -1,5 +1,7 @@
 # Runtime, Rendering, and Distribution Evolution — Conversation-Led Reconstruction
 
+> **Planning reset — 2026-12-10:** Renderer choice is explicitly reopened, including retaining the baseline or replacing it. The historical candidate list is not a current verified comparison. Reassess external distribution assumptions for an internal game-led engine and coordinate renderer feasibility with workbench previews. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current reconstructed planning context; non-authoritative.
