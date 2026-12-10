@@ -58,6 +58,10 @@ Unavailable or unverified historical material is not reconstructed.
 - `human-review-and-workbench-evolution.md`
 - `agent-oriented-ui-research-context.md`
 - `planning-and-dogfood-lessons.md`
+- `game-product-vision-and-scope.md`
+- `world-map-terrain-and-procedural-authoring.md`
+- `extensibility-and-gameplay-authoring-evolution.md`
+- `runtime-rendering-and-distribution-evolution.md`
 
 These artifacts summarize reusable findings rather than milestone chronology. The second branch pass also reconstructed conversation-led rationale that repository history alone could not preserve reliably: the original agentic-engine thesis, review/workbench evolution, the active UI research hypothesis, and project-specific provider/dogfood/planning lessons.
 
@@ -109,3 +113,26 @@ Revisit when:
 Future planning should begin with `docs/RESEARCH.md`, then load only the research surfaces relevant to the current decision.
 
 Ordinary implementation should not need these documents to execute a ready milestone.
+
+
+## Historical reconstruction stopping point
+
+As of 2026-12-10, the reconstructive adoption covers the major planning surfaces that were expensive to rediscover from conversation/history:
+
+- engine thesis and design evolution;
+- game/product vision;
+- simulation/settlement evolution;
+- world/map/terrain/procedural authoring;
+- asset/workbench evolution;
+- human review/workbench evolution;
+- agent-oriented UI rationale;
+- extensibility/gameplay authoring;
+- runtime/rendering/distribution;
+- feature-roadmap history;
+- validation/correction lessons;
+- platform/development context;
+- project-specific planning and bounded-dogfood lessons.
+
+Do not continue broad historical mining by default.
+
+Future reconstruction should be demand-driven: only recover additional historical material when a concrete planning question exposes a meaningful gap in this corpus.
