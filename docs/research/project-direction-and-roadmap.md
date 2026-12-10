@@ -39,10 +39,10 @@ Current asset authority explicitly reserves that scope. It should not be silentl
 
 ### Track B — agent-oriented UI
 
-Current project authority defines a separate active UI direction:
+Current project authority now includes the completed M052 typed UI foundation. The remaining UI track is:
 
-- M052: typed compositional C# UI DSL, deterministic layout/interaction/presentation runtime, headless evidence, Raylib adapter, future-renderer boundary;
-- M053: migrate real workbench operations/views through the new UI foundation;
+- M052: **implemented and accepted** typed compositional C# UI DSL, deterministic layout/interaction/presentation runtime, headless evidence, Raylib adapter, future-renderer boundary;
+- M053: real workbench migration through the M052 UI foundation — implementation exists on an open PR, but is not current `main` authority until merged;
 - M054: comparative agentic-effectiveness evaluation against real tasks.
 
 The architectural intent is important: mechanically complete UI software is not itself the research result. The distinctive question is whether the surface improves actual agentic game-development outcomes.
@@ -81,7 +81,7 @@ Keep these as explicit supporting tracks rather than mixing them casually into p
 ```text
 organize durable planning knowledge
     ↓
-continue active UI track independently
+continue remaining UI track independently
     ↓
 reassess remaining corrective work, especially M049
     ↓
@@ -109,7 +109,7 @@ This is planning guidance only. It does not authorize M049 or future feature imp
 
 - Whether M049 remains the immediate next non-UI implementation milestone after this research pass.
 - How much of the old terrain/world-generation roadmap remains the highest-value next feature direction.
-- Whether UI research results will change authoring/workbench priorities enough to reorder feature work.
+- Whether M053/M054 results will change authoring/workbench priorities enough to reorder feature work.
 - When Linux catch-up should occur relative to the next product-facing milestone group.
 
 ## Detailed research
@@ -129,6 +129,6 @@ Use these when the planning question needs more than this track map:
 
 ## Freshness
 
-Last verified against repository authority: 2026-10-12.
+Last verified against repository authority: 2026-12-10.
 
-Revalidate after M049, M052–M054, a platform-epoch switch, or any explicit roadmap reset.
+Revalidate after M049, M053/M054, a platform-epoch switch, or any explicit roadmap reset.
