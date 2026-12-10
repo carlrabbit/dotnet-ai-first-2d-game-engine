@@ -16,7 +16,7 @@ The engine was largely designed before the project had a formal durable-research
 
 M051 moved the repository to guide-system 0.9.1 and explicitly deferred historical reconstruction. This pass performs that reconstruction separately.
 
-A concurrent UI track is active under `docs/architecture/agentic-ui-direction.md`. This research pass records that track as part of the planning landscape but does not redesign or implement it.
+A concurrent UI track is recorded under `docs/architecture/agentic-ui-direction.md`. M052 has since been implemented and accepted on `main`; M053 remains an open unmerged PR and M054 remains future evaluation. This research pass records that evolution but does not redesign or implement it.
 
 ## Adoption mode
 
@@ -92,18 +92,18 @@ This baseline intentionally does not attempt exhaustive reconstruction of:
 - every asset-workbench experiment or UI iteration;
 - every simulation tuning discussion;
 - every historical validation defect;
-- the active UI track's eventual experimental results, because that work is still underway;
+- M053/M054's eventual migration/evaluation results, because that work is still underway;
 - M049 implementation planning, which should be revisited after planning organization is accepted.
 
 ## Freshness
 
-Last reconstructed: 2026-10-12.
+Last reconstructed and reconciled with current `main`: 2026-12-10.
 
 Revisit when:
 
 - a major roadmap direction is added, removed, or completed;
 - M049 closes the remaining promoted-content/rebuild gap;
-- M052–M054 materially change the UI/agentic-authoring direction;
+- M053/M054 materially change the UI/agentic-authoring direction;
 - a new renderer changes presentation boundaries;
 - Linux becomes the active platform epoch;
 - contradictory repository evidence appears.
