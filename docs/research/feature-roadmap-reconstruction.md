@@ -39,7 +39,7 @@ The "product shell" stage was substantially implemented by M037:
 
 Therefore future planning should not reintroduce "product shell" as a new roadmap milestone.
 
-The retained UI toolkit implementation from M037 is now itself subject to the separate M052–M054 agent-oriented UI track, but the application/workflow capabilities still exist and should be reused.
+The M037 application/workflow capabilities still exist and should be reused. M052 has since replaced the future-facing UI foundation with the typed agent-oriented UI capability; M053/M054 remain the follow-on migration/evaluation track.
 
 ## Direction 1 — terrain, map presentation and world generation
 
@@ -88,7 +88,7 @@ Parts of this capability already exist in engine form:
 
 The remaining question is integration and visual language, not inventing animation infrastructure from zero.
 
-The active M052–M054 UI track may affect how HUD/operations/readability surfaces are authored but should not own world/entity presentation semantics.
+The M052 UI foundation is now current authority. Remaining M053/M054 work may affect how HUD/operations/readability surfaces are authored/evaluated but should not own world/entity presentation semantics.
 
 ## Direction 3 — audiovisual asset integration, packaging and visual direction
 
@@ -175,7 +175,7 @@ This should be revisited only after the intended product slice is clearer.
 
 ## New track inserted after the historical roadmap — agent-oriented UI
 
-The M052–M054 track is not part of the old feature roadmap.
+The M052–M054 track is not part of the old feature roadmap. M052 is now implemented and accepted on `main`; M053 is currently an open, unmerged workbench-migration PR; M054 remains future comparative evaluation.
 
 It emerged from difficulty building/reviewing workbench GUIs and is now an architectural/research track:
 
@@ -185,7 +185,7 @@ M053  real workbench migration
 M054  comparative agent-effectiveness evaluation
 ```
 
-Its result may change how later roadmap features are authored and validated, so it is reasonable to keep the broader feature roadmap paused while this track establishes evidence.
+M052 already changes the available UI authoring foundation. M053/M054 may still change how later roadmap features are authored and validated, so the broader feature roadmap should be rebased on those results when they become current authority.
 
 ## Rebase guidance
 
@@ -214,10 +214,10 @@ M049 asset consumption/rebuild closure
 → distribution/release polish
 ```
 
-The active UI track proceeds independently and may alter authoring/operations UX along the way.
+The remaining M053/M054 UI track proceeds independently and may alter authoring/operations UX along the way.
 
 ## Freshness
 
-Reconstructed: 2026-10-12.
+Reconstructed and reconciled with current `main`: 2026-12-10.
 
-Revalidate after M049, M052–M054, or any explicit choice of the next concrete product objective.
+Revalidate after M049, M053/M054, or any explicit choice of the next concrete product objective.
