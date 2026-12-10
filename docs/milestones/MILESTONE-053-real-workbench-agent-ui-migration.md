@@ -1,5 +1,11 @@
 # Milestone 053 — Real Workbench Migration to the Agent-Oriented UI System
 
+## Guide transition note — 2026-12-10
+
+This existing milestone was handed off under 0.9.1. Its tracked ledger records substantial implementation progress, partial evidence, the base-reproduced M027 sound-pack failure and pending human reviews; the last recorded disposition is BLOCKED. This note does not reopen, resume, complete, cancel or amend its accepted product/validation obligations. The owner-directed project pivot calls for reassessment of the workbench direction before a new decision to resume or replace M053.
+
+If explicitly resumed, the implementer owns delivery and may improve technical mechanisms consistent with the accepted requirements; explain consequential deviations at review. Preserve all current progress and evidence in the existing ledger. The old execution profile and gate references below are the original handoff; any material change to those obligations requires explicit reconciliation. No new proof machinery is introduced by this migration.
+
 ## Execution profile
 
 | Field | Decision |

@@ -4,6 +4,10 @@
 
 This document indexes build, validation, commands, and project-layout policy.
 
+## Validation policy for new work
+
+For newly planned changes, select focused development feedback and risk-proportionate milestone validation from the actual affected behaviors, real boundaries and protected invariants. A historical milestone suite is not automatically a new regression gate. Existing canonical commands, accepted project-specific suite contracts and active milestone requirements remain in effect until explicitly revised. Investigative workloads are distinct from required regression or acceptance checks. See `docs/engineering/validation-tiers.md` and `docs/engineering/constrained-validation-execution.md`. The planning strategy is in `docs/PROJECT-GUIDANCE.md`; it is not an implementation reading prerequisite.
+
 ## Current status
 
 The repository includes deterministic runtime, product CLI, scenarios, content validation, asset workflows, maps, runtime inspection, behavior/spatial systems, entity/component runtime, definitions and interactions, backend-neutral rendering, a typed agent-oriented UI foundation, and an isolated raylib-cs debug client.
