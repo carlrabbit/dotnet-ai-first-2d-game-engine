@@ -2,7 +2,9 @@
 
 ## Status
 
-Active planning/research context; non-authoritative.
+Current research context; non-authoritative.
+
+M052 is implemented and accepted on current `main`. M053 exists as an open unmerged workbench-migration PR and therefore is not current repository authority. M054 remains the intended comparative agent-effectiveness evaluation.
 
 Current implementation direction is authoritative in `docs/architecture/agentic-ui-direction.md`. This document preserves the reasoning that led there and the empirical question the M052–M054 track is intended to answer.
 
@@ -189,11 +191,11 @@ planning/architecture
 → comparative agent evaluation
 ```
 
-This is why the current track separates:
+This is why the track separates:
 
-- M052: build the capability;
-- M053: use it for real workbench operations;
-- M054: evaluate agentic effectiveness.
+- M052: build the capability — **now completed on `main`**;
+- M053: use it for real workbench operations — implementation currently exists on an open PR, not yet `main` authority;
+- M054: evaluate agentic effectiveness — still future.
 
 ## Evaluation should test agents, not self-description
 
@@ -214,7 +216,7 @@ The UI framework passing its own tests does not establish agentic benefit.
 
 ## Open questions
 
-Still appropriate for future planning/evaluation:
+Still appropriate for future planning/evaluation after the M052 implementation:
 
 - exact minimal widget/control vocabulary;
 - how much automatic layout is enough;
@@ -233,6 +235,6 @@ Still appropriate for future planning/evaluation:
 
 ## Freshness
 
-Reconstructed from the October 2026 UI planning conversations.
+Reconstructed from the October 2026 UI planning conversations and reconciled with completed M052 authority on 2026-12-10.
 
-Revalidate as M052/M053 implementation exposes concrete usability/architecture problems and after M054 comparative evidence exists.
+Revalidate as M053 becomes current authority or exposes concrete usability/architecture problems, and after M054 comparative evidence exists.
