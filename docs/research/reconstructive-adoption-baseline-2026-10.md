@@ -1,6 +1,6 @@
 # Reconstructive Planning-Research Adoption Baseline — 2026-10
 
-> **Planning reset — 2026-12-10:** The reconstruction is a historical baseline. The forward project direction and old UI/asset track recommendations have since been reopened; the exact M053 disposition is not verified by this update. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+> **Planning reset — 2026-12-10:** The reconstruction is a historical baseline. The forward project direction and old UI/asset track recommendations have since been reopened; M053's tracked ledger records BLOCKED with partial proof and pending human reviews; no new execution was performed. Guide v1.3.0 is now pinned via PR #30. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
 
 ## Status
 

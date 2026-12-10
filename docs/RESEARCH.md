@@ -8,7 +8,7 @@ Research preserves evidence, reconstructed planning context, uncertainty, and re
 
 ## Current research map
 
-The owner-directed game-led pivot supersedes previous forward-roadmap recommendations. Research remains non-authoritative; existing implementation contracts are not changed by this update.
+The owner-directed game-led pivot supersedes previous forward-roadmap recommendations. Research remains non-authoritative; existing implementation contracts are not changed by this update. Guide v1.3.0 and the owner-approved incremental validation strategy are established in PR #30; see `docs/PROJECT-GUIDANCE.md`.
 
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
@@ -19,12 +19,12 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Asset authoring/workbench evolution | Historical evidence; workflow redesign — 2026-12-10 | M049, substantial M053 workbench migration, new media kinds, or promotion semantics change | M047–M050 asset authority | `docs/research/asset-authoring-and-workbench-evolution.md` |
 | Feature-roadmap reconstruction | Historical roadmap; ordering superseded — 2026-12-10 | M049 or M053/M054 completes; next product objective selected | M037 product shell; current project thesis and capability | `docs/research/feature-roadmap-reconstruction.md` |
 | Architectural correction lessons | Current — 2026-10-12 | new subsystem intentionally changes authority/equivalence/publication patterns | runtime, persistence, fidelity, asset and UI authority | `docs/research/architectural-correction-lessons.md` |
-| Validation and human-review lessons | Historical evidence; validation reset — 2026-12-10 | review framework, validation host, or guide execution model materially changes | AGENTS; validation tiers; human-review contracts | `docs/research/validation-and-human-review-lessons.md` |
+| Validation and human-review lessons | Historical evidence; incremental validation replacement — 2026-12-10 | review framework, validation host, or guide execution model materially changes | AGENTS; validation tiers; human-review contracts | `docs/research/validation-and-human-review-lessons.md` |
 | Platform and development context | Current — 2026-10-12 | platform epoch, renderer, remote-access, graphics or audio topology changes | platform verification; UI direction | `docs/research/platform-and-development-context.md` |
 | Agentic engine design evolution | Current reconstructed rationale — 2026-10-14 | project thesis, runtime/renderer authority, or provider role materially changes | project thesis; runtime/render/CLI authority | `docs/research/agentic-engine-design-evolution.md` |
 | Human review/workbench evolution | Historical evidence; tooling reconsidered — 2026-12-10 | review authority/workbench architecture materially changes | HUMAN-REVIEW; simple review workbench; M048/M050 | `docs/research/human-review-and-workbench-evolution.md` |
 | Agent-oriented UI research context | Historical evidence; GUI direction reopened — 2026-12-10 | M053 becomes current authority or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
-| Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; guide 0.9 planning/execution authority | `docs/research/planning-and-dogfood-lessons.md` |
+| Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; pinned guide 1.3.0; historical 0.9 lessons | `docs/research/planning-and-dogfood-lessons.md` |
 | Game product vision and scope | Historical candidate; game portfolio reopened — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
 | World/map/terrain/procedural authoring | Current planning context — 2026-12-10 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
 | Extensibility/gameplay authoring evolution | Historical evidence; core redesign — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |

@@ -15,20 +15,20 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
 | Asset workbench | Reconsider restrictive existing approach | Local Blazor/native vs WASM preview, workflow scope, existing asset semantics |
 | Renderer | Thorough evaluation, including possible replacement | Candidate evidence, representative probes, migration cost, final choice |
-| Validation | Complete overhaul | Inventory, cost/defect effectiveness, desired fast feedback, risk-based coverage, human review |
+| Validation | Incremental replacement alongside architecture; no validation-first milestone | Subsystem-specific verification, concrete obstruction/cost, eventual consolidation |
 
 The game portfolio is not limited to indirect-control settlement games. The previous colony-simulation design remains useful as a possible game and workload. An extended farming/life-sim style game is another genre in scope, not a selected product.
 
 ## Relationship to existing work
 
 - M049 was reserved for promoted asset consumption and affected rebuild. Reassess against new game/workbench needs; do not silently absorb or execute its scope.
-- M052 typed UI is historical/current implemented foundation per prior research; M053 workbench migration and M054 evaluation were follow-on plans. Reconcile actual branch/milestone state and decide what to reuse, rework or abandon. Prior research's assertion that M053 is an open PR was not corroborated by the current open-PR listing; its final disposition has not been verified.
+- M052 typed UI is historical/current implemented foundation per prior research; M053 workbench migration and M054 evaluation were follow-on plans. Reconcile actual branch/milestone state and decide what to reuse, rework or abandon. The tracked M053 ledger records BLOCKED, partial evidence, a base-reproduced M027 test failure and five pending human reviews. Reassess before resuming or replacing; no change to its contract.
 - Historical terrain/world-generation, entity presentation, audiovisual, tutorial/story/statistics/export, population and distribution roadmap is candidate material only. Rebase on chosen games rather than resume its sequence verbatim.
-- Guide migration, platform catch-up and engineering synchronization remain separate decision surfaces. Current guide profile/operative platform commitments are not changed here.
+- Guide migration PR #30 is merged; use the pinned v1.3.0 snapshot. Platform catch-up and other engineering synchronization remain separate decision surfaces. Profile scopes and operative platform commitments remain unchanged.
 
 ## Suggested dependency logic (not an approved sequence)
 
-Identify game needs and workloads; use them to evaluate the core and renderer, and the actual asset workflows needed. Workbench and renderer feasibility should inform each other. Inventory validation early so that architecture experiments can use meaningful, low-overhead evidence. Select next milestones only after material decisions have been discussed.
+Identify game needs and workloads; use them to evaluate the core and renderer, and the actual asset workflows needed. Workbench and renderer feasibility should inform each other. Plan risk-proportionate verification alongside each subsystem redesign. Address concrete existing obstacles when they arise; a standalone validation overhaul is not a prerequisite. See [project planning guidance](../PROJECT-GUIDANCE.md). Select next milestones only after material decisions have been discussed.
 
 No ready milestone, implementation work, cancellation, merge, or changes to normative architecture/validation are authorized by this roadmap.
 

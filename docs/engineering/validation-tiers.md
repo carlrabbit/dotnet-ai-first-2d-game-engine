@@ -13,7 +13,7 @@ This document is authoritative for validation tier names, machine-versus-human g
 | 4 | Consumer/release gate | Validate a current distributable artifact through a representative real consumer entrypoint when the changed surface is packaged or exported. |
 | 5 | Human judgment gate | Milestone-scoped subjective/perceptual acceptance that automation cannot decide. |
 
-Milestones and implementation tasks name the expected validation tier.
+Milestones and implementation tasks name the expected validation tier(s) or focused equivalent checks in their operative contract. For new milestones, choose proportionate checks based on affected behavior and material risks; tier labels alone do not mandate every historical suite or a complete test matrix. Tier 4 normally belongs to release qualification unless the milestone delivers that distribution boundary or a genuine contract/risk requires it. Exploratory simulations, benchmarks and renderer probes are investigative execution, not default regression tests. Existing explicit gates and active milestone contracts are unchanged until deliberately amended.
 
 ## Target and execution locus
 

@@ -8,8 +8,8 @@ Current owner-directed **planning direction**; non-authoritative research. This 
 
 - Owner's seven-point project pivot in the Game Simulation planning conversation, 2026-12-10 (primary source for the accepted direction below).
 - Engine repository main at `861e9116ac6c53187ecdea4e29269091ab2f2420`: `docs/specs/project-thesis.md`, `docs/RESEARCH.md`, previous `docs/research/project-direction-and-roadmap.md`, product, UI, renderer, workbench, simulation and validation research; `AGENTS.md` and `.guide-profile.json`.
-- The repository's profile currently records guide 0.9.1 and capability-provider role. Neither is silently migrated or reclassified by this research change. The historical research/authority boundary is explicit in ADR-0005.
-- The previous research describes M052 as accepted and M053/M054 as workbench migration/evaluation follow-ups; the GitHub open-PR collection was empty when inspected. The exact subsequent M053 state is not established by that observation. Do not equate historical research with present branch or implementation state.
+- The original inspection used guide 0.9.1. Guide migration PR #30 is now merged at `92e014d20f37e62bb365a0e876f779fd092c84bf`; planning uses the pinned v1.3.0 snapshot. Capability-provider role and profile scopes remain unchanged. The research/authority boundary is explicit in ADR-0005.
+- The previous research describes M052 as accepted and M053/M054 as workbench migration/evaluation follow-ups. Subsequent inspection of the tracked `.execution/M053.md` established its last recorded disposition as BLOCKED, substantial implementation progress, partial proof, a base-reproduced M027 sound-pack failure and five pending subjective reviews. No resumption or cancellation is authorized; reassess before continuing the old track. This records the ledger's disposition, not a fresh validation run.
 
 No runtime source audit, performance measurement, external renderer research, framework compatibility probe or implementation validation was performed for this pivot. Technical suggestions below are questions or candidates, not verified findings.
 
@@ -102,11 +102,13 @@ Reassess the purpose, cost and effectiveness of:
 
 Historical corrective lessons remain evidence, particularly that green aggregate status is not proof of unrelated behavior and human review is not a substitute for machine-checkable correctness. They do not settle how large a new validation framework should be.
 
-Open: inventory and measure the current commands/suites and workflows, identify what catches material defects versus adds ceremony, and design risk-proportionate fast feedback with explicit escalation for wider changes. Establish new policies only after discussion; do not silently remove current gates or add new product validation constraints.
+**Owner decision on timing (2026-12-10):** incremental replacement alongside architecture, rather than a standalone validation redesign before product development. Adopt proportionate verification now, retain existing tests and engineering infrastructure until the corresponding architecture changes or a concrete obstruction warrants a focused improvement, and consolidate proven patterns later. Preserve relevant behavior and explicit active gates until deliberately amended. See [Project planning guidance](../PROJECT-GUIDANCE.md) and [engineering policy](../ENGINEERING.md), established by PR #30. No universal replacement or standalone validation milestone is approved.
+
+Open: measure costs when relevant, identify useful existing checks for each affected subsystem, and decide its verification with its architectural design. The existing execution costs are unmeasured; the timing decision is qualitative.
 
 ## Planning implications
 
-The previous roadmap is under reassessment. Prefer choosing games and representative workloads early; core, renderer, workbench and validation studies can then inform one another. This is a suggested dependency relationship, not an approved milestone sequence. Some renderer/workbench feasibility checks or validation inventory can be useful before game choices are finalized.
+The previous roadmap is under reassessment. Prefer choosing games and representative workloads early; core, renderer, workbench and validation studies can then inform one another. This is a suggested dependency relationship, not an approved milestone sequence. Some renderer/workbench feasibility checks or targeted validation inventory can be useful before game choices are finalized, but comprehensive validation redesign is not a prerequisite.
 
 Future planning should make consequential product and architecture decisions explicit with the owner, use small reversible experiments where useful, and promote accepted implementation-affecting outcomes into normal authority before execution. Reassess unfinished work for value, rather than revive the previous milestone sequence automatically. No new milestone IDs, delivery packages, or implementation obligations are established here.
 

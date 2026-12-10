@@ -8,7 +8,7 @@ This document is authoritative for the intended human/planning/execution/review 
 
 ```text
 human design intent / planning
--> ready milestone
+-> ready milestone with condensed planning context and actual requirements
 -> execution agent modifies project
 -> engine performs automated validation and scenarios
 -> engine generates machine evidence
@@ -23,6 +23,10 @@ Human review does not duplicate automated validation.
 The reviewer's normal job is to perceive the actual result and make a small accept/reject judgment, not to reconstruct correctness from JSON, reports, hashes, or source code.
 
 Conversational feedback remains in the planning/execution loop. The simple review workbench is not an issue tracker or durable comment system.
+
+## Implementation responsibility
+
+The implementer owns delivery and may improve technical recommendations when actual requirements and protected invariants remain satisfied. Explain consequential adaptations at review; return to the owner for changes to actual product intent, constraints or authorization. The lightweight obligation ledger for substantive new milestones tracks delivery, not individual proof cases. Verification is selected for consequential behavior; existing explicit acceptance gates remain in force unless revised. Session end is not product completion.
 
 ## Agent affordances
 

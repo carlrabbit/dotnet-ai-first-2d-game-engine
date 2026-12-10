@@ -55,14 +55,7 @@ The exact project list is authoritative in the solution and `docs/engineering/fu
 
 ## Start here
 
-For implementation work, read:
-
-1. `AGENTS.md`;
-2. the relevant milestone under `docs/milestones/`;
-3. only the authority documents listed by that milestone;
-4. `docs/ENGINEERING.md` and `docs/engineering/command-contract.md`.
-
-Do not treat `docs/research/` as operational authority. Do not require ordinary implementation agents to read `.guide-profile.json`, `.guide-sync/`, external guide internals, or prompt templates.
+Start with `AGENTS.md`. For implementation, follow the ready milestone, its applicable obligation ledger, referenced project authority, and relevant code/tests. For planning and guide workflows, use the repository-local `.guide/system/README.md` (pinned version in `.guide-profile.json`). Research is non-authoritative; ordinary implementers do not load planning metadata or shared guide internals.
 
 ## Canonical engineering commands
 
