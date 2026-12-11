@@ -182,7 +182,7 @@ The two systems can interact: ground material supplies the surface context, foot
 
 ## 9. Potential shared engine capabilities
 
-The economic settlement/life-sim game remains a second desired concept, not yet designed. The strongest common hypothesis from the discussion is that spatial activities can be performed by a directly controlled player or autonomous people with the same underlying operation semantics.
+The second concept is now [Farm-Punk](farm-punk-game-concept-2026-12-11.md), a nonviolent futuristic game centered on committed cryogenic sleep, long-running processes, and thematic quests. Shared persistent activities and material handling remain hypotheses; autonomous workers and detailed economic settlement mechanics in the illustrative table below are not accepted Farm-Punk requirements. Its actual automation, awake-time activities and economic mechanics need further discussion.
 
 | Zombie survival workload | Possible economic-game counterpart |
 |---|---|
@@ -193,7 +193,7 @@ The economic settlement/life-sim game remains a second desired concept, not yet 
 | Horde aggregation and inactive populations | Potential other multi-fidelity simulation workloads, not assumed equivalent |
 | Long-lived world, multiple view origins, streaming | Large maps and persistent remote settlements |
 
-Potential common capabilities to investigate: entity identity and components, spatial world/loading, activity execution, material availability/reservations, semantic commands and read projections, scheduling, persistence, inspectable intermediate state, rendering and multiple viewports, semantic ground materials, lightweight persistent environmental state and composable character appearance. High numbers of simple zombies and fewer complex economic agents are contrasting candidate performance workloads. Existing engine activities, reservations and regional simulation are relevant prior work; their suitability has not been audited. Do not assume a universal activity framework, fixed-step schedule, event sourcing, storage design, ECS library, simulation granularity or renderer has been selected.
+Potential common capabilities to investigate: entity identity and components, spatial world/loading, activity execution, material availability/reservations, semantic commands and read projections, scheduling, persistence, inspectable intermediate state, rendering and multiple viewports, semantic ground materials, lightweight persistent environmental state and composable character appearance. High numbers of simple zombies and long-duration Farm-Punk process advancement (and potentially complex economic agents) are contrasting candidate performance workloads. Existing engine activities, reservations and regional simulation are relevant prior work; their suitability has not been audited. Do not assume a universal activity framework, fixed-step schedule, event sourcing, storage design, ECS library, simulation granularity or renderer has been selected.
 
 ## 10. Remaining questions for later concept discussion
 
@@ -204,7 +204,7 @@ Potential common capabilities to investigate: entity identity and components, sp
 - Corpse persistence, decay, corpse possessions and representation of large accumulations.
 - Ground-material semantics, movement speed and sound, clothing representation and gameplay effects. Vehicles excluded initially.
 - Appropriate operation granularity, work interruption, material delivery, passive processes, sleep and environmental day length.
-- Second game's actual mechanics and the real shared scope.
+- Farm-Punk's unresolved awake-time activities, automation and the real shared scope.
 - Candidate engine capabilities to prototype after game intent is sufficiently clear.
 
 Revalidate upon further owner game decisions, empirical gameplay or engine experiments, or changes in project direction. No operative authority has been changed. Promote actual requirements into a self-contained game/architecture specification or ready milestone when implementation is planned.

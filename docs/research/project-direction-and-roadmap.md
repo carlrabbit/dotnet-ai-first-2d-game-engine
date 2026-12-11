@@ -2,7 +2,7 @@
 
 ## Status
 
-Current non-authoritative planning context as of 2026-12-10. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
+Current non-authoritative planning context as of 2026-12-11. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
 
 The prior roadmap's ordering and active-track recommendations are superseded as forward planning guidance, not as operative milestone/specification authority. Prior version: main at `861e9116ac6c53187ecdea4e29269091ab2f2420`; retained in Git history.
 
@@ -17,7 +17,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Renderer | Thorough evaluation, including possible replacement | Candidate evidence, representative probes, migration cost, final choice |
 | Validation | Incremental replacement alongside architecture; no validation-first milestone | Subsystem-specific verification, concrete obstruction/cost, eventual consolidation |
 
-The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The economic game still needs its own design discussion; implementation order is not selected. The previous colony-simulation design remains useful historical research.
+The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The farming concept has evolved into [Farm-Punk](farm-punk-game-concept-2026-12-11.md): a nonviolent futuristic tale with realistic relative process durations, committed cryogenic sleep (no automatic wake-up pending playtests), livestock redistribution and multiple lore/progression quest arcs. Detailed economics, awake-time gameplay and automation remain open. Implementation order is not selected. The previous colony-simulation design remains useful historical research.
 
 ## Relationship to existing work
 
@@ -36,6 +36,7 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 
 - [Pivot and decision surfaces](game-led-engine-pivot-2026-12-10.md)
 - [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md)
+- [Farm-Punk game concept](farm-punk-game-concept-2026-12-11.md)
 - [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
 - [UI research](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md)
