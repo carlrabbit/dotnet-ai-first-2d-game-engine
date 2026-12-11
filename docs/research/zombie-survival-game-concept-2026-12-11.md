@@ -140,9 +140,47 @@ The aim is playable activities, not simulating every physical gesture. Carrying 
 
 ## 7. Other candidate mechanics and progression
 
-The following arose during discussion as proposals, not accepted features: acoustic disturbances and attraction, environmental deterioration, restoring electricity/water and surveillance, reconnaissance and imperfect recorded knowledge, temporary secured shelters, delayed consequences, hunger/thirst/fatigue/injuries/illness, equipment accessibility and condition, mobility, and potentially vehicles. Avoid assuming that a list of common survival status bars is the core gameplay. Long-term progression could involve increasingly reliable shelters, stores, observation points, recovered infrastructure and more ambitious expeditions. Survivors may exist in the world; recruitment, cooperation and autonomous work management are deferred concept questions, not a requirement for the initial individual-survival experience.
+The following arose during discussion as proposals, not accepted features: acoustic disturbances and attraction, environmental deterioration, restoring electricity/water and surveillance, reconnaissance and imperfect recorded knowledge, temporary secured shelters, delayed consequences, hunger/thirst/fatigue/injuries/illness, equipment accessibility and condition, and pedestrian mobility. **Vehicles are explicitly out of initial scope** (owner follow-up); do not introduce vehicle gameplay or vehicle-specific engine requirements on its account. Abandoned vehicles as scenery are a separate environmental-art question. Avoid assuming that a list of common survival status bars is the core gameplay. Long-term progression could involve increasingly reliable shelters, stores, observation points, recovered infrastructure and more ambitious expeditions. Survivors may exist in the world; recruitment, cooperation and autonomous work management are deferred concept questions, not a requirement for the initial individual-survival experience.
 
-## 8. Potential shared engine capabilities
+## 8. Corpses, crowd presentation, surfaces and clothing — concept extension
+
+Provenance: owner follow-up in the same game-design discussion. These additions extend the concept, not its implementation authority.
+
+### Persistent corpses and decay
+
+**Owner direction:** corpses persist in the world and decay. The exact corpse lifecycle, retention, effects and decay rates remain open.
+
+![Illustrative corpse decay and dense crowd rendering](diagrams/zombie-corpses-and-crowd-rendering.svg)
+
+Planner candidates: retain death location, elapsed simulation time, corpse state and relevant possessions; derive decay on demand instead of ticking every corpse. Recent bodies, decomposed remains and eventual traces are illustrative stages, not selected biological rules or timings. A cleared area should retain visible evidence of past events subject to decay. Corpses with gameplay-relevant possessions may require individual identity; ordinary bodies or enormous accumulations may admit lighter representations. Do not lose meaningful persistent state through streaming or aggregation. Whether corpses affect movement, disease, smell, disposal or loot is a separate decision. The relationship between decay of dead bodies and the years-long persistence of mobile zombies needs a consistent fictional rule. No corpse-related disease mechanic is adopted.
+
+### Horde rendering and visual density
+
+**Owner direction:** in densely packed top-down hordes, mainly heads and intermittent clothing patches may be visible. Investigate shader-based crowd rendering as a candidate. This is a visual opportunity as well as a performance problem.
+
+Candidate visual representations: full animated sprites for recognizable individuals; simplified/batched sprites where populations are large; a procedural or shader-driven collective surface using heads, clothing variation and motion for very dense masses. These are alternatives/combinations to evaluate, not a required three-tier renderer. A shader could consume occupied area, approximate density, collective motion and stable visual variation rather than all individual transforms. Nearby bodies, openings, horde edges and overlaps must remain visually coherent if such an approach is chosen. Compare against conventional sprite batching; shader complexity is not automatically cheaper or more convincing. Do not equate render aggregation with simulation aggregation. Multiple viewports may observe the same population at different scales. Transitions should avoid obvious discontinuities, invented visual changes or implied population changes. Actual crowd counts, density ranges, shader design, performance and fidelity thresholds are unselected.
+
+Include a representative top-down crowd scene in later renderer research: isolated walkers, crowded approaches and a dense moving mass, with zoom transitions and clothing variety. This is a proposed research workload, not a new validation gate.
+
+### Ground materials and locomotion
+
+**Owner direction:** no vehicles for now; use a ground-material system for movement sounds and speed.
+
+A semantic ground material may be independent of the visible terrain texture and of navigability: different art can represent the same material, while distinct material patches can occur within one visual tile or floor. Candidate examples are pavement, gravel, grass, mud, wood, tile and loose debris. Surface-dependent movement costs and footstep sound are the two initial use cases; concrete values and rules are open.
+
+Planner hypothesis: determine the effective ground material at the moving actor's location; combine it with gait, footwear and optionally environmental condition to determine movement modifiers and emitted sound. Audible player feedback and noise that attracts zombies are different consumers of the same event, not necessarily equal in range/intensity. A louder surface should create a meaningful trade-off rather than a blanket penalty. The material model should not imply a detailed physics system, weather simulation, vehicle traction, or per-pixel physical queries. Whether zombie movement uses the same modifiers, how coarse navigation costs are derived and whether surface states such as wetness are needed remain open.
+
+### Clothing for both zombies and the player
+
+**Owner direction:** clothing system for zombies and player.
+
+Candidate separation: shared clothing definitions and visual composition, with game-specific state and effects only when relevant. The player may select/equip garments; ordinary zombies may receive plausible varied outfits from authored or deterministic generation. Separate garment identity from palette/texture/animation data. A true top-down character may need only headwear, shoulders/upper torso, arms and visible footwear/lower body as appropriate to the sprite style. Render layering or compositing, tint variation and sprite/atlas authoring should be investigated rather than requiring bespoke art for every outfit combination.
+
+Potential player effects (not accepted): protection, warmth, condition, carried storage, movement and footwear-dependent sound. Zombie clothing need not run the same gameplay simulation as player clothing. It may be primarily appearance, while important possessions and any clothing the player can recover must remain consistent between individual, horde, dormant and corpse representations. Whether exact outfits persist for ordinary unobserved zombies, clothing is lootable, garments wear or decay, and which equipment slots matter are open. Visual variety must not by itself require retaining a fully simulated inventory per distant zombie.
+
+The two systems can interact: ground material supplies the surface context, footwear and gait may modify footstep behavior. Clothing supplies individual variation for close sprites and potentially palette/texture distribution for crowd rendering. These are candidate connections, not an accepted common implementation architecture.
+
+## 9. Potential shared engine capabilities
 
 The economic settlement/life-sim game remains a second desired concept, not yet designed. The strongest common hypothesis from the discussion is that spatial activities can be performed by a directly controlled player or autonomous people with the same underlying operation semantics.
 
@@ -155,14 +193,16 @@ The economic settlement/life-sim game remains a second desired concept, not yet 
 | Horde aggregation and inactive populations | Potential other multi-fidelity simulation workloads, not assumed equivalent |
 | Long-lived world, multiple view origins, streaming | Large maps and persistent remote settlements |
 
-Potential common capabilities to investigate: entity identity and components, spatial world/loading, activity execution, material availability/reservations, semantic commands and read projections, scheduling, persistence, inspectable intermediate state, rendering and multiple viewports. High numbers of simple zombies and fewer complex economic agents are contrasting candidate performance workloads. Existing engine activities, reservations and regional simulation are relevant prior work; their suitability has not been audited. Do not assume a universal activity framework, fixed-step schedule, event sourcing, storage design, ECS library, simulation granularity or renderer has been selected.
+Potential common capabilities to investigate: entity identity and components, spatial world/loading, activity execution, material availability/reservations, semantic commands and read projections, scheduling, persistence, inspectable intermediate state, rendering and multiple viewports, semantic ground materials, lightweight persistent environmental state and composable character appearance. High numbers of simple zombies and fewer complex economic agents are contrasting candidate performance workloads. Existing engine activities, reservations and regional simulation are relevant prior work; their suitability has not been audited. Do not assume a universal activity framework, fixed-step schedule, event sourcing, storage design, ECS library, simulation granularity or renderer has been selected.
 
-## 9. Remaining questions for later concept discussion
+## 10. Remaining questions for later concept discussion
 
 - Core long-term survival objectives, resource/health pressure, mobility, exploration and progression.
 - Setting and map size, island selection, authoring, narrative consistency.
 - Attention controls, camera transitions, occlusion and observation range across elevation.
-- Horde formation, pressure behavior, migration, population continuity and LOD transitions.
+- Horde formation, pressure behavior, migration, population continuity and LOD transitions; dense crowd rendering and shader feasibility.
+- Corpse persistence, decay, corpse possessions and representation of large accumulations.
+- Ground-material semantics, movement speed and sound, clothing representation and gameplay effects. Vehicles excluded initially.
 - Appropriate operation granularity, work interruption, material delivery, passive processes, sleep and environmental day length.
 - Second game's actual mechanics and the real shared scope.
 - Candidate engine capabilities to prototype after game intent is sufficiently clear.
