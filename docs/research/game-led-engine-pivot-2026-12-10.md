@@ -27,7 +27,7 @@ Open: Which games will drive the next phase? Which existing games are retained a
 
 ## 2. Simulation-heavy 2D game portfolio
 
-**Follow-up, 2026-12-11:** The owner identified a Necesse/Stardew Valley-inspired game with deeper economics and people, and a Romero-paced zombie game. The two concepts are developed further in [Farm-Punk](farm-punk-game-concept-2026-12-11.md) and [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). Farm-Punk prioritizes a peaceful tale, committed long-duration time progression, discoverable world systems and thematic quests; detailed economy and awake-time gameplay remain open. The earlier examples below preserve the original pivot context; no implementation order has been decided.
+**Follow-up, 2026-12-11:** The owner identified a Necesse/Stardew Valley-inspired game with deeper economics and people, and a Romero-paced zombie game. The two concepts are developed further in [Farm-Punk](farm-punk-game-concept-2026-12-11.md) and [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). Farm-Punk combines a peaceful physical world with involuntary VR encounters (fear, spatial distortion, persistent clearance and repeatable security exceptions), dual-use equipment, fitness and daily energy, committed long-duration time progression, discoverable world systems and thematic quests. Mining, detailed economy, farming activities and automation remain open. The earlier examples below preserve the original pivot context; no implementation order has been decided.
 
 **Owner direction:** 2D and simulation-heavy mechanics remain central. An expanded Stardew Valley-like game is also within scope; the project is not limited to colony management or a RimWorld-style indirect-control interface.
 
