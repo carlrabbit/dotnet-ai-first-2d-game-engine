@@ -57,6 +57,8 @@ Suggested starting points:
 
 Do not load the whole corpus merely because it exists.
 
+**Planning-document presentation preference (2026-12-11):** use concise SVG diagrams when they materially clarify game mechanics, workflows or architecture. Markdown may link to adjacent SVG assets for a rendered GitHub view or include fenced SVG source where useful. Diagrams illustrate the accompanying text and do not silently introduce extra requirements.
+
 If research contains a conclusion that implementation must obey, promote that conclusion into the appropriate spec, architecture, decision, engineering document, or ready milestone before implementation depends on it.
 
 ## Historical classification
