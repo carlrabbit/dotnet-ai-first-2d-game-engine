@@ -10,14 +10,14 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 
 | Subject | Direction | Still to decide |
 |---|---|---|
-| Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Select games and engine-driving workloads; determine internal boundaries and useful documentation |
+| Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
 | Core | Coherent ECS-like, simulation and CQRS-like foundation | Audit current runtime and decide concrete core architecture, shared vs game-specific behavior |
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
 | Asset workbench | Reconsider restrictive existing approach | Local Blazor/native vs WASM preview, workflow scope, existing asset semantics |
 | Renderer | Thorough evaluation, including possible replacement | Candidate evidence, representative probes, migration cost, final choice |
 | Validation | Incremental replacement alongside architecture; no validation-first milestone | Subsystem-specific verification, concrete obstruction/cost, eventual consolidation |
 
-The game portfolio is not limited to indirect-control settlement games. The previous colony-simulation design remains useful as a possible game and workload. An extended farming/life-sim style game is another genre in scope, not a selected product.
+The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The economic game still needs its own design discussion; implementation order is not selected. The previous colony-simulation design remains useful historical research.
 
 ## Relationship to existing work
 
@@ -35,6 +35,7 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 ## Retrieval
 
 - [Pivot and decision surfaces](game-led-engine-pivot-2026-12-10.md)
+- [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md)
 - [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
 - [UI research](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md)
@@ -42,4 +43,4 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 
 ## Freshness
 
-Last updated: 2026-12-10. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
+Last updated: 2026-12-11. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.

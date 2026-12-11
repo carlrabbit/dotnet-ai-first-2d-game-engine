@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Current owner-directed **planning direction**; non-authoritative research. This is a strategic reset, not a ready implementation milestone, architecture decision record, migration plan, or permission to change product behavior. Existing operative specifications remain applicable until deliberately revised. The owner has not selected the next games, renderer, ECS architecture, GUI stack, preview topology or replacement validation model.
+Current owner-directed **planning direction**; non-authoritative research. This is a strategic reset, not a ready implementation milestone, architecture decision record, migration plan, or permission to change product behavior. Existing operative specifications remain applicable until deliberately revised. The owner has identified two desired game concepts (see the subsequent concept note); implementation order, renderer, ECS architecture, GUI stack, preview topology and replacement validation model are not selected.
 
 ## Provenance and baseline
 
@@ -26,6 +26,8 @@ Planning consequences (inferred):
 Open: Which games will drive the next phase? Which existing games are retained as development fixtures, actual products or obsolete experiments? What do they share, and what stays game-specific?
 
 ## 2. Simulation-heavy 2D game portfolio
+
+**Follow-up, 2026-12-11:** The owner identified a Necesse/Stardew Valley-inspired game with deeper economics and people, and a Romero-paced zombie game. The latter is developed further in [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The earlier examples below preserve the original pivot context; no implementation order has been decided.
 
 **Owner direction:** 2D and simulation-heavy mechanics remain central. An expanded Stardew Valley-like game is also within scope; the project is not limited to colony management or a RimWorld-style indirect-control interface.
 
@@ -120,4 +122,4 @@ Future planning should make consequential product and architecture decisions exp
 - [Renderer evolution](runtime-rendering-and-distribution-evolution.md), [platform context](platform-and-development-context.md)
 - [Validation lessons](validation-and-human-review-lessons.md), [milestone receipts vs regression](milestone-receipts-vs-regression-validation-2026-10-12.md)
 
-Last updated: 2026-12-10. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.
+Last updated: 2026-12-11. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.

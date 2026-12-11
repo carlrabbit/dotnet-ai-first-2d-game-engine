@@ -13,6 +13,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
 | Game-led engine pivot | Current owner direction — 2026-12-10 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |
+| Zombie survival game concept | Current owner concept and proposals — 2026-12-11 | new mechanics, scope decisions or prototypes | planning only; no implementation contract | `docs/research/zombie-survival-game-concept-2026-12-11.md` |
 | Reconstructive adoption baseline | Historical baseline — 2026-12-10 | adoption scope expands or contradictory evidence appears | M051; project research boundary | `docs/research/reconstructive-adoption-baseline-2026-10.md` |
 | Project direction and track map | Reset — 2026-12-10 | game selection or major pivot decision; unfinished work reconciled | current thesis; existing operative contracts unchanged | `docs/research/project-direction-and-roadmap.md` |
 | Simulation and settlement evolution | Historical evidence; core scope reopened — 2026-12-10 | indirect-control, fidelity, population or core settlement semantics change | simulation/runtime/persistence authority; M032–M046 | `docs/research/simulation-and-settlement-evolution.md` |
@@ -38,6 +39,7 @@ Planning should load only research relevant to the current decision surface.
 Suggested starting points:
 
 - start with the current owner direction: `game-led-engine-pivot-2026-12-10.md`;
+- initial zombie survival concept: `zombie-survival-game-concept-2026-12-11.md`;
 - overall roadmap: `project-direction-and-roadmap.md`;
 - core engine rationale: `agentic-engine-design-evolution.md`;
 - game/product intent: `game-product-vision-and-scope.md`;
