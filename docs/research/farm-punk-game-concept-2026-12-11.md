@@ -4,13 +4,13 @@ Last updated: 2026-12-12. Current owner concept research, not a final game desig
 
 ## Context and provenance
 
-Owner discussion in Game Simulation, 2026-12-10–12: initial Necesse/Stardew Valley-inspired farming/economics concept, subsequent Farm-Punk setting and time mechanic, clarification of committed cryogenic sleep and livestock redistribution, discussion of possible next directions, and subsequent owner clarifications on involuntary VR, spatial distortion, encounter clearance and reset, fear, rescue, item modifiers, fitness and daily energy, followed by goal-oriented mining, virtual resource applications, natural versus synthesized materials, appearance composition, agricultural depth, and the equatorial setting without a required seasonal cycle. The earlier proposals for autonomous markets, employment, player-owned enterprises and settlement management are exploratory; the owner explicitly set that discussion aside to establish the Farm-Punk tale first. Do not treat those proposals as accepted mechanics.
+Owner discussion in Game Simulation, 2026-12-10–12: initial Necesse/Stardew Valley-inspired farming/economics concept, subsequent Farm-Punk setting and time mechanic, clarification of committed cryogenic sleep and livestock redistribution, discussion of possible next directions, and subsequent owner clarifications on involuntary VR, spatial distortion, encounter clearance and reset, fear, rescue, item modifiers, fitness and daily energy, followed by goal-oriented mining, virtual resource applications, natural versus synthesized materials, appearance composition, agricultural depth, the equatorial setting without a required seasonal cycle, and owner-approved recruitment-driven population growth, needs-driven specialization and hybrid colony ownership/autonomy. Earlier economic examples were deferred while establishing the tale; the later owner-approved direction supersedes that deferral at the conceptual level. Specific market, enterprise and employment mechanisms remain exploratory.
 
 Related: [game-led engine pivot](game-led-engine-pivot-2026-12-10.md), [zombie survival game](zombie-survival-game-concept-2026-12-11.md), [roadmap](project-direction-and-roadmap.md). No playtest, simulation benchmark, architecture audit or technology decision supports the concept yet. Distinguish owner directions below from exploratory extensions.
 
 ## 1. Identity and setting
 
-**Owner direction:** A Farm-Punk tale suitable for children and adults, set far in the future. The physical world is peaceful and nonviolent; virtual combat is allowed and provides perceived fear rather than physical injury. This refines the original nonviolent direction. Peaceful gameplay coexists with darker societal lore. It is not necessarily a conventional settlement-management game. **Owner setting clarification (2026-12-12):** the island is near the equator; a conventional seasonal gameplay cycle is unnecessary. The exact island, geography and weather model are not selected.
+**Owner direction:** A Farm-Punk tale suitable for children and adults, set far in the future. The physical world is peaceful and nonviolent; virtual combat is allowed and provides perceived fear rather than physical injury. This refines the original nonviolent direction. Peaceful gameplay coexists with darker societal lore. It combines individual farming and adventure with gradual, player-influenced colony development; the player is a founder and economic participant rather than necessarily a permanent administrator of every inhabitant. **Owner setting clarification (2026-12-12):** the island is near the equator; a conventional seasonal gameplay cycle is unnecessary. The exact island, geography and weather model are not selected.
 
 The initial fictional setting includes:
 
@@ -191,7 +191,7 @@ A possible consequence of the resource split is that VR remains useful even if e
 
 ### Economy — unresolved design surfaces
 
-Mining's goals, the four uses of virtual resources, and the natural-versus-synthesized material direction are now established or preferred as indicated above. The exact relationship to proof of work and the fictional monetary supply, yields, exchange, resource types, upgrade/synthesis rules and energy pricing remain unresolved. Detailed economics remain deferred: pricing, income, purchasing power, transactions, meat allowances, private/collective ownership, markets, jobs and player authority. A simulated independent economy may be useful, but earlier bakery and household examples are not product requirements. Do not infer that global economic simulation, NPC businesses, or settlement-management mechanics are necessary for the first playable game.
+Mining's goals, the four uses of virtual resources, and the natural-versus-synthesized material direction are now established or preferred as indicated above. The exact relationship to proof of work and the fictional monetary supply, yields, exchange, resource types, upgrade/synthesis rules and energy pricing remain unresolved. Detailed monetary and market mechanisms remain open: pricing, purchasing power, transactions, meat allowances and exchange with the wider society. The accepted local economic direction is now described in section 11: needs-driven specialization, paid work, spending and a hybrid of player-managed and independently acting inhabitants. Earlier bakery and household examples remain illustrations, not specific feature obligations. Do not infer that global economic simulation or every possible enterprise is required for the first playable game.
 
 ## 8. Identity and long-term continuity
 
@@ -254,9 +254,91 @@ Soil granularity is unresolved: per location/tile, per managed plot, or a hybrid
 
 Long-duration sleep should advance relevant agricultural processes without rendering each intermediate stage. Mature perennial plants could produce repeatedly during absences if their conditions permit; collection, spoilage, plant mortality, regrowth, resource consumption and automation behavior remain open. Do not infer automatic harvesting or new wake-up conditions. Exact crop timing and offline/accelerated simulation strategy require further design.
 
-## 11. Next discussion directions
+## 11. Population, character simulation and the emerging economy
 
-These are candidate design questions, not new owner-approved features or a milestone sequence. The owner selected **economic and character simulation** as the next discussion topics after recording the appearance/agriculture basis. These are design discussions, not an implementation milestone sequence. Earlier proposals for autonomous markets, household employment, businesses and settlement management remain exploratory; revisit them only if they fit the owner's intended game. Architecture and implementation order remain unselected.
+**Owner-approved direction (2026-12-12):** Population growth is governed by the player's recruitment decisions, with no human reproduction mechanic. The island should support exploration of a substantial population of hundreds or more people. Inhabitants initially attend to their own homes and may help the player; a needs system subsequently allows paid work and spending to replace some self-provisioning, supporting occupational specialization and a functioning small economy. The owner accepted the hybrid colony/autonomy direction and the preceding conceptual discussion as the research basis. This is a locked game-design direction, not a fixed feature list, performance acceptance target or implementation contract.
+
+### Recruitment and population
+
+- Recruitment resembles the player deciding whether someone joins a Necesse colony. The player influences population growth through those decisions, not through births.
+- People are present on the island in the setting, potentially scattered around or not yet cloned. The mechanism and story of finding/recruiting them remain open. Clone infertility is a possible lore explanation, not a confirmed biological fact.
+- The desired scale is **hundreds or more individual inhabitants on the island**. Thousands are a possible stretch workload, not an accepted minimum, maximum or guaranteed V1.0 capacity.
+- Human reproduction is excluded; this does not resolve animal reproduction or plant lifecycle mechanics.
+- Initial population, finite/unlimited recruitment pool, joining prerequisites, departures, death, biological age, multiple settlements and exact geographic distribution remain open. Recruitment should not silently imply arbitrary spawning or an unlimited cloning facility.
+
+Candidate narrative progression includes encountering scattered clones or discovering cloning infrastructure; no specific origin story or recruitment quest is selected. Recruiting a new person may affect housing, consumption, available work and infrastructure, rather than merely incrementing a workforce counter.
+
+### Hybrid ownership and autonomy
+
+**Accepted direction:** The player can establish infrastructure and organize opportunities while inhabitants increasingly act as independent economic participants. The intended hybrid is between a player-managed colony and an independent community. People are not permanently the player's workforce, nor must the player control every decision.
+
+| Aspect | Agreed direction / remaining detail |
+|---|---|
+| Player role | Founder and economic participant; exact governance and administrative permissions open. |
+| Homes | Inhabitants initially attend their own homes; player-provided/assigned accommodation and independently obtained/owned homes are compatible with the hybrid. Exact property rights open. |
+| Work | Initial self-provisioning and possible help for the player, with later paid work and occupational specialization. Assignment, negotiation, job selection and employment contracts open. |
+| Production | Player and independently acting inhabitants can contribute to the economy. The mix of ownership, shared facilities, inventory access and business organization remains open. |
+| Money | People can earn and spend money to satisfy needs and free time for other activities. Transfer mechanics, monetary balances, prices and exchange arrangements open. |
+| Enterprises | Both player-led and inhabitant-led economic activity fit the hybrid. Whether and how NPCs establish businesses, employ others or acquire property is not yet a selected mechanic. |
+
+Do not treat the hybrid as a mandate for a comprehensive legal, political, corporate or household simulation, or assume mandatory direct control over each person.
+
+### Needs, time and specialization
+
+**Accepted direction:** Needs drive activity and economic behavior. Initially, people devote much of their effort to personal/home provisioning and may help the player. As other sources of goods/services become available, paid work and spending can allow them to focus on particular activities. Specialization should emerge from these relationships rather than be solely a scripted progression tier.
+
+![Needs-driven economic development](diagrams/farm-punk-needs-and-specialization.svg)
+
+Illustrative development: self-sufficient inhabitants -> cooperative exchange and paid assistance -> specialized production, services and monetary transactions. These are conceptual patterns, not mandatory distinct eras or automatic unlock thresholds. The same underlying needs may be met by different means.
+
+| Candidate need | Self-provisioning example | Economic alternative |
+|---|---|---|
+| Nutrition | Grow/prepare food | Buy food or meals |
+| Accommodation and maintenance | Work on one's home | Obtain accommodation or pay for work |
+| Equipment power | Obtain required resources | Purchase access/services where available |
+| Clothing | Acquire or make clothing | Buy garments |
+| Rest | Allocate time for rest | Still requires time |
+| Social/leisure | Personal activities and interactions | May include purchased goods/services |
+
+The exact need set, urgency, thresholds, satisfaction rules and importance of psychological/social needs are undecided. Money is a means of obtaining goods/services rather than itself a physiological need. The distinction between self-provisioning and buying should have consequences for time, work opportunities and personal resources; no fixed daily schedule or balancing formula is selected.
+
+Candidate example: an inhabitant who grows food and maintains their home can devote more time to technical maintenance if compensation and available goods/services make it possible to meet those needs without doing all work personally. Payment alone does not guarantee goods exist. Availability, affordability, work choice and actual transactions need later design. No assumption of universal cash wages, a particular job market, price formation mechanism, barter system, currency issuer, or market-clearing algorithm.
+
+### Activities, jobs and occupations
+
+A useful conceptual separation is activity (water plants), job (maintain a specific plot) and occupation (farmer). Inhabitants may initially do a variety of activities before specializing. Occupations should relate to actual supported gameplay, not just labels.
+
+Candidate occupations include farming/animal care, construction/carpentry, cooking/food production, drone operation/maintenance, trade, transport/logistics and nanotechnology operation. These are examples rather than an approved profession catalogue. Skills, training, job priorities, work contracts, working hours, ownership of output, player assignment versus independent selection, and whether NPCs can become employers remain open.
+
+### Economic continuity and regression during sleep
+
+The economy should be able to evolve without the player's continuous presence. The agreed overall direction supports both economic development and potential regression during committed cryogenic sleep, consistent with the earlier premise that economic conditions can deteriorate. Reliable production and access to goods/services can free labor for specialized work and improve productivity; shortages or disrupted exchange can reverse the process. A person might return to self-provisioning if paid work no longer enables them to meet needs. This is a conceptual example, not a guaranteed rule for every disruption.
+
+Avoid forcing the player to micromanage hundreds of daily routines. Character adaptation, persistent identity and meaningful personal/economic consequences during absences are the intended direction; the exact autonomy/decision system, personal history retention, transaction resolution, fallback behavior, welfare, bankruptcy, wealth accumulation and relationship dynamics are open. Whether other inhabitants use cryogenic sleep, how they age, and what happens during memory cleaning remain unresolved. Global monetary policy, external trade, food allowances and energy pricing remain separate design questions; a full global economy is not implied by the island simulation.
+
+### Ordinary clones and optional VR participation
+
+**Owner direction:** Regular clones do not have VR implants. The player's involuntary VR experience remains unusual. VR devices can be found and equipped on other people, potentially enabling them to participate in virtual fights later in the game. This is a deferred optional feature; it may be omitted from V1.0. No initial NPC combat AI, autonomous VR mining, or requirement for all inhabitants to enter manifestations is established.
+
+| Character | Current distinction |
+|---|---|
+| Ordinary clone | Physical activities; no native VR implant. |
+| Player | Involuntary virtual manifestations under the established region rules. |
+| Device-equipped clone (later candidate) | Can potentially participate in virtual encounters using an acquired device. |
+
+The device type, activation rules, whether equipped characters can see the same manifestation, voluntary/involuntary participation, fear/retreat/rescue behavior, loot, economic incentives and cooperative combat/mining remain open. Do not infer that ordinary people are physically threatened by manifestations or that the island economy depends on NPC VR earnings.
+
+### Population scale as an engine-driving workload
+
+![Active and accelerated individual simulation](diagrams/farm-punk-character-simulation-fidelity.svg)
+
+The population objective and committed sleep mechanic imply a useful contrast between observable real-time behavior and potentially years of accelerated world advancement. Investigate efficient handling of individual needs, work outcomes, resources, economic state, identities and consequential changes without simulating every animation or footstep throughout sleep. A candidate approach separates movement/visible interactions from semantic activity durations and production/consumption/transaction outcomes where suitable. Preserve meaningful continuity for individuals; do not assume aggregate population counts alone are sufficient for characters.
+
+Rendering fidelity and simulation fidelity are separate concerns. Time advancement, near/far representation, scheduling, event processing, approximation, persistence, reproducibility, decision granularity, spatial navigation and economy algorithms need game-derived requirements and prototypes before selecting architecture. No fixed tick rate, target throughput, benchmark population, deterministic equivalence rule, ECS redesign, universal agent framework or mandatory event-based simulation has been decided.
+
+## 12. Next discussion directions
+
+These are candidate design questions, not new owner-approved features or a milestone sequence. The owner has approved the population, economic and character simulation direction in section 11. Further discussions should refine the open mechanisms rather than reopen the accepted conceptual direction without cause. These are design discussions, not an implementation milestone sequence. Architecture and implementation order remain unselected.
 
 | Direction | Question |
 |---|---|
@@ -264,24 +346,24 @@ These are candidate design questions, not new owner-approved features or a miles
 | Farming and ecology | What manageable soil/nutrition, water, weed and growth model provides meaningful choices without genetics or mandatory seasons? What plot granularity and lifecycle behavior are useful? |
 | Construction and technology | How do natural materials, synthesized metal/circuitry, drones and nanomachines combine? What is the appropriate work, material and time granularity? |
 | Virtual reality and mining | Which obstacles, tools and objectives support goal-oriented mining? How do resource types, yields, upgrades, retreat and repeatable encounters work? |
-| Economy (next) | What is the player's economic role? Why is abundant energy costly, how do exchange, currency and food allowances work, and what is simulated locally versus represented beyond the island? How does economic state evolve during sleep? |
-| Character simulation (next) | Who lives alongside the player? Are characters independent economic actors or primarily social/story characters, or both? What needs, routines, agency, relationships, aging and continuity across cryogenic sleep matter? |
+| Economy | How do income, prices, goods availability, transactions, property, employment, energy and food allowances work within the accepted hybrid colony model? What is simulated locally versus represented externally? |
+| Character simulation | How do recruitment, needs, activity choice, specialization, homes, relationships, skills, aging and continuity across sleep work for hundreds or more inhabitants? What autonomy and player control are appropriate? |
 | Exploration | What is accessible outside the farm, and how are other colonies discovered? |
 | Quest design | How do arcs reveal systems, intersect, and progress during long periods? |
 | Identity | What happens through cloning, memory cleaning and aging? |
 
-No decision to implement a comprehensive ecological simulation, an independent virtual game, a forecasting dashboard, or full regional economy has been made.
+No decision to implement a comprehensive ecological simulation, an independent virtual game, a forecasting dashboard, or a full global economy has been made. A developing local economy is now an accepted concept; its detailed rules and release scope remain open.
 
-## 12. Implications for the shared engine (hypotheses)
+## 13. Implications for the shared engine (hypotheses)
 
 | Zombie survival | Farm-Punk |
 |---|---|
 | Real-time gameplay except sleep; attention and exposure | Realistic relative durations and committed time advancement; preparation and neglect |
 | Short, spatial, phased activities | Potentially shared activity concepts plus long-running processes |
-| Large groups of simple zombies; aggregate and dormant representations | Long-term ecology, maintenance, automation and economic processes; population complexity still open |
+| Large groups of simple zombies; aggregate and dormant representations | Hundreds or more individual inhabitants; needs, work, economic development and long-duration ecology/maintenance |
 | Persistent environmental consequences | Persistent farm and societal change across decades |
 | Attention overlays, rendering fidelity and streaming | Spatially anchored virtual distortion, clearance/reset lifecycle, and inspection of time progression |
 
-Additional candidate workload questions include physical versus virtual region state and navigability, stable item instances with game-specific modifiers and knowledge, encounter outcomes versus persistent physical-world changes, virtual resource consumption and exchange, and time-dependent synthesis alongside natural-material construction. Candidate appearance workloads include stable individual traits, compositional clothing/color variation, species-dependent development-stage selection and condition-dependent appearance, including simplified distant crowd representation in the zombie game. Candidate agricultural workloads include advancing soil/plant state and producing observable outcomes over long intervals. These are game-derived questions, not a mandate for shared combat, mining, inventory, economic, manufacturing, appearance, biological, procedural generation or quest frameworks. A useful common question is how to represent persistent activities and long-running processes without coupling their state transitions to the renderer or every frame. Efficient advancement through long intervals is a plausible Farm-Punk workload; compare fixed stepping, event-based execution and hybrid approaches only when concrete requirements are available. No universal offline simulation, determinism model, ECS library, event sourcing, or rendering architecture is selected. Actual shared scope requires further game design and examination of existing engine capabilities.
+Additional candidate workload questions include physical versus virtual region state and navigability, stable item instances with game-specific modifiers and knowledge, encounter outcomes versus persistent physical-world changes, virtual resource consumption and exchange, and time-dependent synthesis alongside natural-material construction. Candidate appearance workloads include stable individual traits, compositional clothing/color variation, species-dependent development-stage selection and condition-dependent appearance, including simplified distant crowd representation in the zombie game. Candidate agricultural workloads include advancing soil/plant state and producing observable outcomes over long intervals. Individual character needs, paid work, resource availability and changing economic state across real-time and prolonged sleep are now concrete game-derived research workloads; the chosen simulation granularity and performance requirements remain open. These are game-derived questions, not a mandate for shared combat, mining, inventory, economic, manufacturing, appearance, biological, procedural generation or quest frameworks. A useful common question is how to represent persistent activities and long-running processes without coupling their state transitions to the renderer or every frame. Efficient advancement through long intervals is a plausible Farm-Punk workload; compare fixed stepping, event-based execution and hybrid approaches only when concrete requirements are available. No universal offline simulation, determinism model, ECS library, event sourcing, or rendering architecture is selected. Actual shared scope requires further game design and examination of existing engine capabilities.
 
 Revalidate when owner decisions, prototypes or playtests materially change the concept. Promote actual requirements to normal project authority before implementation. This record neither authorizes implementation nor chooses which game comes first.

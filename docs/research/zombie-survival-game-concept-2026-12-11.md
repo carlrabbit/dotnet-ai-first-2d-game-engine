@@ -7,7 +7,7 @@ Last updated: 2026-12-11. Status: current concept research; not a ready mileston
 Owner's Game Simulation planning discussion, 2026-12-10–11: game portfolio, first collected zombie mechanics, individual-survival scope, and real-time playable activities. Related: [game-led pivot](game-led-engine-pivot-2026-12-10.md), [roadmap](project-direction-and-roadmap.md), [historical simulation research](simulation-and-settlement-evolution.md).
 
 The owner identified two desired game directions:
-- A combination of Necesse and Stardew Valley, with substantially more pronounced economics and individual people. RimWorld was the planner's interpretation of the ambiguous reference to people, not confirmed by the owner. The detailed economic game design remains to be discussed.
+- A combination of Necesse and Stardew Valley, with substantially more pronounced economics and individual people. RimWorld was the planner's interpretation of the ambiguous reference to people, not confirmed by the owner. The later Farm-Punk research records the owner-approved broad economic and character simulation direction; detailed mechanisms remain open.
 - A slow-paced zombie game inspired by classic Romero films: an individual zombie is unintelligent and manageable, but masses are dangerous. Project Zomboid is a comparison point, not the desired visual/control model.
 
 This document records owner decisions and initial ideas separately from planner proposals. No prototype, source audit, performance measurement or external comparison was performed. No decision about which game to implement first, technology selection, milestone scope, or replacement of existing product contracts is made here.
@@ -182,7 +182,7 @@ The two systems can interact: ground material supplies the surface context, foot
 
 ## 9. Potential shared engine capabilities
 
-The second concept is now [Farm-Punk](farm-punk-game-concept-2026-12-11.md), a futuristic game with peaceful physical gameplay and virtual encounters, centered on committed cryogenic sleep, long-running processes, and thematic quests. Its appearance research now explores compositional clothing, color channels, stable individual variation and species-specific development/condition; see the linked Farm-Punk concept. Shared appearance capabilities are a hypothesis, not a renderer or asset-format decision. Shared persistent activities and material handling remain hypotheses; autonomous workers and detailed economic settlement mechanics in the illustrative table below are not accepted Farm-Punk requirements. Its actual automation, awake-time activities, economic mechanics and character simulation need further discussion; the owner selected the latter two as the next topics.
+The second concept is now [Farm-Punk](farm-punk-game-concept-2026-12-11.md), a futuristic game with peaceful physical gameplay and virtual encounters, centered on committed cryogenic sleep, long-running processes, and thematic quests. Its appearance research now explores compositional clothing, color channels, stable individual variation and species-specific development/condition; see the linked Farm-Punk concept. Shared appearance capabilities are a hypothesis, not a renderer or asset-format decision. Shared persistent activities and material handling remain hypotheses. Farm-Punk now has an owner-approved direction for hundreds or more recruited individual inhabitants, self-provisioning, needs-driven paid work/spending and specialization in a hybrid player-led/independent community. Detailed autonomous-worker, enterprise, economy and activity mechanisms remain open; the illustrative table below does not prescribe them.
 
 | Zombie survival workload | Possible economic-game counterpart |
 |---|---|
@@ -193,7 +193,7 @@ The second concept is now [Farm-Punk](farm-punk-game-concept-2026-12-11.md), a f
 | Horde aggregation and inactive populations | Potential other multi-fidelity simulation workloads, not assumed equivalent |
 | Long-lived world, multiple view origins, streaming | Large maps and persistent remote settlements |
 
-Potential common capabilities to investigate: entity identity and components, spatial world/loading, activity execution, material availability/reservations, semantic commands and read projections, scheduling, persistence, inspectable intermediate state, rendering and multiple viewports, semantic ground materials, lightweight persistent environmental state and composable character appearance. High numbers of simple zombies and long-duration Farm-Punk process advancement (and potentially complex economic agents) are contrasting candidate performance workloads. Existing engine activities, reservations and regional simulation are relevant prior work; their suitability has not been audited. Do not assume a universal activity framework, fixed-step schedule, event sourcing, storage design, ECS library, simulation granularity or renderer has been selected.
+Potential common capabilities to investigate: entity identity and components, spatial world/loading, activity execution, material availability/reservations, semantic commands and read projections, scheduling, persistence, inspectable intermediate state, rendering and multiple viewports, semantic ground materials, lightweight persistent environmental state and composable character appearance. High numbers of simple zombies and long-duration Farm-Punk process advancement with individual inhabitants and economic activity are contrasting candidate performance workloads. Existing engine activities, reservations and regional simulation are relevant prior work; their suitability has not been audited. Do not assume a universal activity framework, fixed-step schedule, event sourcing, storage design, ECS library, simulation granularity or renderer has been selected.
 
 ## 10. Remaining questions for later concept discussion
 
@@ -204,7 +204,7 @@ Potential common capabilities to investigate: entity identity and components, sp
 - Corpse persistence, decay, corpse possessions and representation of large accumulations.
 - Ground-material semantics, movement speed and sound, clothing representation and gameplay effects. Vehicles excluded initially.
 - Appropriate operation granularity, work interruption, material delivery, passive processes, sleep and environmental day length.
-- Farm-Punk's unresolved awake-time activities, automation and the real shared scope.
+- Farm-Punk's detailed awake-time activities, automation, individual economic behavior and the real shared scope.
 - Candidate engine capabilities to prototype after game intent is sufficiently clear.
 
 Revalidate upon further owner game decisions, empirical gameplay or engine experiments, or changes in project direction. No operative authority has been changed. Promote actual requirements into a self-contained game/architecture specification or ready milestone when implementation is planned.
