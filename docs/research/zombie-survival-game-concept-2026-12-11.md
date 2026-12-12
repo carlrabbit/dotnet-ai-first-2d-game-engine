@@ -182,7 +182,7 @@ The two systems can interact: ground material supplies the surface context, foot
 
 ## 9. Potential shared engine capabilities
 
-The second concept is now [Farm-Punk](farm-punk-game-concept-2026-12-11.md), a nonviolent futuristic game centered on committed cryogenic sleep, long-running processes, and thematic quests. Shared persistent activities and material handling remain hypotheses; autonomous workers and detailed economic settlement mechanics in the illustrative table below are not accepted Farm-Punk requirements. Its actual automation, awake-time activities and economic mechanics need further discussion.
+The second concept is now [Farm-Punk](farm-punk-game-concept-2026-12-11.md), a futuristic game with peaceful physical gameplay and virtual encounters, centered on committed cryogenic sleep, long-running processes, and thematic quests. Its appearance research now explores compositional clothing, color channels, stable individual variation and species-specific development/condition; see the linked Farm-Punk concept. Shared appearance capabilities are a hypothesis, not a renderer or asset-format decision. Shared persistent activities and material handling remain hypotheses; autonomous workers and detailed economic settlement mechanics in the illustrative table below are not accepted Farm-Punk requirements. Its actual automation, awake-time activities, economic mechanics and character simulation need further discussion; the owner selected the latter two as the next topics.
 
 | Zombie survival workload | Possible economic-game counterpart |
 |---|---|

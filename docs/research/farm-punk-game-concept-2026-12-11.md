@@ -4,13 +4,13 @@ Last updated: 2026-12-12. Current owner concept research, not a final game desig
 
 ## Context and provenance
 
-Owner discussion in Game Simulation, 2026-12-10–12: initial Necesse/Stardew Valley-inspired farming/economics concept, subsequent Farm-Punk setting and time mechanic, clarification of committed cryogenic sleep and livestock redistribution, discussion of possible next directions, and subsequent owner clarifications on involuntary VR, spatial distortion, encounter clearance and reset, fear, rescue, item modifiers, fitness and daily energy, followed by goal-oriented mining, virtual resource applications, and natural versus synthesized materials. The earlier proposals for autonomous markets, employment, player-owned enterprises and settlement management are exploratory; the owner explicitly set that discussion aside to establish the Farm-Punk tale first. Do not treat those proposals as accepted mechanics.
+Owner discussion in Game Simulation, 2026-12-10–12: initial Necesse/Stardew Valley-inspired farming/economics concept, subsequent Farm-Punk setting and time mechanic, clarification of committed cryogenic sleep and livestock redistribution, discussion of possible next directions, and subsequent owner clarifications on involuntary VR, spatial distortion, encounter clearance and reset, fear, rescue, item modifiers, fitness and daily energy, followed by goal-oriented mining, virtual resource applications, natural versus synthesized materials, appearance composition, agricultural depth, and the equatorial setting without a required seasonal cycle. The earlier proposals for autonomous markets, employment, player-owned enterprises and settlement management are exploratory; the owner explicitly set that discussion aside to establish the Farm-Punk tale first. Do not treat those proposals as accepted mechanics.
 
 Related: [game-led engine pivot](game-led-engine-pivot-2026-12-10.md), [zombie survival game](zombie-survival-game-concept-2026-12-11.md), [roadmap](project-direction-and-roadmap.md). No playtest, simulation benchmark, architecture audit or technology decision supports the concept yet. Distinguish owner directions below from exploratory extensions.
 
 ## 1. Identity and setting
 
-**Owner direction:** A Farm-Punk tale suitable for children and adults, set far in the future. The physical world is peaceful and nonviolent; virtual combat is allowed and provides perceived fear rather than physical injury. This refines the original nonviolent direction. Peaceful gameplay coexists with darker societal lore. It is not necessarily a conventional settlement-management game.
+**Owner direction:** A Farm-Punk tale suitable for children and adults, set far in the future. The physical world is peaceful and nonviolent; virtual combat is allowed and provides perceived fear rather than physical injury. This refines the original nonviolent direction. Peaceful gameplay coexists with darker societal lore. It is not necessarily a conventional settlement-management game. **Owner setting clarification (2026-12-12):** the island is near the equator; a conventional seasonal gameplay cycle is unnecessary. The exact island, geography and weather model are not selected.
 
 The initial fictional setting includes:
 
@@ -28,7 +28,7 @@ The means by which clone colonies supply food, nature of the cleaning procedures
 
 ## 2. Time as the central mechanic
 
-**Owner direction:** Activities have approximately realistic world-time durations relative to each other: building a house takes weeks; crops grow over seasons; animal care takes ongoing time. The player can enter cryogenic sleep, potentially being initially required to do so. To make progress the player must wait, but the rest of the world also changes: weeds may overgrow a farm without care, structures deteriorate without maintenance, and the economy can deteriorate.
+**Owner direction:** Activities have approximately realistic world-time durations relative to each other: building a house takes weeks; crops develop over their own realistic relative growth durations; animal care takes ongoing time. The player can enter cryogenic sleep, potentially being initially required to do so. To make progress the player must wait, but the rest of the world also changes: weeds may overgrow a farm without care, structures deteriorate without maintenance, and the economy can deteriorate.
 
 **Owner clarification:** No automatic wake-up, at least until playtesting warrants reconsideration. The player must anticipate an appropriate sleep interval and live with the consequences of the chosen duration. The anticipation itself is part of the core loop. Do not introduce automatic early awakening on crop maturity, resource shortages, construction completion, animal-care needs, maintenance events or messages.
 
@@ -36,7 +36,7 @@ The means by which clone colonies supply food, nature of the cleaning procedures
 
 The depicted processes and their order are illustrative, not fixed durations, thresholds, or a scheduler design. Time advances for all relevant ongoing processes. VR is awake-time gameplay only, never a way to play during cryogenic sleep. A day spent in VR counts as an ordinary world day. Distinguish daily rest within an awake period from long-duration cryogenic sleep. The exact active-play time scale, sleep bounds, initial forced sleep, passive progression, and how information is exposed are open.
 
-**Exploratory:** Automation could make longer absences sustainable through weeding, feeding, maintenance or resource transport; it should not remove the need to choose a wake-up time. Knowledge of seasons, resource use and construction duration could make choices understandable. Forecasting is an optional UI/gameplay candidate, not an accepted requirement. Consider whether information is learned through experience, explicit estimates or both. Avoid arbitrary punishment and excessive repetitive maintenance; playtest whether preparation and competing deadlines create satisfying choices.
+**Exploratory:** Automation could make longer absences sustainable through weeding, feeding, maintenance or resource transport; it should not remove the need to choose a wake-up time. Knowledge of plant development, resource use and construction duration could make choices understandable. Forecasting is an optional UI/gameplay candidate, not an accepted requirement. Consider whether information is learned through experience, explicit estimates or both. Avoid arbitrary punishment and excessive repetitive maintenance; playtest whether preparation and competing deadlines create satisfying choices.
 
 ## 3. Livestock redistribution and animal care
 
@@ -199,25 +199,80 @@ The player starts without memories yet retains later experiences over decades an
 
 Open: how and when cleaning occurs, whether other clones know about it, whether the same body persists, biological aging during sleep, NPC continuity, and how much of the broader society is represented. Avoid prematurely selecting body transfer, immortality, compulsory procedures or a world-saving narrative.
 
-## 9. Next discussion directions
+## 9. Appearance, life stages and condition
 
-These are candidate design questions, not new owner-approved features or a milestone sequence. The goal-oriented mining and resource/manufacturing direction is now recorded; remaining questions can be developed in later owner discussions. Awake-time activities, farming, construction and automation remain substantial design surfaces; detailed economics and architecture are deferred. No next topic or implementation order is selected by this update.
+**Owner discussion and accepted research basis (2026-12-12):** Consider clothing, colors and development stages for characters, animals and plants as gameplay-facing systems. The owner accepted the proposed general basis after limiting biological complexity. The concrete composition/rendering techniques, visual style, asset format, state granularity and gameplay effects below are candidates, not selected implementation contracts.
+
+### Common appearance dimensions
+
+| Dimension | Meaning and candidate examples |
+|---|---|
+| Composition | Combine body, hair, clothing and equipment or other relevant visual parts. |
+| Individual variation | Stable selected colors, patterns, markings and limited differences in proportions. |
+| Development | Species-specific age/growth stages and significant anatomical or structural changes. |
+| Condition | State-dependent effects such as wear, dirt, wetness, wilting or discoloration, where the corresponding simulation warrants them. |
+
+![Appearance dimensions and simulation state](diagrams/farm-punk-appearance-dimensions.svg)
+
+Avoid coupling every combination of appearance traits, clothing, stage and condition into a separately authored full sprite. Candidate approaches include authored base assets, layered composition, independent color channels with palette substitution or masks, stable constrained randomization, limited size interpolation between authored stages, and condition-specific artwork or effects when needed. Preserve authored shading and plausible color combinations rather than unrestricted random RGB tinting. Which elements and effects are visible depends on the selected game perspective, art style, animation and resolution. A candidate separation is appearance definitions plus persistent instance traits, simulation state and visual resolution/rendering; rendering should not itself advance biological or gameplay state. No shared appearance framework, shader or asset schema is selected.
+
+### Characters and clothing
+
+Compositional bodies, hair, facial features, garments, footwear, headwear and accessories are candidate visual parts. Independent color regions (e.g. main fabric, secondary fabric, trim) could support variation without duplicating sprites for every color combination. Clothing may be an actual equipped item with physical identity distinct from its appearance, rather than only a cosmetic selection. The clothing slots, customization interface, dyeing, pattern inventory, body types, character aging and whether appearance is player-selected or generated remain open.
+
+Possible Farm-Punk uses include personalization, identity, comfort and visual condition; the zombie game may additionally use protection, storage, footwear-related sound or movement. Those specific gameplay effects are proposals. The two games need not share clothing gameplay rules, even if they can share some composition capabilities. Zombie crowd presentation and clothing already have their own concept research; this follow-up does not change those decisions.
+
+### Animals and plants
+
+**Owner scope boundary:** Genetics and deep biological simulation were initially considered but would add too much complexity relative to their role among many mechanics. Do not plan genetic crossbreeding, inheritance simulation, chromosomes or phenotype generation as part of this design basis. Farming should still have meaningful depth, particularly soil and nutrition, without becoming a comprehensive biological simulation.
+
+Candidate animal representation: species and optionally authored breeds/varieties; constrained individual colors and stable markings; species-specific life stages (juvenile, adult, etc. as appropriate); size and proportions that reflect development; visible condition where care or age matters. Individual animals should ideally remain recognizable as they mature through sleep intervals. Authored varieties are not a genetics system. Whether breeding, reproduction, detailed animal nutrition, sex-specific appearances or distinct old-age artwork matter is open.
+
+Candidate plant representation: species and optionally authored cultivars; development stages tied to meaningful growth or production (germination, vegetative growth, flowering, immature/ripe fruit, maturity, senescence or dormancy where relevant). Single-harvest, repeat-harvest and perennial lifecycle models are useful illustrative distinctions, not a required universal state machine. Age/structural development and reproductive production may be separate, particularly for trees. Growth values could be continuous in simulation while artwork uses a manageable number of authored stages, optionally interpolating size where visually appropriate. No universal stage count, crop catalogue or reproduction mechanics are selected.
+
+Appearance should ideally help the player understand simulation state through observation, e.g. distinguishing ripe from immature fruit or recognizing wilt/discoloration as a potential condition cue. Do not imply that every biological problem is visually diagnostic or that visual effects must substitute for all explicit inspection information. Visible aging and maturation across decades could make the passage of time tangible. The extent of human aging, structural weathering and clothing wear remains subject to their own gameplay decisions.
+
+## 10. Equatorial climate and bounded agricultural depth
+
+**Owner direction:** The island is near the equator; seasons are not needed as a gameplay mechanic. This replaces earlier seasonal crop/planning examples. Use plant-specific growth and production durations rather than a compulsory spring/summer/autumn/winter planting or appearance schedule. Equatorial setting does not imply constant weather or identical environmental conditions everywhere. Rainfall, moisture variation, weather and any wetter/drier periods are possible design inputs, not an accepted seasonal cycle. No forced seasonal sprite matrix, winter dormancy or calendar-gated crop rules are implied. Species-specific dormancy or other lifecycle behavior can be discussed separately if useful.
+
+**Owner direction:** Give farming depth through soil and nutrition but keep the biological model bounded. The following candidate relationships describe the agreed general basis; the owner has not selected exact variables, formulas, granularity or management mechanics.
+
+| Candidate input | Potential consequence |
+|---|---|
+| Soil type/composition | Suitability for particular crops |
+| Nutrient availability | Growth, productivity, quality |
+| Moisture/water | Growth and water requirements |
+| Organic matter | Longer-term fertility |
+| Weeds | Competition for resources |
+
+![Candidate soil and crop relationships](diagrams/farm-punk-soil-and-growth.svg)
+
+The aim is meaningful interacting conditions rather than unrelated bonuses or a detailed molecular/ecological model. Candidate practices include fertilization, composting, irrigation, crop rotation and weed management. A small number of nutrient categories may suffice (nitrogen/phosphorus/potassium are illustrative only). Different crops may have different needs and effects on soil. Do not assume nutrient replenishment by particular crops, a specific fertility formula, pest/pollination system, soil chemistry or a mandatory resource list. Crop yield, quality and growth consequences remain to be designed.
+
+Soil granularity is unresolved: per location/tile, per managed plot, or a hybrid with spatially variable natural soil and aggregated managed-plot properties. The planner favors investigating the hybrid to make player and drone management practical, but no plot system, tile geometry or aggregation rules are selected.
+
+Long-duration sleep should advance relevant agricultural processes without rendering each intermediate stage. Mature perennial plants could produce repeatedly during absences if their conditions permit; collection, spoilage, plant mortality, regrowth, resource consumption and automation behavior remain open. Do not infer automatic harvesting or new wake-up conditions. Exact crop timing and offline/accelerated simulation strategy require further design.
+
+## 11. Next discussion directions
+
+These are candidate design questions, not new owner-approved features or a milestone sequence. The owner selected **economic and character simulation** as the next discussion topics after recording the appearance/agriculture basis. These are design discussions, not an implementation milestone sequence. Earlier proposals for autonomous markets, household employment, businesses and settlement management remain exploratory; revisit them only if they fit the owner's intended game. Architecture and implementation order remain unselected.
 
 | Direction | Question |
 |---|---|
 | Everyday activities | What does the player enjoy doing while awake? Which physical steps are meaningful rather than repetitive? |
-| Farming and ecology | Are soil, seasons, weeds, crop rotation, water, insects and by-products interacting processes or simpler independent models? Could perennial crops support different sleep patterns? |
+| Farming and ecology | What manageable soil/nutrition, water, weed and growth model provides meaningful choices without genetics or mandatory seasons? What plot granularity and lifecycle behavior are useful? |
 | Construction and technology | How do natural materials, synthesized metal/circuitry, drones and nanomachines combine? What is the appropriate work, material and time granularity? |
 | Virtual reality and mining | Which obstacles, tools and objectives support goal-oriented mining? How do resource types, yields, upgrades, retreat and repeatable encounters work? |
-| Economy | Why is abundant energy costly, how do resource exchange, currency and food allowances work, and what is simulated versus represented? |
-| People and relationships | Who lives alongside the player? How do relationships persist across absences, years and decades? |
+| Economy (next) | What is the player's economic role? Why is abundant energy costly, how do exchange, currency and food allowances work, and what is simulated locally versus represented beyond the island? How does economic state evolve during sleep? |
+| Character simulation (next) | Who lives alongside the player? Are characters independent economic actors or primarily social/story characters, or both? What needs, routines, agency, relationships, aging and continuity across cryogenic sleep matter? |
 | Exploration | What is accessible outside the farm, and how are other colonies discovered? |
 | Quest design | How do arcs reveal systems, intersect, and progress during long periods? |
 | Identity | What happens through cloning, memory cleaning and aging? |
 
 No decision to implement a comprehensive ecological simulation, an independent virtual game, a forecasting dashboard, or full regional economy has been made.
 
-## 10. Implications for the shared engine (hypotheses)
+## 12. Implications for the shared engine (hypotheses)
 
 | Zombie survival | Farm-Punk |
 |---|---|
@@ -227,6 +282,6 @@ No decision to implement a comprehensive ecological simulation, an independent v
 | Persistent environmental consequences | Persistent farm and societal change across decades |
 | Attention overlays, rendering fidelity and streaming | Spatially anchored virtual distortion, clearance/reset lifecycle, and inspection of time progression |
 
-Additional candidate workload questions include physical versus virtual region state and navigability, stable item instances with game-specific modifiers and knowledge, encounter outcomes versus persistent physical-world changes, virtual resource consumption and exchange, and time-dependent synthesis alongside natural-material construction. These are game-derived questions, not a mandate for shared combat, mining, inventory, economic, manufacturing, procedural generation or quest frameworks. A useful common question is how to represent persistent activities and long-running processes without coupling their state transitions to the renderer or every frame. Efficient advancement through long intervals is a plausible Farm-Punk workload; compare fixed stepping, event-based execution and hybrid approaches only when concrete requirements are available. No universal offline simulation, determinism model, ECS library, event sourcing, or rendering architecture is selected. Actual shared scope requires further game design and examination of existing engine capabilities.
+Additional candidate workload questions include physical versus virtual region state and navigability, stable item instances with game-specific modifiers and knowledge, encounter outcomes versus persistent physical-world changes, virtual resource consumption and exchange, and time-dependent synthesis alongside natural-material construction. Candidate appearance workloads include stable individual traits, compositional clothing/color variation, species-dependent development-stage selection and condition-dependent appearance, including simplified distant crowd representation in the zombie game. Candidate agricultural workloads include advancing soil/plant state and producing observable outcomes over long intervals. These are game-derived questions, not a mandate for shared combat, mining, inventory, economic, manufacturing, appearance, biological, procedural generation or quest frameworks. A useful common question is how to represent persistent activities and long-running processes without coupling their state transitions to the renderer or every frame. Efficient advancement through long intervals is a plausible Farm-Punk workload; compare fixed stepping, event-based execution and hybrid approaches only when concrete requirements are available. No universal offline simulation, determinism model, ECS library, event sourcing, or rendering architecture is selected. Actual shared scope requires further game design and examination of existing engine capabilities.
 
 Revalidate when owner decisions, prototypes or playtests materially change the concept. Promote actual requirements to normal project authority before implementation. This record neither authorizes implementation nor chooses which game comes first.
