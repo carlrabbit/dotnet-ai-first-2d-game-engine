@@ -2,7 +2,7 @@
 
 ## Status
 
-Current non-authoritative planning context as of 2026-12-11. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
+Current non-authoritative planning context as of 2026-12-12. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
 
 The prior roadmap's ordering and active-track recommendations are superseded as forward planning guidance, not as operative milestone/specification authority. Prior version: main at `861e9116ac6c53187ecdea4e29269091ab2f2420`; retained in Git history.
 
@@ -17,7 +17,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Renderer | Thorough evaluation, including possible replacement | Candidate evidence, representative probes, migration cost, final choice |
 | Validation | Incremental replacement alongside architecture; no validation-first milestone | Subsystem-specific verification, concrete obstruction/cost, eventual consolidation |
 
-The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The farming concept has evolved into [Farm-Punk](farm-punk-game-concept-2026-12-11.md): a futuristic tale with a peaceful physical world, involuntary spatially distorted VR encounters, fear-based combat, persistent regional clearance with repeatable security exceptions, everyday items with virtual modifiers, fitness/daily energy, committed cryogenic sleep (no automatic wake-up pending playtests), livestock redistribution and multiple lore/progression quest arcs. Mining is the next unresolved design topic; detailed economics, farming activities and automation remain open. Implementation order is not selected. The previous colony-simulation design remains useful historical research.
+The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The farming concept has evolved into [Farm-Punk](farm-punk-game-concept-2026-12-11.md): a futuristic tale with a peaceful physical world, involuntary spatially distorted VR encounters, fear-based combat, persistent regional clearance with repeatable security exceptions, everyday items with virtual modifiers, fitness/daily energy, committed cryogenic sleep (no automatic wake-up pending playtests), livestock redistribution and multiple lore/progression quest arcs. Goal-oriented VR mining supplies resources for power, virtual weapon upgrades, currency exchange and synthesis; the owner favors natural materials for conventional construction and nanomachine synthesis/construction of metal and circuitry against virtual resources. Energy pricing, resource/recipe details, detailed economics, farming activities and automation remain open. Implementation order is not selected. The previous colony-simulation design remains useful historical research.
 
 ## Relationship to existing work
 
@@ -44,4 +44,4 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 
 ## Freshness
 
-Last updated: 2026-12-11. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
+Last updated: 2026-12-12. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.

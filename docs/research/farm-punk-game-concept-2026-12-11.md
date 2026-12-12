@@ -1,10 +1,10 @@
 # Farm-Punk — initial game concept
 
-Last updated: 2026-12-11. Current owner concept research, not a final game design, operative specification or ready implementation milestone.
+Last updated: 2026-12-12. Current owner concept research, not a final game design, operative specification or ready implementation milestone.
 
 ## Context and provenance
 
-Owner discussion in Game Simulation, 2026-12-10–11: initial Necesse/Stardew Valley-inspired farming/economics concept, subsequent Farm-Punk setting and time mechanic, clarification of committed cryogenic sleep and livestock redistribution, discussion of possible next directions, and subsequent owner clarifications on involuntary VR, spatial distortion, encounter clearance and reset, fear, rescue, item modifiers, fitness and daily energy. The earlier proposals for autonomous markets, employment, player-owned enterprises and settlement management are exploratory; the owner explicitly set that discussion aside to establish the Farm-Punk tale first. Do not treat those proposals as accepted mechanics.
+Owner discussion in Game Simulation, 2026-12-10–12: initial Necesse/Stardew Valley-inspired farming/economics concept, subsequent Farm-Punk setting and time mechanic, clarification of committed cryogenic sleep and livestock redistribution, discussion of possible next directions, and subsequent owner clarifications on involuntary VR, spatial distortion, encounter clearance and reset, fear, rescue, item modifiers, fitness and daily energy, followed by goal-oriented mining, virtual resource applications, and natural versus synthesized materials. The earlier proposals for autonomous markets, employment, player-owned enterprises and settlement management are exploratory; the owner explicitly set that discussion aside to establish the Farm-Punk tale first. Do not treat those proposals as accepted mechanics.
 
 Related: [game-led engine pivot](game-led-engine-pivot-2026-12-10.md), [zombie survival game](zombie-survival-game-concept-2026-12-11.md), [roadmap](project-direction-and-roadmap.md). No playtest, simulation benchmark, architecture audit or technology decision supports the concept yet. Distinguish owner directions below from exploratory extensions.
 
@@ -14,7 +14,7 @@ Related: [game-led engine pivot](game-led-engine-pivot-2026-12-10.md), [zombie s
 
 The initial fictional setting includes:
 
-- Nanotechnology, personal drones, nearly synthetic meat and microreactors providing effectively unlimited energy.
+- Nanotechnology, personal drones, nearly synthetic meat and microreactors providing effectively unlimited energy generation; energy is abundant but not free to the player. The reason for the cost remains undecided.
 - Global communications hosted by self-repairing satellites.
 - Virtual reality eye implants, or augmented reality (the precise distinction is open).
 - Human cloning.
@@ -24,7 +24,7 @@ The initial fictional setting includes:
 
 The means by which clone colonies supply food, nature of the cleaning procedures, societal governance, and mechanisms of economic scarcity are not established beyond the stated premise. Do not infer that the clones themselves are used as meat; this was an unconfirmed planner interpretation. Preserve the peaceful physical world and age-appropriate direction, including virtual encounters.
 
-**Exploratory:** A rural visual identity juxtaposing gardens, wooden structures and animals with advanced machinery. The tension between technological abundance and economic scarcity could be discoverable through lore, without choosing an explanation now. Ownership, access to biological resources, legacy institutions and constraints on authenticated virtual work are possible questions, not established world rules. Avoid introducing actual cryptocurrency transactions, mandatory economic realism, or physical violent conflict as requirements.
+**Exploratory:** A rural visual identity juxtaposing gardens, wooden structures and animals with advanced machinery. The tension between technological abundance and economic scarcity could be discoverable through lore, without choosing an explanation now. Ownership, access to biological resources, legacy institutions and constraints on authenticated virtual work and energy access are possible questions, not established world rules. Avoid introducing actual cryptocurrency transactions, mandatory economic realism, or physical violent conflict as requirements.
 
 ## 2. Time as the central mechanic
 
@@ -132,13 +132,66 @@ A candidate model, broadly aligned with the agreed direction, distinguishes long
 
 The broader progression hypothesis is that knowledge and technology gradually remove early-game friction while retaining the world's underlying consequences. This is not a mandate to build a technology tree or automate every constraint.
 
-## 7. Virtual mining and economy — next discussion
+## 7. Goal-oriented mining, virtual resources and manufacturing
 
-**Established premise:** Virtual mining is part of the Bitcoin-like proof-of-work economy. Abundant energy and scarce food remain intentional setting context. Mining should be discussed in the context of involuntary VR and the usual mine-and-fight gameplay, not assumed to be a voluntary separate world or a passive income minigame.
+### Mining is a means, not an end
 
-**Unresolved:** The owner is recollecting their intentions about mining. Do not settle how mining generates currency, whether it involves harvesting deposits, clearance rewards, puzzle/computational work, or a combination. These are previous planner alternatives only. No relationship between combat, mining yield, physical extraction, repeatable rewards, item acquisition and the wider currency supply has been selected.
+**Owner direction (2026-12-12 follow-up):** Mining is undertaken to reach a goal. In addition to extracting virtual resources, the player mines to clear areas, reach points of interest (POIs) and defeat foes. Mining is part of the involuntary VR encounter and exploration loop, not a separate self-purpose or a passive income minigame. The global Bitcoin-like proof-of-work premise remains in place.
 
-Detailed economics remain deferred: pricing, income, purchasing power, transactions, meat allowances, private/collective ownership, markets, jobs and player authority. A simulated independent economy may be useful, but the earlier bakery and household examples are not product requirements. Do not infer that global economic simulation, NPC businesses, or settlement-management mechanics are necessary for the first playable game.
+![Goal-oriented mining](diagrams/farm-punk-goal-oriented-mining.svg)
+
+Mining, combat and exploration can complement one another. The owner examples establish the purposes, not a mandatory sequence or a requirement that every encounter include all three.
+
+**Exploratory:** Mining could open blocked routes, reveal concealed locations, create space around an opponent or provide access to an encounter objective. Alternate routes could trade time, excavation effort, fear exposure and resource opportunities. Some obstacles may need to be non-excavatable to preserve meaningful encounter design. Mining virtual obstacles should not automatically destroy corresponding physical objects or deplete real-world deposits; this is a planner proposal consistent with the distinction between physical geography and virtual distortion. The exact mapping between virtual changes and persistent clearance remains open.
+
+Everyday physical tools could also have virtual mining capabilities, with randomized modifiers or later upgrades affecting excavation speed, material effectiveness or resource yield. The same item might serve both combat and excavation. A spade as excavation tool, screwdriver as precision tool and maul as a way to remove brittle obstacles are illustrative mappings, not selected classes. Do not prescribe a tile-based map, hardness/durability system, separate mining stamina, mining quotas, or universal destructibility. Ordinary world time is already a cost, and fear constrains encounters; additional mining costs are playtest questions.
+
+### Virtual resources are useful resources, not just currency
+
+**Owner direction:** Extracted resources are virtual but fulfill purposes analogous to ordinary resources. They have several applications:
+
+- Powering equipment initially: energy is abundant but not free. The reason for the cost remains to be decided.
+- Upgrading virtual weapons.
+- Exchanging virtual resources into the fictional Bitcoin-like currency.
+- Paying for synthesis of materials (refined below into the current natural/synthesized distinction).
+
+![Natural, biological and virtual resource flows](diagrams/farm-punk-resource-domains.svg)
+
+**Exploratory:** The player may have meaningful choices between immediate use, upgrading equipment, manufacturing and exchange. Resource types may have overlapping applications rather than behaving as interchangeable colored currencies. Energy, structural, computational, enhancement and rare resources are illustrative categories, not an adopted catalogue. Whether expenditure uses specific resources, generic units, multiple inputs or recipes, and how availability and scarcity are balanced, remains open. Do not assume currency-to-resource conversion, fixed or floating exchange rates, direct clearance payments, automatic reward extraction, a global market simulation or any actual cryptocurrency integration. The owner's confirmed direction is that resources can be exchanged **into** currency; other directions of exchange need discussion.
+
+Upgrading existing virtual weapons is established. Keeping innate randomized item properties and subsequent enhancements separately identifiable is a candidate model. Upgrade scope, costs, caps, stat changes, specialization, mining effects, rarity and whether upgrades can add or reroll modifiers are open. Illustrative upgraded cooking spoons do not establish an item progression tree.
+
+### Abundant energy is not free
+
+**Owner direction:** Energy generation is effectively unlimited in the setting, but usable energy costs the player, particularly initially. The fictional explanation remains undecided.
+
+Candidate explanations discussed: authenticated consumption allowances; reactor or infrastructure access licensing; conversion, distribution and maintenance costs; historical economic policy; or a virtual-resource-based allocation system. These are alternatives, not selected world rules. A later quest arc or technology may enable the player to reduce/circumvent energy costs, but independent reactors, bypasses, and exact progression are not yet established. Do not confuse physical player energy/fitness with equipment power.
+
+### Natural materials and nanotechnological synthesis
+
+**Current owner preference, not an exhaustive material taxonomy:** Use natural resources for walls and other non-electrical, non-metal objects where appropriate. Metal and circuitry are synthesized and constructed by nanomachines against virtual resources. Biological production remains rooted in growing food and caring for animals under the existing setting premise. The split supports the coexistence of traditional material gathering, farming and advanced technology rather than replacing every physical resource with VR mining.
+
+| Domain | Current purpose |
+|---|---|
+| Natural materials | Physical gathering and conventional construction, e.g. timber for walls and non-metal/non-electrical items. |
+| Biological resources | Farming, animal care and food/allowances. This is a gameplay distinction within physical resources, not a mandatory disjoint inventory taxonomy. |
+| Virtual resources | Power access, virtual weapon upgrades, conversion into currency, synthesis/manufacture of metal and circuitry. |
+
+A hybrid object may combine conventional materials and synthesized technological parts. Examples: a timber wall uses natural materials; a greenhouse could combine conventional structure with synthesized controls; an automated irrigation system could combine conventional infrastructure and manufactured pumps/sensors. A drone may be synthesized/constructed from technological components. These are illustrations of the boundary, not accepted recipes. Glass, clay, fibres, composites and other borderline materials have not been individually classified.
+
+**Planner hypothesis:** Nanomachines could manufacture complete technological objects, not just individual ingredients, with a meaningful manufacturing duration consistent with the existing time mechanic. Drones could perform macroscopic work such as carrying, construction and maintenance, while nanomachines manufacture metal/electrical components or devices. No fixed division of labor or dedicated workstation/site nanomachinery is approved. The owner specified synthesis and construction against virtual resources, not an implementation of molecular physics or a mandatory supply chain.
+
+**Open:** The actual physical feedstock/energy mechanism (local matter, supplied infrastructure, authorization or other), whether the player must handle feedstock or recycling, the boundary between components and finished products, on-site versus dedicated manufacturing, fabrication duration and cost, natural-resource processing, material recipes, and the role of drones. Avoid adding ore mining, elemental inventories or mandatory feedstock logistics merely to justify synthesis. The planner favors tangible natural gathering and time-dependent advanced manufacturing without unnecessary additional production chains; this remains a proposal.
+
+### Integrated progression
+
+A candidate example illustrates the relationship between the loops: mine virtual obstacles to reach a forest encounter objective; acquire virtual resources; clear the manifestation; gain normal access to physical timber; combine natural construction materials with synthesized technological parts. This does not mandate that every cleared region provides all resource types, that every encounter awards currency, or that physical materials are automatically collected on clearance.
+
+A possible consequence of the resource split is that VR remains useful even if energy restrictions become less important, because equipment upgrades and manufactured technology can still consume resources. The actual repeatable resource supply, sinks, balancing and long-term necessity of VR are open. Permanent regional clearance and repeatable security manifestations retain their established distinction.
+
+### Economy — unresolved design surfaces
+
+Mining's goals, the four uses of virtual resources, and the natural-versus-synthesized material direction are now established or preferred as indicated above. The exact relationship to proof of work and the fictional monetary supply, yields, exchange, resource types, upgrade/synthesis rules and energy pricing remain unresolved. Detailed economics remain deferred: pricing, income, purchasing power, transactions, meat allowances, private/collective ownership, markets, jobs and player authority. A simulated independent economy may be useful, but earlier bakery and household examples are not product requirements. Do not infer that global economic simulation, NPC businesses, or settlement-management mechanics are necessary for the first playable game.
 
 ## 8. Identity and long-term continuity
 
@@ -148,15 +201,15 @@ Open: how and when cleaning occurs, whether other clones know about it, whether 
 
 ## 9. Next discussion directions
 
-These are candidate design questions, not new owner-approved features or a milestone sequence. The immediate next topic is mining, once the owner has recollected their intentions. Awake-time activities, farming and automation remain subsequent design surfaces; detailed economics and architecture are deferred.
+These are candidate design questions, not new owner-approved features or a milestone sequence. The goal-oriented mining and resource/manufacturing direction is now recorded; remaining questions can be developed in later owner discussions. Awake-time activities, farming, construction and automation remain substantial design surfaces; detailed economics and architecture are deferred. No next topic or implementation order is selected by this update.
 
 | Direction | Question |
 |---|---|
 | Everyday activities | What does the player enjoy doing while awake? Which physical steps are meaningful rather than repetitive? |
 | Farming and ecology | Are soil, seasons, weeds, crop rotation, water, insects and by-products interacting processes or simpler independent models? Could perennial crops support different sleep patterns? |
-| Construction and technology | What is built manually, by drones or through long-running processes? Does automation reduce work, extend sustainable absences, increase yield or all three? |
-| Virtual reality and mining | What constitutes mining and proof of work within the established involuntary encounters? How are rewards, fear recovery, retreat and repeatable encounters balanced? |
-| Economy | Why do people need currency, how do allowances work, and what is simulated versus represented? |
+| Construction and technology | How do natural materials, synthesized metal/circuitry, drones and nanomachines combine? What is the appropriate work, material and time granularity? |
+| Virtual reality and mining | Which obstacles, tools and objectives support goal-oriented mining? How do resource types, yields, upgrades, retreat and repeatable encounters work? |
+| Economy | Why is abundant energy costly, how do resource exchange, currency and food allowances work, and what is simulated versus represented? |
 | People and relationships | Who lives alongside the player? How do relationships persist across absences, years and decades? |
 | Exploration | What is accessible outside the farm, and how are other colonies discovered? |
 | Quest design | How do arcs reveal systems, intersect, and progress during long periods? |
@@ -174,6 +227,6 @@ No decision to implement a comprehensive ecological simulation, an independent v
 | Persistent environmental consequences | Persistent farm and societal change across decades |
 | Attention overlays, rendering fidelity and streaming | Spatially anchored virtual distortion, clearance/reset lifecycle, and inspection of time progression |
 
-Additional candidate workload questions include physical versus virtual region state and navigability, stable item instances with game-specific modifiers and knowledge, and encounter outcomes versus persistent physical-world changes. These are game-derived questions, not a mandate for shared combat, inventory, procedural generation or quest frameworks. A useful common question is how to represent persistent activities and long-running processes without coupling their state transitions to the renderer or every frame. Efficient advancement through long intervals is a plausible Farm-Punk workload; compare fixed stepping, event-based execution and hybrid approaches only when concrete requirements are available. No universal offline simulation, determinism model, ECS library, event sourcing, or rendering architecture is selected. Actual shared scope requires further game design and examination of existing engine capabilities.
+Additional candidate workload questions include physical versus virtual region state and navigability, stable item instances with game-specific modifiers and knowledge, encounter outcomes versus persistent physical-world changes, virtual resource consumption and exchange, and time-dependent synthesis alongside natural-material construction. These are game-derived questions, not a mandate for shared combat, mining, inventory, economic, manufacturing, procedural generation or quest frameworks. A useful common question is how to represent persistent activities and long-running processes without coupling their state transitions to the renderer or every frame. Efficient advancement through long intervals is a plausible Farm-Punk workload; compare fixed stepping, event-based execution and hybrid approaches only when concrete requirements are available. No universal offline simulation, determinism model, ECS library, event sourcing, or rendering architecture is selected. Actual shared scope requires further game design and examination of existing engine capabilities.
 
 Revalidate when owner decisions, prototypes or playtests materially change the concept. Promote actual requirements to normal project authority before implementation. This record neither authorizes implementation nor chooses which game comes first.
