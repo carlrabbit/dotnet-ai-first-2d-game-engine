@@ -56,6 +56,8 @@ Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are e
 
 **Appearance follow-up, 2026-12-19:** The owner explicitly retained extended 2D; a 3D engine would be a separate project. The shared appearance direction is sprite composition with depth, authored variants/overlays, lightweight modifiers and dynamic 2D effects. Perspective-dependent procedural artwork (including dirt and damage) remains a bench responsibility, not a dedicated runtime detailing system. Physical-space simulation and procedural terrain/world authoring are unaffected. See [extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md).
 
+**Physical scene follow-up, 2026-12-19:** The owner corrected the orientation scope: the direct-overhead Zombie survival game freely rotates assets horizontally, so yaw must not be restricted to quarter turns. Retain the extended-2D boundary: explicit physically meaningful states and operations with authored appearances/motion, not generalized pitch/roll, shelf-tipping cascades or rigid-body dynamics. Instance/ECS identity, relationships, support/containment and persistent storage remain open. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md).
+
 ## 4. A coherent simulation-oriented core
 
 **Owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”).
@@ -125,6 +127,7 @@ Future planning should make consequential product and architecture decisions exp
 - [Direction and roadmap](project-direction-and-roadmap.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
 - [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
+- [Physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md)
 - [Game product vision](game-product-vision-and-scope.md), [simulation evolution](simulation-and-settlement-evolution.md), [extensibility](extensibility-and-gameplay-authoring-evolution.md)
 - [Agent-oriented UI](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md), [human review/workbench](human-review-and-workbench-evolution.md)
 - [Renderer evolution](runtime-rendering-and-distribution-evolution.md), [platform context](platform-and-development-context.md)

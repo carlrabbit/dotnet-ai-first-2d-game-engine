@@ -30,6 +30,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Agent-oriented UI research context | Historical evidence; GUI direction reopened — 2026-12-10 | M053 becomes current authority or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
 | Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; pinned guide 1.3.0; historical 0.9 lessons | `docs/research/planning-and-dogfood-lessons.md` |
 | Game product vision and scope | Historical candidate; game portfolio reopened — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
+| Physical scene instances and extended-2D interactions | Current owner direction and open instance design — 2026-12-19 | scene identity/relationships, physical interaction, projection/orientation or import decision | planning only; existing spatial/runtime authority unchanged | `docs/research/physical-scene-instances-2026-12-19.md` |
 | Metric scene, voxel terrain and vegetation boundary | Current owner direction, terrain discussion settled; implementation choices open — 2026-12-19 | coordinate, terrain/material, vegetation, scene import or rendering decision/evidence | planning only; existing spatial/render authority unchanged | `docs/research/metric-scene-and-terrain-2026-12-19.md` |
 | World/map/terrain/procedural authoring | Historical context; terrain direction superseded — 2026-12-19 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
 | Extensibility/gameplay authoring evolution | Historical evidence; core redesign — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
@@ -48,6 +49,7 @@ Suggested starting points:
 - overall roadmap: `project-direction-and-roadmap.md`;
 - core engine rationale: `agentic-engine-design-evolution.md`;
 - game/product intent: `game-product-vision-and-scope.md`;
+- physical scene instances, rotation and interaction scope: `physical-scene-instances-2026-12-19.md`;
 - current metric scene/terrain direction: `metric-scene-and-terrain-2026-12-19.md`;
 - historical world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
 - extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;

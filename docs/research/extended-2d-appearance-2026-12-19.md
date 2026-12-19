@@ -12,6 +12,8 @@ The owner explicitly chose extended 2D; a 3D version would be a different projec
 - General depth-aware sprite composition and conventional 2D lighting are within scope. Depth solves visibility; it does not imply reconstruction of physical pixel positions for lighting. Do not design around normal channels, surface correspondence channels, PBR, deferred 3D lighting or general native mesh/skeletal rendering. Reconsider individual techniques only through an explicit game-driven decision.
 - The existing heightfield-only, voxel-look terrain direction is retained: flat bench-produced top/side textures, discrete material boundaries, independent vegetation; specialized direct stepped rendering vs generated color/depth chunks is still an investigation, not a mandate for general 3D geometry rendering.
 
+**Rotation follow-up:** Free horizontal rotation is required for the overhead Zombie survival game. In direct overhead projection, rotate registered sprite data coherently about its pivot; verify sampling, depth and lighting compatibility. For oblique projections, select appropriate produced directions rather than assuming planar sprite rotation represents yaw. General pitch/roll and arbitrary physical tipping cascades are not initial use cases. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md).
+
 ## Four shared appearance capabilities
 
 | Capability | Purpose |

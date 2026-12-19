@@ -81,6 +81,10 @@ The owner prioritizes scene management before sprite composition. The subsequent
 
 The owner chose extended 2D, not a 3D rendering runtime, and agreed to keep procedural artwork/detail generation in the bench. See [extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md) for the four shared capabilities: depth-aware sprite composition, authored variant selection, lightweight visual modifiers and dynamic 2D effects. Overlay artwork is an ordinary composable sprite; runtime selection is distinct from generating new artwork. Rich physical metadata remains useful for simulation, not a requirement for physical per-pixel lighting.
 
+## Physical scene scope follow-up
+
+The owner confirmed free horizontal yaw for the direct-overhead game while narrowing the physical interaction scope to gameplay-driven operations with practical sprite representations. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md). Offline animation capability (e.g. shelf tipping) is not a runtime physics obligation. Quarter-turn placement policy may apply to particular structures; it is not a universal orientation restriction. The ECS/instance boundary, relationships and physical versus abstract storage remain design questions.
+
 ## Next decision surfaces (not a milestone or approved order)
 
 - Validate an integration example such as FRESH: resolve/import physical models and composition, identify independents versus baked decoration, enrich game prefab and inspect functional interaction. Compare what can already be imported versus required extensions.
