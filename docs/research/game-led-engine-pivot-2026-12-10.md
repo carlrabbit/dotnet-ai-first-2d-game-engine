@@ -50,6 +50,8 @@ Separate decision surfaces:
 
 Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are evidence to assess, not automatically the next roadmap. Identify which reusable state handling, asset identity, provenance, preview and promotion semantics still solve real problems. The owner has not ordered blanket deletion, removal of every approval rule, or abandonment of all previous UI code. The exact restrictions to remove need discussion and inspection.
 
+**Follow-up, 2026-12-19:** The owner agreed to consume the separate AI Sprite Asset Bench's reusable physical models through game-controlled, bench-executed offline production. Runtime consumes compiled sprites and semantic metadata, not the authoring stack; rich physical metadata reuse is a research opportunity. The game asset workbench shifts toward AI-assisted model selection/configuration, production, import, game-specific enrichment, inspection and review. A hybrid physical composition/game-prefab boundary is favored for investigation: reuse physical spatial authoring but keep gameplay identity and state game-side; precise prefab/world authoring formats, export facts, renderer integration and workflow remain open. See [asset bench integration and shared game subsystems](asset-bench-integration-2026-12-19.md). Existing workbench milestones and authority remain unchanged.
+
 ## 4. A coherent simulation-oriented core
 
 **Owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”).
@@ -122,4 +124,4 @@ Future planning should make consequential product and architecture decisions exp
 - [Renderer evolution](runtime-rendering-and-distribution-evolution.md), [platform context](platform-and-development-context.md)
 - [Validation lessons](validation-and-human-review-lessons.md), [milestone receipts vs regression](milestone-receipts-vs-regression-validation-2026-10-12.md)
 
-Last updated: 2026-12-16. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.
+Last updated: 2026-12-19. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.

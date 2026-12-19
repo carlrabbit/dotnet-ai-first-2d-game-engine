@@ -2,7 +2,7 @@
 
 ## Status
 
-Current non-authoritative planning context as of 2026-12-16. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
+Current non-authoritative planning context as of 2026-12-19. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
 
 The prior roadmap's ordering and active-track recommendations are superseded as forward planning guidance, not as operative milestone/specification authority. Prior version: main at `861e9116ac6c53187ecdea4e29269091ab2f2420`; retained in Git history.
 
@@ -13,11 +13,13 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
 | Core | Coherent ECS-like, simulation and CQRS-like foundation | Audit current runtime and decide concrete core architecture, shared vs game-specific behavior |
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
-| Asset workbench | Reconsider restrictive existing approach | Local Blazor/native vs WASM preview, workflow scope, existing asset semantics |
+| Asset workbench and physical content | Consume reusable asset bench models; game-controlled offline production and AI-assisted selection, configuration and game-side enrichment | Production/import contract, hybrid physical composition/game prefab, physical metadata, local Blazor/native vs WASM preview, retained asset semantics |
 | Renderer | Thorough evaluation, including possible replacement | Candidate evidence, representative probes, migration cost, final choice |
 | Validation | Incremental replacement alongside architecture; no validation-first milestone | Subsystem-specific verification, concrete obstruction/cost, eventual consolidation |
 
 The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The farming concept has evolved into [Farm-Punk](farm-punk-game-concept-2026-12-11.md): a futuristic tale with a peaceful physical world, involuntary spatially distorted VR encounters, fear-based combat, persistent regional clearance with repeatable security exceptions, everyday items with virtual modifiers, fitness/daily energy, committed cryogenic sleep (no automatic wake-up pending playtests), livestock redistribution and multiple lore/progression quest arcs. Goal-oriented VR mining supplies resources for power, virtual weapon upgrades, currency exchange and synthesis; the owner favors natural materials for conventional construction and nanomachine synthesis/construction of metal and circuitry against virtual resources. The island is near the equator, without a required seasonal cycle; agriculture should have depth through soil and nutrition without genetics simulation. Compositional appearance, stable individual variation, species-dependent stages and condition are the current research basis; techniques remain exploratory. The owner approved recruitment-driven population growth without human reproduction, hundreds or more inhabitants, initial household self-provisioning and needs-driven paid work/spending leading to specialization within a hybrid player-led/independent community. Ordinary clones lack VR implants; device-equipped participation is optional later scope and may be absent from V1.0. The 2026-12-16 follow-up establishes bounded needs, skills through practice, friendships affecting needs, free will without forced employment, shared local stock-based trading without external trade, recruitment through chance discovery or quests, and aging/death/young-clone replacement with memory loss and purchasable late-game settler cryogenic beds. Strategic/immediate decision horizons and loaded/background fidelity are research candidates. Ownership, compensation/valuation, skill retention, character algorithms, energy pricing, resource/recipe details, farming activities and automation remain open. Implementation order is not selected. The previous colony-simulation design remains useful historical research.
+
+The 2026-12-19 [asset bench integration and shared subsystem research](asset-bench-integration-2026-12-19.md) records the agreed production responsibility split, candidate reuse of physical metadata and the favored hybrid physical composition/game-prefab direction. Investigate individual and composed assets, simulation identity, state-driven appearance, depth/layer rendering, shared phased activities and spatial interaction before choosing contracts. Large-world authoring and the exact boundary remain unresolved; no implementation sequence follows from this direction.
 
 ## Relationship to existing work
 
@@ -39,9 +41,10 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 - [Farm-Punk game concept](farm-punk-game-concept-2026-12-11.md)
 - [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
+- [Asset bench integration and shared gameplay](asset-bench-integration-2026-12-19.md)
 - [UI research](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md)
 - [Renderer](runtime-rendering-and-distribution-evolution.md) and [validation](validation-and-human-review-lessons.md)
 
 ## Freshness
 
-Last updated: 2026-12-16. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
+Last updated: 2026-12-19. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
