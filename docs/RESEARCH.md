@@ -29,7 +29,8 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Agent-oriented UI research context | Historical evidence; GUI direction reopened — 2026-12-10 | M053 becomes current authority or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
 | Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; pinned guide 1.3.0; historical 0.9 lessons | `docs/research/planning-and-dogfood-lessons.md` |
 | Game product vision and scope | Historical candidate; game portfolio reopened — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
-| World/map/terrain/procedural authoring | Current planning context — 2026-12-10 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
+| Metric scene and voxel terrain | Current owner direction and proposals — 2026-12-19 | coordinate, terrain/material, scene import or rendering decision/evidence | planning only; existing spatial/render authority unchanged | `docs/research/metric-scene-and-terrain-2026-12-19.md` |
+| World/map/terrain/procedural authoring | Historical context; terrain direction superseded — 2026-12-19 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
 | Extensibility/gameplay authoring evolution | Historical evidence; core redesign — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
 | Runtime/rendering/distribution evolution | Historical evidence; renderer choice reopened — 2026-12-10 | renderer migration or production distribution is planned | render/platform/export authority | `docs/research/runtime-rendering-and-distribution-evolution.md` |
 | Early project summary | Historical / substantially superseded in detail | only when investigating early design intent | current project authority supersedes operative conclusions | `docs/research/agentic-2d-game-engine-project-summary.md` |
@@ -46,7 +47,8 @@ Suggested starting points:
 - overall roadmap: `project-direction-and-roadmap.md`;
 - core engine rationale: `agentic-engine-design-evolution.md`;
 - game/product intent: `game-product-vision-and-scope.md`;
-- world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
+- current metric scene/terrain direction: `metric-scene-and-terrain-2026-12-19.md`;
+- historical world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
 - extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;
 - runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
 - gameplay/simulation: `simulation-and-settlement-evolution.md`;

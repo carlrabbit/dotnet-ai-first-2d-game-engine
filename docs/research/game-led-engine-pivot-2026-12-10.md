@@ -52,6 +52,8 @@ Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are e
 
 **Follow-up, 2026-12-19:** The owner agreed to consume the separate AI Sprite Asset Bench's reusable physical models through game-controlled, bench-executed offline production. Runtime consumes compiled sprites and semantic metadata, not the authoring stack; rich physical metadata reuse is a research opportunity. The game asset workbench shifts toward AI-assisted model selection/configuration, production, import, game-specific enrichment, inspection and review. A hybrid physical composition/game-prefab boundary is favored for investigation: reuse physical spatial authoring but keep gameplay identity and state game-side; precise prefab/world authoring formats, export facts, renderer integration and workflow remain open. See [asset bench integration and shared game subsystems](asset-bench-integration-2026-12-19.md). Existing workbench milestones and authority remain unchanged.
 
+**Scene/terrain follow-up, 2026-12-19:** The owner prioritizes scene management before sprite composition. Align world spatial semantics with the bench: discrete centimetre positions and physical elevation, volumetric model instances and 2D presentation. Terrain is heightfield-only with voxel appearance, complex geometry supplied by models. Physical-first procedural terrain authoring replaces sprite-first map authoring as the research direction; material appearance reuse, exact resolution, terrain exclusion, rendering and transforms remain open. See [metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md).
+
 ## 4. A coherent simulation-oriented core
 
 **Owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”).
@@ -119,6 +121,7 @@ Future planning should make consequential product and architecture decisions exp
 ## Related research
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
+- [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
 - [Game product vision](game-product-vision-and-scope.md), [simulation evolution](simulation-and-settlement-evolution.md), [extensibility](extensibility-and-gameplay-authoring-evolution.md)
 - [Agent-oriented UI](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md), [human review/workbench](human-review-and-workbench-evolution.md)
 - [Renderer evolution](runtime-rendering-and-distribution-evolution.md), [platform context](platform-and-development-context.md)

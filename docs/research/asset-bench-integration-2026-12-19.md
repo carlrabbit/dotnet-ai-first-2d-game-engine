@@ -73,6 +73,10 @@ Shared gameplay libraries need not all be generic engine primitives. The two gam
 
 Especially promising are persistent phased activities (prerequisites, resources, work positions, tools, interruption and outcomes), physical items with persistent identity/location, character state and multi-resolution simulation. Player and NPC execution may share activity mechanisms. A wall construction example: establish placeholder/material placement region, deliver planks, perform work with correct tools, then transition to finished world state. Physical anchors and production-time synchronized motion could support visualization without making animation frames the authority for simulation outcomes. Whether a common activity system or a shared item abstraction suffices remains research; do not imply shared combat, economy, genetics, crafting or quest framework requirements.
 
+## Scene and terrain follow-up
+
+The owner prioritizes scene management before sprite composition. The subsequent [metric scene and voxel terrain research](metric-scene-and-terrain-2026-12-19.md) records 1 cm discrete metric positioning with physical elevation, heightfield-only voxel-look terrain, physical models for complex formations, game-side procedural terrain authoring and candidate reuse of bench material appearances. Exact world/prefab format, transforms, terrain resolution, metadata export and rendering remain open; the physical model/game-prefab distinction still applies.
+
 ## Next decision surfaces (not a milestone or approved order)
 
 - Validate an integration example such as FRESH: resolve/import physical models and composition, identify independents versus baked decoration, enrich game prefab and inspect functional interaction. Compare what can already be imported versus required extensions.
