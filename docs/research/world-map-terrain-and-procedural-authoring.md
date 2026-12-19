@@ -194,7 +194,7 @@ World/map authoring should consume approved presentation content through the can
 
 Do not let map files bind arbitrarily to raw asset-home paths or workbench-session state.
 
-M049 was previously considered a technical predecessor for audiovisual map integration. Reassess it under the new asset bench integration direction; it is not an approved prerequisite. Terrain appearance may use bench material productions, while physical terrain is authored as a discrete metric heightfield.
+M049 was previously considered a technical predecessor for audiovisual map integration. Reassess it under the new asset bench integration direction; it is not an approved prerequisite. Terrain appearance should use flat bench-produced top and exposed-side surface textures, while physical terrain is authored as a discrete metric heightfield. Vegetation is a separate simulation concern, not baked terrain relief; use discrete material boundaries rather than a combinatorial autotile system.
 
 ## Likely future planning split
 

@@ -75,7 +75,7 @@ Especially promising are persistent phased activities (prerequisites, resources,
 
 ## Scene and terrain follow-up
 
-The owner prioritizes scene management before sprite composition. The subsequent [metric scene and voxel terrain research](metric-scene-and-terrain-2026-12-19.md) records 1 cm discrete metric positioning with physical elevation, heightfield-only voxel-look terrain, physical models for complex formations, game-side procedural terrain authoring and candidate reuse of bench material appearances. Exact world/prefab format, transforms, terrain resolution, metadata export and rendering remain open; the physical model/game-prefab distinction still applies.
+The owner prioritizes scene management before sprite composition. The subsequent [metric scene and voxel terrain research](metric-scene-and-terrain-2026-12-19.md) records 1 cm discrete metric positioning with physical elevation, heightfield-only voxel-look terrain, physical models for complex formations, game-side procedural terrain authoring and flat bench-produced top/side surface textures, with separate vegetation rather than baked relief or vegetation. Surface-local texture production and simple deterministic variants are investigations, not established outputs. Exact world/prefab format, transforms, terrain resolution, metadata export and rendering remain open; the physical model/game-prefab distinction still applies.
 
 ## Next decision surfaces (not a milestone or approved order)
 
