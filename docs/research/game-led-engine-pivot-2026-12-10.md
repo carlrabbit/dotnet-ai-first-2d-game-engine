@@ -54,6 +54,8 @@ Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are e
 
 **Scene/terrain follow-up, 2026-12-19:** The owner prioritizes scene management before sprite composition. Align world spatial semantics with the bench: discrete centimetre positions and physical elevation, volumetric model instances and 2D presentation. Terrain is heightfield-only with voxel appearance, complex geometry supplied by models. Physical-first procedural terrain authoring replaces sprite-first map authoring as the research direction; flat bench-produced surface textures and a separate vegetation system are the agreed pragmatic appearance/simulation boundary. Prefer lowered-ground model-covered passages, uniform configurable sampling and investigate direct stepped rendering; exact resolutions, exclusions, production contract, renderer and transforms remain open. Water is proposed as an independent spatial field. Terrain discussion is sufficiently settled for now; physical scene instances and relationships are next. See [metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md).
 
+**Appearance follow-up, 2026-12-19:** The owner explicitly retained extended 2D; a 3D engine would be a separate project. The shared appearance direction is sprite composition with depth, authored variants/overlays, lightweight modifiers and dynamic 2D effects. Perspective-dependent procedural artwork (including dirt and damage) remains a bench responsibility, not a dedicated runtime detailing system. Physical-space simulation and procedural terrain/world authoring are unaffected. See [extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md).
+
 ## 4. A coherent simulation-oriented core
 
 **Owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”).
@@ -81,7 +83,7 @@ Compare ease of everyday asset work and agent implementation, native fidelity, i
 
 ## 6. Reopen renderer choice
 
-**Owner direction:** Evaluate a possible renderer change thoroughly now. No replacement selected; retaining raylib-cs remains a valid result.
+**Owner direction:** Evaluate a possible renderer change thoroughly now, within the agreed extended-2D boundary. No replacement selected; retaining raylib-cs remains a valid result.
 
 Historical candidates from [runtime/rendering research](runtime-rendering-and-distribution-evolution.md): raylib-cs (current baseline), MonoGame, FNA, SDL3/Silk.NET-style lower-level stack and Stride. These are starting points, not a current shortlist ranking or verified feature matrix. Consider additional credible candidates if the game needs justify them.
 
@@ -121,6 +123,7 @@ Future planning should make consequential product and architecture decisions exp
 ## Related research
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
+- [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
 - [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
 - [Game product vision](game-product-vision-and-scope.md), [simulation evolution](simulation-and-settlement-evolution.md), [extensibility](extensibility-and-gameplay-authoring-evolution.md)
 - [Agent-oriented UI](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md), [human review/workbench](human-review-and-workbench-evolution.md)

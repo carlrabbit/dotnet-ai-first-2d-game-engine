@@ -16,6 +16,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Zombie survival game concept | Current owner concept and proposals — 2026-12-11 | new mechanics, scope decisions or prototypes | planning only; no implementation contract | `docs/research/zombie-survival-game-concept-2026-12-11.md` |
 | Farm-Punk game concept | Current owner concept and proposals — 2026-12-16 | new mechanics, scope decisions or playtests | planning only; no implementation contract | `docs/research/farm-punk-game-concept-2026-12-11.md` |
 | Asset bench integration, shared gameplay and prefab boundary | Current owner direction and proposals — 2026-12-19 | production contract, model library, renderer/workbench or prefab/world decision changes | planning only; existing asset/runtime authority unchanged | `docs/research/asset-bench-integration-2026-12-19.md` |
+| Extended 2D rendering and appearance composition | Current owner direction — 2026-12-19 | production compatibility, renderer/depth, game appearance or effects requirements change | planning only; existing runtime/render authority unchanged | `docs/research/extended-2d-appearance-2026-12-19.md` |
 | Reconstructive adoption baseline | Historical baseline — 2026-12-10 | adoption scope expands or contradictory evidence appears | M051; project research boundary | `docs/research/reconstructive-adoption-baseline-2026-10.md` |
 | Project direction and track map | Updated — 2026-12-19 | game concept or scope change or major pivot decision; unfinished work reconciled | current thesis; existing operative contracts unchanged | `docs/research/project-direction-and-roadmap.md` |
 | Simulation and settlement evolution | Historical evidence; core scope reopened — 2026-12-10 | indirect-control, fidelity, population or core settlement semantics change | simulation/runtime/persistence authority; M032–M046 | `docs/research/simulation-and-settlement-evolution.md` |
@@ -53,6 +54,7 @@ Suggested starting points:
 - runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
 - gameplay/simulation: `simulation-and-settlement-evolution.md`;
 - current asset integration and shared gameplay research: `asset-bench-integration-2026-12-19.md`;
+- current extended 2D appearance direction: `extended-2d-appearance-2026-12-19.md`;
 - historical assets/workbench: `asset-authoring-and-workbench-evolution.md`;
 - future product work: `feature-roadmap-reconstruction.md`;
 - human review/workbenches: `human-review-and-workbench-evolution.md`;

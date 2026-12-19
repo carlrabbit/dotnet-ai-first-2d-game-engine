@@ -77,6 +77,10 @@ Especially promising are persistent phased activities (prerequisites, resources,
 
 The owner prioritizes scene management before sprite composition. The subsequent [metric scene and voxel terrain research](metric-scene-and-terrain-2026-12-19.md) records 1 cm discrete metric positioning with physical elevation, heightfield-only voxel-look terrain, physical models for complex formations, game-side procedural terrain authoring and flat bench-produced top/side surface textures, with separate vegetation rather than baked relief or vegetation. Surface-local texture production and simple deterministic variants are investigations, not established outputs. Exact world/prefab format, transforms, terrain resolution, metadata export and rendering remain open; the physical model/game-prefab distinction still applies.
 
+## Extended 2D appearance follow-up
+
+The owner chose extended 2D, not a 3D rendering runtime, and agreed to keep procedural artwork/detail generation in the bench. See [extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md) for the four shared capabilities: depth-aware sprite composition, authored variant selection, lightweight visual modifiers and dynamic 2D effects. Overlay artwork is an ordinary composable sprite; runtime selection is distinct from generating new artwork. Rich physical metadata remains useful for simulation, not a requirement for physical per-pixel lighting.
+
 ## Next decision surfaces (not a milestone or approved order)
 
 - Validate an integration example such as FRESH: resolve/import physical models and composition, identify independents versus baked decoration, enrich game prefab and inspect functional interaction. Compare what can already be imported versus required extensions.

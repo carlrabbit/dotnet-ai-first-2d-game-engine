@@ -4,7 +4,7 @@
 
 Owner-agreed research direction for both Zombie survival and Farm-Punk, following the [asset bench integration discussion](asset-bench-integration-2026-12-19.md). Source: the owner's Game Simulation discussion of scene management, centimetre-scale positioning, elevation, heightfield terrain, terrain authoring/appearance, material production, independent vegetation and the closing terrain decisions on 2026-12-19; previous world/map research inspected at engine PR #29 revision `ce89c48fa9c4a25e14a0249d1a48e2724e45ce8d`. This is a selective planning record, not a runtime specification or a ready milestone. No new rendering experiments, asset bench productions, physics or navigation tests were performed.
 
-The two major follow-up areas after adopting rich physical models are scene management and sprite composition (including clothing that cannot be baked as every possible combination). The owner wants to resolve scene management first, starting with the foundation and terrain. Detailed sprite composition and animation playback remain separate future discussions.
+The two major follow-up areas after adopting rich physical models are scene management and sprite composition (including clothing that cannot be baked as every possible combination). The owner wants to resolve scene management first, starting with the foundation and terrain. The parallel [extended 2D appearance discussion](extended-2d-appearance-2026-12-19.md) now records the agreed sprite/variant/composition and procedural artwork boundary; detailed composition and animation playback contracts remain open.
 
 ## Metric physical scene
 
@@ -53,7 +53,7 @@ Distinguish authored initial world, resolved heightfield/material fields, and pe
 
 The owner explicitly rejected the need for relief maps or complex terrain detailing: flat textures are adequate for the directly overhead Zombie survival and Farm-Punk requires a vegetation simulation anyway, including grass. Preserve the separation between generic physical material identity, authored surface appearance and game-side application of terrain surfaces. Do not introduce a competing material authoring stack in the engine.
 
-- Use bench-authored flat top and exposed-side textures in surface-local coordinates. Procedural appearance variation is useful where simple; texture repetition/patch size need not equal physical terrain cell size (e.g. a 2 m patch may span multiple 25 cm samples). Texture output, seamless boundaries, scale and lighting compatibility require an actual production investigation; no current bench contract is claimed.
+- Use bench-authored flat top and exposed-side textures in surface-local coordinates. Select and distribute authored texture variants where useful; texture repetition/patch size need not equal physical terrain cell size (e.g. a 2 m patch may span multiple 25 cm samples). Texture output, seamless boundaries, scale and lighting compatibility require an actual production investigation; no current bench contract is claimed.
 - Start with discrete material boundaries: straight boundaries for engineered surfaces, deterministic irregular edges for natural transitions. Avoid material-pair autotile combinations or complex blending; exact authoring and variation methods remain open.
 - Keep gameplay interpretation separate from physical descriptors: materials can inform ground-contact sound, movement and agricultural behavior without embedding these rules in bench models. Use surface material and optional independent soil fields initially; no general geological strata or subsurface resource model is justified.
 - Surface appearance can reflect state via simple variant selection or cheap visual modifiers when useful (e.g. wet/dry soil or cultivation). Do not prescribe runtime shaders or a combinatorial texture catalog.
@@ -69,7 +69,7 @@ Candidate representations are spatial vegetation fields for dense grass/weeds an
 - Chunking: large islands motivate chunked terrain storage/access, but terrain storage, render chunks, spatial indexing and loaded/background simulation regions need not share boundaries or sizes. Select them from actual workloads.
 - Visibility: raised terrain may occlude objects in an oblique view. General scene visibility and shared depth registration, not a special terrain-only visibility system, should address this.
 
-The terrain direction is sufficiently settled for current research. Next discuss physical scene instances and spatial relationships (placement, support, attachment, containment, articulation and movement), before sprite composition; vegetation remains its own later decision surface. This is a discussion order, not an implementation milestone sequence.
+The terrain direction is sufficiently settled for current research. The scene discussion continues with physical instances and spatial relationships (placement, support, attachment, containment, articulation and movement); sprite composition is a parallel discussion and vegetation remains its own later decision surface. This is a discussion order, not an implementation milestone sequence.
 
 ## Rendering and follow-up questions
 
