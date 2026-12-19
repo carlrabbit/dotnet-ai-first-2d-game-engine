@@ -1,5 +1,7 @@
 # Simulation and Settlement Evolution — Reconstructed Planning Context
 
+> **Planning reset — 2026-12-10:** Preserve settlement-specific lessons, but re-evaluate the boundary between shared simulation mechanisms and game-specific semantics as part of the new core. No new scheduling, fidelity, persistence or determinism model is accepted yet. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current reconstructed planning knowledge; non-authoritative.

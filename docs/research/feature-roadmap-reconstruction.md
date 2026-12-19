@@ -1,5 +1,7 @@
 # Feature Roadmap Reconstruction
 
+> **Planning reset — 2026-12-10:** This roadmap is historical only. Do not resume its ordering or assume the earlier workbench/corrective priorities remain active. Rebase future feature planning on selected internal games and the core/UI/renderer/validation reset. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Historical roadmap reconstructed for future planning; non-authoritative.
