@@ -2,6 +2,8 @@
 
 > **Planning reset — 2026-12-10:** Preserve settlement-specific lessons, but re-evaluate the boundary between shared simulation mechanisms and game-specific semantics as part of the new core. No new scheduling, fidelity, persistence or determinism model is accepted yet. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
 
+> **Activity follow-up — 2026-12-20:** See [activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md) for the targeted source/specification inspection. Prior design and infrastructure remain valuable, but the inspected detailed/abstract workflows retain scenario-specific orchestration and differences in mutation paths. The current planning reset explicitly leaves complete replacement, improvement or selective reuse open; the historical progression below does not establish implementation completeness or decide the strategy. Existing operative authority is unchanged.
+
 ## Status
 
 Current reconstructed planning knowledge; non-authoritative.
@@ -16,7 +18,7 @@ What simulation/gameplay capability is already established, which historical ass
 
 The engine moved from a deterministic runtime and semantic command/event model into a persistent simulation world with explicit activities, reservations, region ownership, semantic time, inspection, persistence, and deterministic evidence.
 
-That foundation is now project authority. Future planning should not treat simulation persistence, activity identity, or runtime mutation ownership as open greenfield questions.
+That foundation is now project authority. Future planning should account for prior design and evidence on simulation persistence, activity identity and runtime mutation ownership regardless of whether code is retained.
 
 ### Autonomous detailed-region simulation
 
@@ -107,7 +109,7 @@ M035 treated M031–M034 as feature-complete for bounded internal play and focus
 
 Planning implication:
 
-Future gameplay milestones should assume there is already a substantial settlement simulation to extend. They should not reopen foundational queue/activity/persistence/fidelity choices without explicit contradictory evidence.
+Historical planning assumed continuation of the settlement simulation. The game-led reset reopens architectural suitability; the 2026-12-20 source review provides specific evidence to consider. Existing contracts remain effective until revised.
 
 ### Player-facing application shell
 

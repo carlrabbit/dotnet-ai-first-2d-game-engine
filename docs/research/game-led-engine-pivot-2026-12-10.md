@@ -71,6 +71,8 @@ Questions to resolve:
 
 Existing evidence: runtime contracts already describe entities, components, snapshots, commands and events; historical simulation research covers multi-fidelity execution and persistence. A new core is not a claim that none of these features exist today. Audit existing architecture, determine which pieces to retain/rework/remove, and compare actual workload characteristics before selecting libraries, storage strategies, scheduling or source generation.
 
+**Activity follow-up, 2026-12-20:** Shared interactions, character-bound activities, independent persistent processes and objectives; manual/autonomous execution shares domain semantics with game-specific player input granularity. Favor inspectable activity graphs authored in typed C# over semantic commands, queries, predicates and control flow, with metadata for reasoning, planning, testing and inspection. Targeted review found substantial prior infrastructure and scenario-specific execution/semantic-sharing limitations. Whether to replace, improve or selectively reuse the existing system is explicitly undecided. See [activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md). No operative authority changes.
+
 ## 5. Blazor workbench and preview topology
 
 **Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.
@@ -125,6 +127,7 @@ Future planning should make consequential product and architecture decisions exp
 ## Related research
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
+- [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
 - [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
 - [Physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md)
@@ -133,4 +136,4 @@ Future planning should make consequential product and architecture decisions exp
 - [Renderer evolution](runtime-rendering-and-distribution-evolution.md), [platform context](platform-and-development-context.md)
 - [Validation lessons](validation-and-human-review-lessons.md), [milestone receipts vs regression](milestone-receipts-vs-regression-validation-2026-10-12.md)
 
-Last updated: 2026-12-19. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.
+Last updated: 2026-12-20. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.

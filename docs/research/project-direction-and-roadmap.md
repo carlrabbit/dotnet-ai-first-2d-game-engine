@@ -2,7 +2,7 @@
 
 ## Status
 
-Current non-authoritative planning context as of 2026-12-19. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
+Current non-authoritative planning context as of 2026-12-20. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
 
 The prior roadmap's ordering and active-track recommendations are superseded as forward planning guidance, not as operative milestone/specification authority. Prior version: main at `861e9116ac6c53187ecdea4e29269091ab2f2420`; retained in Git history.
 
@@ -12,6 +12,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 |---|---|---|
 | Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
 | Core | Coherent ECS-like, simulation and CQRS-like foundation | Audit current runtime and decide concrete core architecture, shared vs game-specific behavior |
+| Activities and interactions | Shared semantic command/query primitives, typed C# activity graphs, character-bound activities and persistent independent processes | Command metadata/formalism, graph execution and fidelity, replacement vs improvement vs selective reuse |
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
 | Asset workbench and physical content | Consume reusable asset bench models; game-controlled offline production and AI-assisted selection, configuration and game-side enrichment | Production/import contract, hybrid physical composition/game prefab, physical metadata, local Blazor/native vs WASM preview, retained asset semantics |
 | Scene and terrain | Centimetre metric volumetric scene, 2D presentation; discrete heightfield terrain with voxel look and flat textures, complex formations as models; separate vegetation subsystem | Transforms, spatial representation, terrain authoring/material/transition contracts, resolution, exclusions and rendering |
@@ -26,6 +27,8 @@ The 2026-12-19 [asset bench integration and shared subsystem research](asset-ben
 The [metric scene and voxel terrain follow-up](metric-scene-and-terrain-2026-12-19.md) establishes the current physical-first terrain direction. The owner prioritizes scene management first and sprite composition (particularly interchangeable clothing and equipment) next for design discussion, not as an approved implementation order. The earlier sprite-first terrain direction is superseded; deterministic world authoring and headless inspection remain valuable. Terrain research is sufficiently settled for now: use flat bench-produced top/side textures, discrete material boundaries and independently simulated vegetation, not advanced terrain relief. Uniform configurable sampling, lowered-ground model-covered passages, separate water regions and direct stepped rendering are preferred candidates, not finalized contracts. Physical instance research continues; see [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md). Free horizontal yaw is essential for directly overhead Zombie survival; quarter-turn snapping is optional game policy. Prefer explicit physical states/operations and authored visual transitions, not generalized pitch/roll, tipping cascades or rigid-body dynamics. Instance/ECS identity, transform relationships, storage and persistence remain open.
 
 The [extended 2D appearance follow-up](extended-2d-appearance-2026-12-19.md) settles the rendering premise and appearance responsibility boundary: no general 3D runtime or dedicated procedural artwork subsystem. Runtime selects and composes authored visual representations, applies simple modifiers and executes dynamic effects; actual rendering and compatibility contracts remain open. Scene and appearance discussions can continue independently.
+
+The 2026-12-20 [activity and semantic-command research](activities-and-semantic-commands-2026-12-20.md) records the agreed conceptual direction and targeted inspection of the earlier M031–M042 work. Substantial foundation and useful prior design exist alongside scenario-specific implementation and semantic-sharing gaps. Keep the implementation strategy (new system, evolution or selective reuse) open rather than assuming either a rewrite or a refactor. The planner, DSL API, formal effect analysis and executor architecture are still unresolved.
 
 ## Relationship to existing work
 
@@ -48,6 +51,7 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 - [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
 - [Asset bench integration and shared gameplay](asset-bench-integration-2026-12-19.md)
+- [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
 - [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
 - [Physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md)
@@ -56,4 +60,4 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 
 ## Freshness
 
-Last updated: 2026-12-19. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
+Last updated: 2026-12-20. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
