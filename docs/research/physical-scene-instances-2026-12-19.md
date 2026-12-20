@@ -81,10 +81,34 @@ For a table move, the game operation may require clear surfaces, move supported 
 - Articulation can be state within one object: a cupboard with independent door states, one world transform, state-dependent physical occupancy and matched authored visual parts/motion. A part only needs its own identity when independently meaningful (removal, exchange, damage, etc.). Discrete vs intermediate occupancy for particular transitions remains to be determined.
 - Rendering resolves equipped/held items and authored articulated parts via [extended 2D composition](extended-2d-appearance-2026-12-19.md). The bench handles compatible appearance/motion production; no runtime skeletal attachment system or per-garment collision is implied. A sampled interaction anchor can aid independent item placement when actually needed.
 
-## Remaining research
+## Agreed: compact physical placement (2026-12-20)
 
-The agreed spatial direction is a spatially indexed world with independently positioned objects where needed, explicit gameplay relationships and independently composed visual representations. Preserve one authority for each object's relevant state and identity, without forcing a general scene hierarchy or a universal ECS storage mechanism.
+The owner emphasized that the runtime operates on projected sprites, not original bench geometry. Treat resolved geometry as production input; consume compact spatial metadata rather than importing full voxel geometry by default. Investigate horizontal footprints with elevation intervals and named support, clearance, containment and interaction regions. Rectangles, yaw-rotated rectangles, circles and multiple elevation intervals are candidates, not a prescribed primitive set. Placement, movement obstruction and support may reuse data but need not have identical shapes. A shelf can expose support regions at different elevations without runtime reconstruction of its boards. Screen-space sprite overlap is not physical intersection.
 
-Next discuss physical placement and collision/fit validation: use resolved model cuboids directly versus compact engine-specific derived occupancy/support data, including yaw-aware queries. Actual metadata export, collision policy, spatial storage/indexing, transform exceptions, articulation states, storage/gameplay constraints and persistence/streaming remain open. No particular scene graph, ECS implementation, storage layout or algorithm selected. These are research questions, not a milestone sequence.
+Placement commands resolve intended position and support elevation, validate fit, occupancy and relevant clearance, apply game-specific constraints, then commit authoritative location and update derived views. Players and autonomous actors use shared semantic operations. Derive compact metadata during production where practical; author semantic interfaces where needed. Exact export, derivation and query algorithms require representative assets.
 
-Last assessed: 2026-12-20. Revalidate upon concrete scene/asset export, camera, projection, direction/animation registration, ECS or spatial/persistence decisions and representative workload evidence. Authority impact: research only; no existing implementation contracts or milestones changed.
+## Agreed: scene visibility and visual picking (2026-12-20)
+
+Visibility requirements inform production granularity: independently produced registered sprite partitions can expose roofs, floors, walls and interiors. A depth map cannot recover surfaces hidden during production. Produce needed surfaces independently rather than clipping original geometry at runtime. Distinguish presentation visibility (game-selected partitions, potentially fading), depth occlusion among participating sprites, and gameplay perception. Hiding a roof does not remove physical occupancy. Use ordinary registered color/depth sprite composition, consistent with the revised authored terrain patch direction.
+
+Visual picking uses projected coverage and depth of displayed sprites, distinct from physical location queries and interaction eligibility. Resolve contributing render components to gameplay identity or meaningful component references as appropriate: jacket to character, cupboard door to cupboard or door component, independently placed can to can. Game policies determine selectable targets, visibility rules and interaction priorities. Runtime identity buffers and CPU-side coverage/depth picking are candidate implementations; neither is selected. Identity buffers are not required bench-authored textures.
+
+## Agreed: independent model, render partition and entity boundaries (2026-12-20)
+
+| Boundary | Decision criterion |
+|---|---|
+| Model | Independent authoring, configuration and reuse |
+| Render partition | Independent presentation, visibility or composition |
+| Component state | Independently mutable properties without requiring a separate entity |
+| Simulation entity | Independent gameplay identity and lifecycle |
+| Spatial instance | Independently queryable physical location where justified |
+
+A house authored as one model exposing roof/floor partitions and a house assembled from reusable models can yield equivalent registered sprite compositions. Neither visibility nor picking alone requires separate models or entities. A named roof component may have condition and visibility state without an independent transform or lifecycle. Handcrafted buildings and player-built modular structures can coexist; rendering should not depend on authoring hierarchy. Preserve meaningful component references through production where needed, without requiring the original model hierarchy at runtime. Exact component addressing, export and prefab contracts remain open.
+
+## Scene-management research conclusion (2026-12-20)
+
+The owner agreed to conclude conceptual scene-management discussion. The settled direction comprises metric elevation, extended 2D, bench-produced sprites and relevant spatial metadata, heterogeneous authoritative world state and ECS-like processing, explicit gameplay relationships, optional relative transforms, compact placement data, gameplay-driven interactions, free yaw, independent model/partition/entity boundaries, partition-based visibility and projected visual picking. Vegetation remains independent. Terrain follows the revised constrained authored patch research, not a specialized runtime terrain geometry renderer.
+
+Defer concrete spatial structures and intersection algorithms, metadata import/export, component addressing, picking/depth implementation and representative prefab instantiation to implementation planning. Navigation/perception, persistence/streaming/fidelity, vegetation simulation and concrete ECS/CQRS architecture remain separate research topics. No general scene graph or full physics engine selected. No new experiments or implementation authority.
+
+Last assessed: 2026-12-20. Revalidate against representative asset productions, projection and runtime workloads. Authority impact: research only; no existing implementation contracts or milestones changed.
