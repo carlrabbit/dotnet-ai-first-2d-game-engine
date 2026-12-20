@@ -40,6 +40,8 @@ Prefer capabilities as first-class discoverable authoring concepts rather than i
 
 This may be achieved with lightweight structured registration and authoring metadata backed by executable semantics. Source generation is a candidate for mechanically derivable metadata and plumbing, not automatic inference of domain semantics. Do not infer a complex capability framework, mandatory universal interface, fixed registration format, dependency graph algorithm or prescribed component schema from first-class discoverability. Determine the concrete representation from real authoring cases.
 
+The [autonomous decision-making follow-up](autonomous-decision-making-2026-12-20.md) also favors reusing discoverable semantic capabilities and activity metadata for runtime opportunity discovery, where suitable, rather than duplicate AI-specific descriptions for every content item. Distinguish actor knowledge/access, feasibility and game-specific desirability. No universal planner or metadata schema follows.
+
 ## State authority and execution remain intact
 
 The public gameplay interface emphasizes semantic commands/queries rather than arbitrary component writes. Use the same operations for manual interaction, automated activity and headless tests where the gameplay semantics coincide. Recurring systems still use ordinary algorithms and controlled observable low-level mutations without a high-level gameplay command for every update. All committed changes, including in specialized stores, remain attributable and exactly inspectable through the common authority/evidence contract.

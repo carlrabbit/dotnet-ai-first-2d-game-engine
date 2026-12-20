@@ -87,6 +87,8 @@ Existing evidence: runtime contracts already describe entities, components, snap
 
 **Simulation time and fidelity follow-up, 2026-12-20:** One semantic timeline and authoritative world, independent full-fidelity execution/timers and abstract DES, game-authored projections/interpolation at fidelity transitions, WET over forced DRY between distinct process rules. Preserve invariants and transition continuity without requiring identical outcomes across fidelities. Statistical fidelity is a possible future long-horizon model calibrated against higher-fidelity runs; no fixed limit to two modes or one detailed region. Targeted source inspection identifies gaps in old M042 orchestration/equivalence evidence. Selection, projection contracts, persistence, statistical methods and existing implementation strategy remain open; see [simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md).
 
+**Autonomous decision-making follow-up, 2026-12-20:** Independent strategic and immediate intentions/decision mechanisms, distinct from activity execution and independent of simulation fidelity. Derive/discover contextual opportunities from gameplay capabilities and activity metadata where useful; author reusable evaluation policies per class of opportunities rather than duplicating AI authoring per object/recipe/activity. Game owns needs, motivations, valuations and policies; optional shared libraries provide reusable decision infrastructure. Emergent specialization and voluntary work are investigation directions. Need/goal/planning integration and concrete decision mechanisms remain open; see [autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md).
+
 ## 5. Blazor workbench and preview topology
 
 **Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.
@@ -139,6 +141,8 @@ The previous roadmap is under reassessment. Prefer choosing games and representa
 Future planning should make consequential product and architecture decisions explicit with the owner, use small reversible experiments where useful, and promote accepted implementation-affecting outcomes into normal authority before execution. Reassess unfinished work for value, rather than revive the previous milestone sequence automatically. No new milestone IDs, delivery packages, or implementation obligations are established here.
 
 ## Related research
+
+- [Autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md)
 
 - [Simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md)
 

@@ -67,6 +67,10 @@ Use conventional engineering vocabulary; do not adopt Operational Logics or Game
 
 Retain the distinction between capability/affordance, authoritative command, structured activity execution, preconditions, expected effects, goals, plan and planner. Predicted effects must not mutate authoritative world state; execution still goes through commands. Activity graphs need not implement planning themselves. These references inform implementation research and future metadata requirements; they do not choose GOAP or HTN, require planning now, establish a fixed planner representation, or resolve replacement versus improvement of the existing activity system. No library was executed or selected as a dependency.
 
+## Autonomous decision-making follow-up
+
+[Autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md) distinguishes independent strategic/immediate decision horizons from activity execution. Reuse capability and activity metadata for contextual opportunity discovery, with game-specific reusable evaluation policies rather than separate AI authoring for each recipe/object. Actor knowledge/access, desirability and planning remain distinct from feasibility; not every command is an autonomous action. Needs/goal/plan integration remains open.
+
 ## Execution fidelity, persistence and validation
 
 The owner-agreed [simulation fidelity follow-up](simulation-time-and-fidelity-2026-12-20.md) distinguishes independent full-fidelity execution/timers and abstract DES, with possible future statistical fidelity. Share equivalent commands and invariants without forcing identical process or activity completion logic across fidelities. Game-specific projections preserve meaningful committed progress and identity at transitions. Exact graph continuation and whether/how a graph is reused at another fidelity remain implementation questions; no universal activity graph executor across all fidelities is required.

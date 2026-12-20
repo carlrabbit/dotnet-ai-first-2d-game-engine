@@ -66,6 +66,6 @@ Statistical models cannot be extrapolated blindly across changed circumstances. 
 - Statistical model scope, calibration, fallback and evidence, only when representative workloads warrant it.
 - Reuse, improvement or replacement of M031–M042 and proportionate subsystem validation. Reassess the historical proof gaps against actual gameplay, not a new blanket validation mandate.
 
-Conceptual discussion is sufficiently settled for current planning. Autonomous character decision-making is the next suggested topic. No milestone selection, dependency choice, code change, execution or new authoritative acceptance criterion follows from this note.
+Conceptual discussion is sufficiently settled for current planning. The subsequent [autonomous decision-making follow-up](autonomous-decision-making-2026-12-20.md) settles independent strategic/immediate horizons and semantic opportunity discovery; these dimensions are independent of fidelity. Needs and planning integration remains open. No milestone selection, dependency choice, code change, execution or new authoritative acceptance criterion follows from this note.
 
 Last assessed: 2026-12-20. Revalidate on representative simulation/gameplay design, fidelity/projection, persistence, performance or implementation decisions.
