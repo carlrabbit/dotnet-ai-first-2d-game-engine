@@ -66,6 +66,10 @@ Targeted review of the original direction and selected existing implementation a
 
 Existing code and contracts provide meaningful foundations, not proof of complete mutation coverage, generic subscriptions, test reliability or performance. This was source/document inspection only; no build, test, benchmark or full audit was performed. See also [historical agentic design rationale](agentic-engine-design-evolution.md).
 
+## Hypothetical-state projection follow-up
+
+[Gameplay projectability and needs](gameplay-projectability-and-needs-2026-12-20.md) records hypothetical-state projection as a shared core facility for reasoning, distinct from actual events/mutation observations and derived read views. Predictions must not mutate authoritative state or publish factual events; exact mutation observability supports checking predictable operations against execution under equivalent conditions. Estimated/uncertain effects have declared limitations rather than universal equality. Isolation, state overlays/storage, prospective evidence, authoring enforcement and validation mechanisms remain open.
+
 ## Open implementation decisions
 
 - ECS/storage selection and safe, efficient mutation/commit enforcement across heterogeneous domains.

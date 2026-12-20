@@ -13,6 +13,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
 | Core | Entity-based authoritative world with heterogeneous storage; CQRS-like semantic operations, controlled commits, exact mutation observability and headless system testing | ECS as a possible storage/processing technique, mutation enforcement, scheduling, subscription/library evaluation, source generation, lifecycle/fidelity and reuse strategy |
 | Simulation fidelity | One semantic timeline; distinct full execution/timers and abstract DES, game-specific projections, continuity and invariants; statistical fidelity as future research | Selection/granularity, projection and persistence, scheduling, statistical calibration, existing implementation strategy |
+| Gameplay projectability | Reasoning-relevant semantic operations support isolated, composable prospective effects/limitations; needs evaluate current/projected state separately | State representation, prediction contracts, time/uncertainty, enforcement and validation |
 | Autonomous decisions | Independent strategic/immediate intentions; semantic opportunity discovery and reusable evaluation policies | Needs, goal/plan integration, opportunity binding, decision policies/algorithms, fidelity and reuse |
 | Activities and interactions | Shared semantic command/query primitives, typed C# activity graphs, character-bound activities and persistent independent processes | Command metadata/formalism, graph execution and fidelity, replacement vs improvement vs selective reuse |
 | Shared gameplay vocabulary and items | Capability-oriented composition with first-class discoverable, optional executable semantics in shared libraries; game-authored granularity | Capability registration/composition, concrete catalog, library boundaries, quantities, inventory/equipment/ownership policies and reuse strategy |
@@ -45,6 +46,8 @@ The 2026-12-20 [capability-oriented gameplay composition](capability-oriented-ga
 
 **Autonomous decision-making follow-up, 2026-12-20:** Independent strategic and immediate intentions/decision mechanisms, distinct from activity execution and independent of simulation fidelity. Derive/discover contextual opportunities from gameplay capabilities and activity metadata where useful; author reusable evaluation policies per class of opportunities rather than duplicating AI authoring per object/recipe/activity. Game owns needs, motivations, valuations and policies; optional shared libraries provide reusable decision infrastructure. Emergent specialization and voluntary work are investigation directions. Need/goal/planning integration and concrete decision mechanisms remain open; see [autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md).
 
+**Gameplay projectability follow-up, 2026-12-20:** For reasoning-relevant capabilities/operations, enforce discoverable state, executable feasibility, explicit prospective effects/limitations, isolation, composition, temporal/uncertainty semantics and meaningful prediction-vs-execution evidence. Shared hypothetical-state projection is a core facility alongside commands, queries and actual events/mutation observations. Needs evaluate current/projected state independently of specific commands or content; routine decisions can select feasible activities, planning may resolve dependencies. Structured effects, isolated executable projection and custom estimations are candidates; no fixed schema, planner, need formula, projection mechanism or blanket validation gate selected. See [gameplay projectability and needs](gameplay-projectability-and-needs-2026-12-20.md).
+
 ## Relationship to existing work
 
 - M049 was reserved for promoted asset consumption and affected rebuild. Reassess against new game/workbench needs; do not silently absorb or execute its scope.
@@ -59,6 +62,8 @@ Identify game needs and workloads; use them to evaluate the core and renderer, a
 No ready milestone, implementation work, cancellation, merge, or changes to normative architecture/validation are authorized by this roadmap.
 
 ## Retrieval
+
+- [Gameplay projectability, hypothetical state and needs](gameplay-projectability-and-needs-2026-12-20.md)
 
 - [Autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md)
 

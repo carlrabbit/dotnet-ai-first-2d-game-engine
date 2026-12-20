@@ -42,6 +42,10 @@ This may be achieved with lightweight structured registration and authoring meta
 
 The [autonomous decision-making follow-up](autonomous-decision-making-2026-12-20.md) also favors reusing discoverable semantic capabilities and activity metadata for runtime opportunity discovery, where suitable, rather than duplicate AI-specific descriptions for every content item. Distinguish actor knowledge/access, feasibility and game-specific desirability. No universal planner or metadata schema follows.
 
+## Agreed: projectability for reasoning-relevant operations
+
+The [gameplay projectability and needs follow-up](gameplay-projectability-and-needs-2026-12-20.md) establishes enforceable capability design expectations: discoverable state, executable feasibility, explicit prospective effects/limitations, isolated composable hypothetical state, temporal/uncertainty semantics and prediction-vs-execution evidence. Needs evaluate current/projected state independently of command/content identity. No obligation to project every low-level mutation or use a universal effect schema; authoring, validation, representation and API remain open.
+
 ## State authority and execution remain intact
 
 The public gameplay interface emphasizes semantic commands/queries rather than arbitrary component writes. Use the same operations for manual interaction, automated activity and headless tests where the gameplay semantics coincide. Recurring systems still use ordinary algorithms and controlled observable low-level mutations without a high-level gameplay command for every update. All committed changes, including in specialized stores, remain attributable and exactly inspectable through the common authority/evidence contract.

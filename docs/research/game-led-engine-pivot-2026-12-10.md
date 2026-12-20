@@ -89,6 +89,8 @@ Existing evidence: runtime contracts already describe entities, components, snap
 
 **Autonomous decision-making follow-up, 2026-12-20:** Independent strategic and immediate intentions/decision mechanisms, distinct from activity execution and independent of simulation fidelity. Derive/discover contextual opportunities from gameplay capabilities and activity metadata where useful; author reusable evaluation policies per class of opportunities rather than duplicating AI authoring per object/recipe/activity. Game owns needs, motivations, valuations and policies; optional shared libraries provide reusable decision infrastructure. Emergent specialization and voluntary work are investigation directions. Need/goal/planning integration and concrete decision mechanisms remain open; see [autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md).
 
+**Gameplay projectability follow-up, 2026-12-20:** For reasoning-relevant capabilities/operations, enforce discoverable state, executable feasibility, explicit prospective effects/limitations, isolation, composition, temporal/uncertainty semantics and meaningful prediction-vs-execution evidence. Shared hypothetical-state projection is a core facility alongside commands, queries and actual events/mutation observations. Needs evaluate current/projected state independently of specific commands or content; routine decisions can select feasible activities, planning may resolve dependencies. Structured effects, isolated executable projection and custom estimations are candidates; no fixed schema, planner, need formula, projection mechanism or blanket validation gate selected. See [gameplay projectability and needs](gameplay-projectability-and-needs-2026-12-20.md).
+
 ## 5. Blazor workbench and preview topology
 
 **Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.
@@ -141,6 +143,8 @@ The previous roadmap is under reassessment. Prefer choosing games and representa
 Future planning should make consequential product and architecture decisions explicit with the owner, use small reversible experiments where useful, and promote accepted implementation-affecting outcomes into normal authority before execution. Reassess unfinished work for value, rather than revive the previous milestone sequence automatically. No new milestone IDs, delivery packages, or implementation obligations are established here.
 
 ## Related research
+
+- [Gameplay projectability, hypothetical state and needs](gameplay-projectability-and-needs-2026-12-20.md)
 
 - [Autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md)
 
