@@ -67,6 +67,8 @@ Retain the distinction between capability/affordance, authoritative command, str
 
 ## Execution fidelity, persistence and validation
 
+The owner-agreed [simulation fidelity follow-up](simulation-time-and-fidelity-2026-12-20.md) distinguishes independent full-fidelity execution/timers and abstract DES, with possible future statistical fidelity. Share equivalent commands and invariants without forcing identical process or activity completion logic across fidelities. Game-specific projections preserve meaningful committed progress and identity at transitions. Exact graph continuation and whether/how a graph is reused at another fidelity remain implementation questions; no universal activity graph executor across all fidelities is required.
+
 One gameplay model should have shared semantic operations across detailed and reduced execution where feasible. Example: detailed navigation versus estimated abstract travel, both followed by legal resource transfer and application of work progress. Whether a common graph can drive both modes, how individual primitives adapt, switching reconciliation, event/fixed-step scheduling and exact/bounded equivalence need representative evidence. Do not require reduced execution for every operation or choose the old executor topology automatically.
 
 Investigate serializable graph continuation (stable definition/operation identity, parameters, progress, reservations), safe interruption, cleanup, save/reload and region/fidelity changes. Avoid persisting arbitrary async stacks. Authoritative committed world state remains independent of presentation.

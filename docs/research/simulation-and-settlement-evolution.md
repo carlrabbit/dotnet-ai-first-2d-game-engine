@@ -1,8 +1,10 @@
 # Simulation and Settlement Evolution — Reconstructed Planning Context
 
-> **Planning reset — 2026-12-10:** Preserve settlement-specific lessons, but re-evaluate the boundary between shared simulation mechanisms and game-specific semantics as part of the new core. No new scheduling, fidelity, persistence or determinism model is accepted yet. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+> **Planning reset — 2026-12-10:** Preserve settlement-specific lessons, but re-evaluate the boundary between shared simulation mechanisms and game-specific semantics as part of the new core. The original reset reopened scheduling, fidelity, persistence and determinism; see the later fidelity follow-up for the current conceptual direction. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
 
 > **Activity follow-up — 2026-12-20:** See [activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md) for the targeted source/specification inspection. Prior design and infrastructure remain valuable, but the inspected detailed/abstract workflows retain scenario-specific orchestration and differences in mutation paths. The current planning reset explicitly leaves complete replacement, improvement or selective reuse open; the historical progression below does not establish implementation completeness or decide the strategy. Existing operative authority is unchanged.
+
+> **Fidelity follow-up — 2026-12-20:** [Simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md) records the owner-agreed distinct full and DES abstract execution models, possible future statistical fidelity, game-specific projections, WET over forced DRY, and validity/continuity rather than mandatory cross-fidelity behavioral equivalence. Targeted source evidence identifies gaps in M042 orchestration and comparison. Historical design/proof claims below are context, not independently verified implementation completeness or forward planning authority.
 
 ## Status
 
@@ -65,7 +67,7 @@ Later corrective work M040–M042 materially strengthened this claim by:
 
 Historical assumption superseded:
 
-"Detailed execution is the real game and abstract execution is an approximation layer around it" is too weak. Current direction is one semantic model with multiple execution strategies and explicit equivalence policy.
+"Detailed execution is the real game and abstract execution is an approximation layer around it" is too weak. The historical direction was one semantic model with multiple execution strategies and explicit equivalence policy; the current follow-up allows intentionally different process rules and representations while retaining shared authority and meaningful invariants.
 
 ### Settlement infrastructure and indirect control
 
@@ -158,9 +160,7 @@ Future gameplay systems should expose semantic causes, not only visible symptoms
 
 ### Detailed versus abstract should remain a strategy distinction
 
-New domain rules should normally be defined once and executed by both strategies where applicable.
-
-Do not introduce a new subsystem whose semantics exist only in the detailed executor unless it is explicitly presentation/local-detail-only.
+Historical preference was to define domain rules once across execution strategies. The 2026-12-20 owner direction supersedes this as forward guidance: share genuinely equivalent semantic operations and invariants, not forced DRY of distinct fidelity rules or schedulers. Detailed-only and abstract-only process logic can be appropriate; use game-specific projections for continuity.
 
 ### Presentation is downstream of committed simulation state
 
@@ -168,7 +168,7 @@ Animation, sound, UI and rendering should explain or present authoritative state
 
 ## Open planning surfaces
 
-The main future simulation/game questions are no longer foundational plumbing. They are product/game design questions such as:
+The historical roadmap prioritized the following product/game design questions. The game-led reset also reopens foundational implementation suitability and fidelity integration:
 
 - what terrain/world structure should the settlement inhabit;
 - whether procedural generation materially improves the intended game;

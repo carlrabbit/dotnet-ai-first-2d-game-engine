@@ -23,7 +23,8 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Items and AI-first gameplay vocabulary; practical implementation references | Current owner direction and selected source findings — 2026-12-20 | item/inventory/resource, command metadata or core/library boundary decisions | planning only; existing runtime/item authority unchanged | `docs/research/items-and-gameplay-vocabulary-2026-12-20.md` |
 | Reconstructive adoption baseline | Historical baseline — 2026-12-10 | adoption scope expands or contradictory evidence appears | M051; project research boundary | `docs/research/reconstructive-adoption-baseline-2026-10.md` |
 | Project direction and track map | Updated — 2026-12-20 | game concept or scope change or major pivot decision; unfinished work reconciled | current thesis; existing operative contracts unchanged | `docs/research/project-direction-and-roadmap.md` |
-| Simulation and settlement evolution | Historical evidence; activity source follow-up — 2026-12-20 | indirect-control, fidelity, population or core settlement semantics change | simulation/runtime/persistence authority; M032–M046 | `docs/research/simulation-and-settlement-evolution.md` |
+| Simulation time, fidelity and projection | Current owner direction and targeted source findings — 2026-12-20 | fidelity selection, projection, scheduling, persistence or statistical calibration changes | planning only; existing M031–M042 contracts unchanged | `docs/research/simulation-time-and-fidelity-2026-12-20.md` |
+| Simulation and settlement evolution | Historical evidence; activity and fidelity source follow-ups — 2026-12-20 | indirect-control, fidelity, population or core settlement semantics change | simulation/runtime/persistence authority; M032–M046 | `docs/research/simulation-and-settlement-evolution.md` |
 | Asset authoring/workbench evolution | Historical evidence; workflow redesign — 2026-12-10 | M049, substantial M053 workbench migration, new media kinds, or promotion semantics change | M047–M050 asset authority | `docs/research/asset-authoring-and-workbench-evolution.md` |
 | Feature-roadmap reconstruction | Historical roadmap; ordering superseded — 2026-12-10 | M049 or M053/M054 completes; next product objective selected | M037 product shell; current project thesis and capability | `docs/research/feature-roadmap-reconstruction.md` |
 | Architectural correction lessons | Current — 2026-10-12 | new subsystem intentionally changes authority/equivalence/publication patterns | runtime, persistence, fidelity, asset and UI authority | `docs/research/architectural-correction-lessons.md` |
@@ -61,6 +62,7 @@ Suggested starting points:
 - runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
 - current item and gameplay-library boundary: `items-and-gameplay-vocabulary-2026-12-20.md`;
 - current activity and semantic-command direction: `activities-and-semantic-commands-2026-12-20.md`;
+- current simulation time, execution fidelity and projection: `simulation-time-and-fidelity-2026-12-20.md`;
 - gameplay/simulation: `simulation-and-settlement-evolution.md`;
 - current asset integration and shared gameplay research: `asset-bench-integration-2026-12-19.md`;
 - current animation and synchronization direction: `sprite-animation-and-synchronization-2026-12-20.md`;

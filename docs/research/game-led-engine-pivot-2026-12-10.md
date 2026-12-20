@@ -81,6 +81,8 @@ Existing evidence: runtime contracts already describe entities, components, snap
 
 **Engineering reference follow-up, 2026-12-20:** Prefer practical, implementation-backed vocabulary over general game-design classifications; Operational Logics and Gameplay Design Patterns are not foundations. Space Station 14 / Robust Toolbox is a promising C# ECS reference for the technical core/gameplay boundary; Cataclysm: DDA and Vintage Story illustrate authorable item/quantity/containment semantics. Smart Objects and GOAP/HTN (particularly Fluid HTN's C# builder) inform future interaction and planning research without selecting dependencies, mandatory schemas or a planner. Details in the linked item and activity notes.
 
+**Simulation time and fidelity follow-up, 2026-12-20:** One semantic timeline and authoritative world, independent full-fidelity execution/timers and abstract DES, game-authored projections/interpolation at fidelity transitions, WET over forced DRY between distinct process rules. Preserve invariants and transition continuity without requiring identical outcomes across fidelities. Statistical fidelity is a possible future long-horizon model calibrated against higher-fidelity runs; no fixed limit to two modes or one detailed region. Targeted source inspection identifies gaps in old M042 orchestration/equivalence evidence. Selection, projection contracts, persistence, statistical methods and existing implementation strategy remain open; see [simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md).
+
 ## 5. Blazor workbench and preview topology
 
 **Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.
@@ -133,6 +135,8 @@ The previous roadmap is under reassessment. Prefer choosing games and representa
 Future planning should make consequential product and architecture decisions explicit with the owner, use small reversible experiments where useful, and promote accepted implementation-affecting outcomes into normal authority before execution. Reassess unfinished work for value, rather than revive the previous milestone sequence automatically. No new milestone IDs, delivery packages, or implementation obligations are established here.
 
 ## Related research
+
+- [Simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md)
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
 - [Items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md)

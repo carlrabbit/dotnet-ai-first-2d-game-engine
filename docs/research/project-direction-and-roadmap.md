@@ -12,6 +12,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 |---|---|---|
 | Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
 | Core | Unified authoritative world, ECS-like processing and specialized storage; CQRS-like semantic operations, controlled commits, exact mutation observability and headless system testing | ECS/storage, mutation enforcement, scheduling, subscription/library evaluation, source generation, lifecycle/fidelity and reuse strategy |
+| Simulation fidelity | One semantic timeline; distinct full execution/timers and abstract DES, game-specific projections, continuity and invariants; statistical fidelity as future research | Selection/granularity, projection and persistence, scheduling, statistical calibration, existing implementation strategy |
 | Activities and interactions | Shared semantic command/query primitives, typed C# activity graphs, character-bound activities and persistent independent processes | Command metadata/formalism, graph execution and fidelity, replacement vs improvement vs selective reuse |
 | Shared gameplay vocabulary and items | Optional discoverable semantic building blocks within engine project, separate from technical core; game-authored item granularity | Concrete capability catalog, library boundaries, quantities, inventory/equipment/ownership policies and reuse strategy |
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
@@ -37,6 +38,8 @@ The [item and AI-first gameplay vocabulary follow-up](items-and-gameplay-vocabul
 
 The 2026-12-20 [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md) follow-up reaffirms the original AI-first thesis: every authoritative committed change must be inspectable and attributable without custom game-system logging, including changes outside ECS components. Keep semantic commands distinct from ordinary system updates and controlled low-level commits. Evaluate existing high-performance typed subscription infrastructure; distinguish exact subscriptions from retention and aggregate metrics. Headless tests must be able to assert individual changes as well as final outcomes. Source generation remains a candidate for mechanical plumbing, not gameplay logic. Targeted earlier runtime/source evidence is preserved; no library, implementation strategy or performance result is selected.
 
+The [simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md) follow-up settles independent full and abstract DES models, WET over forced DRY, game-specific projection/interpolation and meaningful continuity without compulsory behavioral equivalence. Statistical fidelity is a future research direction using higher-fidelity calibration; no requirement to implement it now. Prior M031–M042 infrastructure is substantial but targeted source inspection found limitations in actual M042 orchestration and comparisons. Concrete scheduling, partition/selection, projection/persistence, calibration and reuse strategy remain open. Next suggested conceptual topic: autonomous character decision-making.
+
 ## Relationship to existing work
 
 - M049 was reserved for promoted asset consumption and affected rebuild. Reassess against new game/workbench needs; do not silently absorb or execute its scope.
@@ -55,6 +58,7 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 - [Pivot and decision surfaces](game-led-engine-pivot-2026-12-10.md)
 - [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md)
 - [Farm-Punk game concept](farm-punk-game-concept-2026-12-11.md)
+- [Simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md)
 - [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
 - [Asset bench integration and shared gameplay](asset-bench-integration-2026-12-19.md)
