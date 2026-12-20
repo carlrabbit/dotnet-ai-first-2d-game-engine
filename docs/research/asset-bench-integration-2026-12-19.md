@@ -75,7 +75,7 @@ Especially promising are persistent phased activities (prerequisites, resources,
 
 ## Scene and terrain follow-up
 
-The owner prioritizes scene management before sprite composition. The subsequent [metric scene and voxel terrain research](metric-scene-and-terrain-2026-12-19.md) records 1 cm discrete metric positioning with physical elevation, heightfield-only voxel-look terrain, physical models for complex formations, game-side procedural terrain authoring and flat bench-produced top/side surface textures, with separate vegetation rather than baked relief or vegetation. Surface-local texture production and simple deterministic variants are investigations, not established outputs. Exact world/prefab format, transforms, terrain resolution, metadata export and rendering remain open; the physical model/game-prefab distinction still applies.
+The [metric scene and authored terrain patches](metric-scene-and-terrain-2026-12-19.md) follow-up retains centimetre metric positioning, physical elevation, separate vegetation and material semantics. The owner revised the heightfield-only direction on 2026-12-20: general elevation with constrained/derived authored terrain patches (and ordinary flat material regions), not a dedicated geometry renderer. Desired elevation can guide game-owned world authoring, or explicit patch placement can derive elevation. Resolved patch surfaces describe physical ground; compatible boundary profiles, material appearance and shared sprite depth are the integration concerns. Configurable bench-produced variants are preferred where useful; exact metadata, resolution, authoring, production and seam contracts remain open.
 
 ## Extended 2D appearance follow-up
 
