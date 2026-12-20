@@ -33,7 +33,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Agent-oriented UI research context | Historical evidence; GUI direction reopened — 2026-12-10 | M053 becomes current authority or M054 evaluation changes the hypothesis | agent-oriented UI direction | `docs/research/agent-oriented-ui-research-context.md` |
 | Planning and bounded-dogfood lessons | Current project-specific methodology context — 2026-10-14 | repository role or external guide planning boundaries materially change | AGENTS; pinned guide 1.3.0; historical 0.9 lessons | `docs/research/planning-and-dogfood-lessons.md` |
 | Game product vision and scope | Historical candidate; game portfolio reopened — 2026-12-10 | core product/control model changes | M032–M037 settlement/product authority | `docs/research/game-product-vision-and-scope.md` |
-| Physical scene instances and extended-2D interactions | Current owner direction, world/ECS and spatial relationship boundary clarified — 2026-12-20 | ECS/storage, scene identity/relationships, physical placement, projection/orientation or import decision | planning only; existing spatial/runtime authority unchanged | `docs/research/physical-scene-instances-2026-12-19.md` |
+| Physical scene instances, interactions and binary spatial maps | Current owner direction, scene and navigation/perception input boundary settled — 2026-12-20 | ECS/storage, scene identity, placement, obstruction masks, surface connectivity, projection or import decision | planning only; existing spatial/runtime authority unchanged | `docs/research/physical-scene-instances-2026-12-19.md` |
 | Metric scene, authored terrain patches and vegetation boundary | Current owner direction revised — 2026-12-20; implementation choices open | coordinate, terrain/material, vegetation, scene import or rendering decision/evidence | planning only; existing spatial/render authority unchanged | `docs/research/metric-scene-and-terrain-2026-12-19.md` |
 | World/map/terrain/procedural authoring | Historical context; terrain direction superseded — 2026-12-19 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
 | Extensibility/gameplay authoring evolution | Historical evidence; core redesign — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
@@ -52,7 +52,7 @@ Suggested starting points:
 - overall roadmap: `project-direction-and-roadmap.md`;
 - core engine rationale: `agentic-engine-design-evolution.md`;
 - game/product intent: `game-product-vision-and-scope.md`;
-- physical scene instances, rotation and interaction scope: `physical-scene-instances-2026-12-19.md`;
+- physical scene instances, placement, visibility, picking, rotation and binary obstruction maps: `physical-scene-instances-2026-12-19.md`;
 - current metric scene/authored terrain patch direction: `metric-scene-and-terrain-2026-12-19.md`;
 - historical world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
 - extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;
