@@ -73,6 +73,8 @@ Investigate serializable graph continuation (stable definition/operation identit
 
 Graph inspection should enable discoverability, structural checks, execution tracing and candidate path/fixture generation. It cannot replace independent integration assertions: incorrect metadata and incorrect implementation may agree. Useful scenarios include valid and blocked harvesting, interruption of construction, concurrent contributions/reservations, stale commands/no partial outcomes, save/reload continuation and equivalent player/NPC consequences. For shared detailed/abstract semantics, exercise actual commands and resulting world state, not source-string matches or identical low-level transaction API names.
 
+Semantic commands and activity evidence complement, rather than replace, exact observation of committed low-level mutations. In particular, per-tick system changes need not be high-level activity commands; they remain subject to the same authority and inspectability requirements. See [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md) for the shared engine direction on subscriptions, system authoring and mutation-level headless assertions.
+
 ## Existing system: observed evidence and limitations
 
 Previous research is substantial; see [simulation and settlement evolution](simulation-and-settlement-evolution.md). M014 established interaction intents and eligibility, M031 activities/reservations/semantic state, M032 worker selection/logistics, M033 abstract execution, M039 foundation correction, M040 shared semantics, M041–M042 fidelity reconciliation/equivalence.

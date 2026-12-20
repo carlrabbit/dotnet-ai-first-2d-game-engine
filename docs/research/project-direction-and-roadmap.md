@@ -11,7 +11,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Subject | Direction | Still to decide |
 |---|---|---|
 | Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
-| Core | Unified authoritative world with persistent identity, ECS-like processing and specialized bulk storage; simulation and CQRS-like foundation | Audit current runtime; component/storage, lifecycle/fidelity, command/query and shared vs game-specific behavior contracts |
+| Core | Unified authoritative world, ECS-like processing and specialized storage; CQRS-like semantic operations, controlled commits, exact mutation observability and headless system testing | ECS/storage, mutation enforcement, scheduling, subscription/library evaluation, source generation, lifecycle/fidelity and reuse strategy |
 | Activities and interactions | Shared semantic command/query primitives, typed C# activity graphs, character-bound activities and persistent independent processes | Command metadata/formalism, graph execution and fidelity, replacement vs improvement vs selective reuse |
 | Shared gameplay vocabulary and items | Optional discoverable semantic building blocks within engine project, separate from technical core; game-authored item granularity | Concrete capability catalog, library boundaries, quantities, inventory/equipment/ownership policies and reuse strategy |
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
@@ -35,6 +35,8 @@ The 2026-12-20 [activity and semantic-command research](activities-and-semantic-
 
 The [item and AI-first gameplay vocabulary follow-up](items-and-gameplay-vocabulary-2026-12-20.md) settles the three-level boundary: technical core, optional reusable gameplay libraries and game-specific definitions/rules. A pail of nails may be split into collections without individual nail entities; authors determine granularity. Shared gameplay primitives should expose executable semantics, metadata and meaningful tests so agents do not repeatedly reinvent common mechanics. Concrete properties and implementation contracts remain open.
 
+The 2026-12-20 [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md) follow-up reaffirms the original AI-first thesis: every authoritative committed change must be inspectable and attributable without custom game-system logging, including changes outside ECS components. Keep semantic commands distinct from ordinary system updates and controlled low-level commits. Evaluate existing high-performance typed subscription infrastructure; distinguish exact subscriptions from retention and aggregate metrics. Headless tests must be able to assert individual changes as well as final outcomes. Source generation remains a candidate for mechanical plumbing, not gameplay logic. Targeted earlier runtime/source evidence is preserved; no library, implementation strategy or performance result is selected.
+
 ## Relationship to existing work
 
 - M049 was reserved for promoted asset consumption and affected rebuild. Reassess against new game/workbench needs; do not silently absorb or execute its scope.
@@ -57,6 +59,7 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
 - [Asset bench integration and shared gameplay](asset-bench-integration-2026-12-19.md)
 - [Items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md)
+- [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md)
 - [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
 - [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
