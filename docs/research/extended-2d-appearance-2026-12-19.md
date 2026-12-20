@@ -46,6 +46,8 @@ A crack image does not change physical occupancy; damage that produces a real op
 
 The restriction is on runtime artwork generation, not procedural world authoring, terrain height/material assignment, distribution of authored objects/vegetation or particle behavior. Those remain valid game-side capabilities. The bench owns artwork; the game chooses what, where and when to display.
 
+**Animation follow-up, 2026-12-20:** See [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md): compatible body/clothing components share a motion timeline. Independent interaction participants use concurrent playback by default and optional explicitly compatible authored synchronization, led by motion rather than object categories. No runtime pose generation or exact physical contact requirement.
+
 ## Remaining research
 
 - Registration and depth encoding/comparison across parts and independent world instances; equal-depth precedence, visibility/coverage (including underlying body under clothing), compatibility and synchronized direction/frame playback.
@@ -54,4 +56,4 @@ The restriction is on runtime artwork generation, not procedural world authoring
 - Dynamic effects definitions, conventional 2D light and shadow techniques, transparency/depth and visual quality; no algorithm or renderer selected.
 - Separate game-side mappings from persistent condition, equipment, growth/aging and gameplay state to authored appearances. Scene management, vegetation and game mechanic details remain their own discussions.
 
-Last assessed: 2026-12-19. Revalidate when actual production contracts, camera/projection, rendering technology or game-derived visual requirements change, or representative integration evidence becomes available. Authority impact: research only; no existing implementation contracts or milestones changed.
+Last assessed: 2026-12-20 (animation direction follow-up). Revalidate when actual production contracts, camera/projection, rendering technology or game-derived visual requirements change, or representative integration evidence becomes available. Authority impact: research only; no existing implementation contracts or milestones changed.

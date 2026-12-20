@@ -56,6 +56,8 @@ Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are e
 
 **Appearance follow-up, 2026-12-19:** The owner explicitly retained extended 2D; a 3D engine would be a separate project. The shared appearance direction is sprite composition with depth, authored variants/overlays, lightweight modifiers and dynamic 2D effects. Perspective-dependent procedural artwork (including dirt and damage) remains a bench responsibility, not a dedicated runtime detailing system. Physical-space simulation and procedural terrain/world authoring are unaffected. See [extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md).
 
+**Animation follow-up, 2026-12-20:** Offline authored sprite sequences; coherent character appearance playback, concurrent interaction playback by default and optional authored synchronization based on compatible motions rather than object categories. Exact contact, runtime IK and AAA-style pose blending are not required. Gameplay remains authoritative without animation. See [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md). Concrete bench and playback contracts remain open.
+
 **Physical scene follow-up, 2026-12-19:** The owner corrected the orientation scope: the direct-overhead Zombie survival game freely rotates assets horizontally, so yaw must not be restricted to quarter turns. Retain the extended-2D boundary: explicit physically meaningful states and operations with authored appearances/motion, not generalized pitch/roll, shelf-tipping cascades or rigid-body dynamics. The 2026-12-20 follow-up settles unified authoritative world state with stable identity, heterogeneous storage and ECS-like processing; gameplay relationships are independent of spatial position and visual composition. Worn items are primarily composed sprites, no mandatory transform hierarchy or independent geometry. Physical versus abstract storage can coexist. Exact ECS/storage, support/placement validation, optional transform dependencies and persistence remain open. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md).
 
 ## 4. A coherent simulation-oriented core
@@ -128,6 +130,7 @@ Future planning should make consequential product and architecture decisions exp
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
 - [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
+- [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
 - [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
 - [Physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md)

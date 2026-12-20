@@ -17,6 +17,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Farm-Punk game concept | Current owner concept and proposals — 2026-12-16 | new mechanics, scope decisions or playtests | planning only; no implementation contract | `docs/research/farm-punk-game-concept-2026-12-11.md` |
 | Asset bench integration, shared gameplay and prefab boundary | Current owner direction and proposals — 2026-12-19 | production contract, model library, renderer/workbench or prefab/world decision changes | planning only; existing asset/runtime authority unchanged | `docs/research/asset-bench-integration-2026-12-19.md` |
 | Extended 2D rendering and appearance composition | Current owner direction — 2026-12-19 | production compatibility, renderer/depth, game appearance or effects requirements change | planning only; existing runtime/render authority unchanged | `docs/research/extended-2d-appearance-2026-12-19.md` |
+| Sprite animation and synchronization | Current owner direction — 2026-12-20 | bench compatibility, motion production, activity/presentation or renderer decisions | planning only; existing animation/runtime authority unchanged | `docs/research/sprite-animation-and-synchronization-2026-12-20.md` |
 | Activities, interactions and semantic commands | Current owner direction and targeted source findings — 2026-12-20 | core/activity design, command semantics, fidelity or implementation strategy changes | planning only; M014, M031–M042 authority unchanged | `docs/research/activities-and-semantic-commands-2026-12-20.md` |
 | Reconstructive adoption baseline | Historical baseline — 2026-12-10 | adoption scope expands or contradictory evidence appears | M051; project research boundary | `docs/research/reconstructive-adoption-baseline-2026-10.md` |
 | Project direction and track map | Updated — 2026-12-20 | game concept or scope change or major pivot decision; unfinished work reconciled | current thesis; existing operative contracts unchanged | `docs/research/project-direction-and-roadmap.md` |
@@ -58,6 +59,7 @@ Suggested starting points:
 - current activity and semantic-command direction: `activities-and-semantic-commands-2026-12-20.md`;
 - gameplay/simulation: `simulation-and-settlement-evolution.md`;
 - current asset integration and shared gameplay research: `asset-bench-integration-2026-12-19.md`;
+- current animation and synchronization direction: `sprite-animation-and-synchronization-2026-12-20.md`;
 - current extended 2D appearance direction: `extended-2d-appearance-2026-12-19.md`;
 - historical assets/workbench: `asset-authoring-and-workbench-evolution.md`;
 - future product work: `feature-roadmap-reconstruction.md`;
