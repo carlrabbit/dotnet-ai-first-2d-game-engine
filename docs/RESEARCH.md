@@ -15,7 +15,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Game-led engine pivot | Current owner direction — updated 2026-12-20 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |
 | Zombie survival game concept | Current owner concept and proposals — 2026-12-11 | new mechanics, scope decisions or prototypes | planning only; no implementation contract | `docs/research/zombie-survival-game-concept-2026-12-11.md` |
 | Farm-Punk game concept | Current owner concept and proposals — 2026-12-16 | new mechanics, scope decisions or playtests | planning only; no implementation contract | `docs/research/farm-punk-game-concept-2026-12-11.md` |
-| Asset bench integration, shared gameplay and prefab boundary | Current owner direction and proposals — 2026-12-19 | production contract, model library, renderer/workbench or prefab/world decision changes | planning only; existing asset/runtime authority unchanged | `docs/research/asset-bench-integration-2026-12-19.md` |
+| Asset bench integration, game-led granularity, shared gameplay and prefab boundary | Current owner direction and proposals — 2026-12-20 | production contract, model library, renderer/workbench or prefab/world decision changes | planning only; existing asset/runtime authority unchanged | `docs/research/asset-bench-integration-2026-12-19.md` |
 | Extended 2D rendering and appearance composition | Current owner direction — 2026-12-19 | production compatibility, renderer/depth, game appearance or effects requirements change | planning only; existing runtime/render authority unchanged | `docs/research/extended-2d-appearance-2026-12-19.md` |
 | Sprite animation and synchronization | Current owner direction — 2026-12-20 | bench compatibility, motion production, activity/presentation or renderer decisions | planning only; existing animation/runtime authority unchanged | `docs/research/sprite-animation-and-synchronization-2026-12-20.md` |
 | Core state authority, mutations and observability | Current owner direction and targeted source findings — 2026-12-20 | ECS/storage, system mutation authority, event subscription, source generation or testing strategy changes | planning only; existing runtime/test authority unchanged | `docs/research/core-state-mutation-and-observability-2026-12-20.md` |
@@ -64,7 +64,7 @@ Suggested starting points:
 - current activity and semantic-command direction: `activities-and-semantic-commands-2026-12-20.md`;
 - current simulation time, execution fidelity and projection: `simulation-time-and-fidelity-2026-12-20.md`;
 - gameplay/simulation: `simulation-and-settlement-evolution.md`;
-- current asset integration and shared gameplay research: `asset-bench-integration-2026-12-19.md`;
+- current asset integration, game-led model/production granularity and shared gameplay research: `asset-bench-integration-2026-12-19.md`;
 - current animation and synchronization direction: `sprite-animation-and-synchronization-2026-12-20.md`;
 - current extended 2D appearance direction: `extended-2d-appearance-2026-12-19.md`;
 - historical assets/workbench: `asset-authoring-and-workbench-evolution.md`;
