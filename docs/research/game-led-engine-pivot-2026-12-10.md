@@ -77,6 +77,8 @@ Existing evidence: runtime contracts already describe entities, components, snap
 
 **AI-first gameplay vocabulary follow-up, 2026-12-20:** Keep the ECS/command/simulation substrate separate from optional, opinionated shared gameplay libraries in the engine project. Authors choose item granularity and applicable capabilities; no mandatory item/quantity/inventory schema or separate resource system. Reusable capabilities provide semantic commands, queries, metadata, invariants, examples and validation for agents composing gameplay and activities, not just components. Develop these building blocks against our games' needs. See [items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md); concrete capabilities and implementation strategy remain open.
 
+**Engineering reference follow-up, 2026-12-20:** Prefer practical, implementation-backed vocabulary over general game-design classifications; Operational Logics and Gameplay Design Patterns are not foundations. Space Station 14 / Robust Toolbox is a promising C# ECS reference for the technical core/gameplay boundary; Cataclysm: DDA and Vintage Story illustrate authorable item/quantity/containment semantics. Smart Objects and GOAP/HTN (particularly Fluid HTN's C# builder) inform future interaction and planning research without selecting dependencies, mandatory schemas or a planner. Details in the linked item and activity notes.
+
 ## 5. Blazor workbench and preview topology
 
 **Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.

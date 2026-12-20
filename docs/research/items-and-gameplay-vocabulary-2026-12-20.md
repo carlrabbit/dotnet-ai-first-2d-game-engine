@@ -26,6 +26,35 @@ The middle layer is engine-project functionality even when it is not technical c
 
 The useful abstraction is a **complete semantic building block**, not just a reusable record/component: provide compatible commands and queries, executable preconditions and invariants, prospective effect descriptions where useful, structured outcomes/inspection, activity graph composition primitives, representative usage examples and independently meaningful integration tests. A cooking agent and a construction agent should be able to discover and reuse a transfer operation with the same semantics rather than recreate it. Item-specific quantities, permissions, reservations and capacity rules must remain authorable; generic command/transaction machinery should support them without imposing a universal resource model. Concrete semantics must be consistent across evaluation and execution; see the activity research. Metadata for reasoning/validation should come from these structured definitions where feasible rather than duplicated prose.
 
+## Agreed: practical references and established engineering terminology
+
+Follow-up research (2026-12-20): prefer terminology backed by concrete runtime mechanisms and engineering practice, not abstract classifications of familiar gameplay. Human-led game design and AI-led implementation remain distinct; neither Operational Logics nor Gameplay Design Patterns is adopted as a foundational vocabulary or a game-authoring reference. The latter is a design/analysis catalog, not an engineering contract. The Asterism research prototype demonstrates conventional subsystems but does not establish a sufficiently useful general engineering model for our needs. No universal academic item ontology was identified.
+
+Use existing simulation-heavy games as **selective engineering references**, not dependencies or schemas to reproduce:
+
+| Reference | Relevant concrete evidence | Implication for our project |
+|---|---|---|
+| [Space Station 14](https://github.com/space-wizards/space-station-14) / [Robust Toolbox](https://github.com/space-wizards/RobustToolbox) | C# 2D ECS; technical engine separate from game content. [ECS development guidance](https://github.com/space-wizards/docs/blob/master/src/en/robust-toolbox/ecs.md) describes stack operations owned by systems (use/split, notifications and appearance updates); items, stacks, storage and inventory are gameplay concerns. | Strong reference for examining the core/gameplay boundary, system-owned behavior and composable capabilities across later implementation research. |
+| [Cataclysm: Dark Days Ahead](https://github.com/CleverRaven/Cataclysm-DDA) | [Item and pocket authoring](https://docs.cataclysmdda.org/JSON/ITEM.html) and [spawn semantics](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/ITEM_SPAWN.md) distinguish individual item counts from quantity represented by charges, and describe configured nested containment and restrictions. | Study physical item semantics and authorable containment where useful; do not adopt its large survival-specific property schema. |
+| [Vintage Story](https://github.com/anegostudios/vsapi) | [ItemStack API](https://apidocs.vintagestory.at/api/Vintagestory.API.Common.ItemStack.html) separates a shared collectible definition, stack quantity, persistent attributes and temporary attributes; [IItemStack](https://apidocs.vintagestory.at/api/Vintagestory.API.Common.IItemStack.html) supports attribute-aware equality. | Study quantity representation and equivalence when condition, freshness or other relevant state affects merging. |
+
+The following ordinary vocabulary is suitable as a research/authoring reference for optional gameplay capabilities. It is not a mandatory classification of every entity, fixed component catalog, API naming contract or prescribed data model.
+
+| Term | Intended semantics |
+|---|---|
+| Item definition / item instance | Shared authored description / individually represented object |
+| Quantity / stack | Amount represented by an object or record / aggregate representation of equivalent items |
+| Fungibility | Interchangeability under game-defined equivalence rules, not necessarily equal item type alone |
+| Container / compartment | Containment capability / subdivision of its storage |
+| Capacity | Authorable constraints on what may be held |
+| Split / merge | Separate a quantity / combine compatible quantities |
+| Transfer | Move material or item identity between locations or holders |
+| Consumption / transformation | Reduce or remove through use / convert into another object or resource |
+
+For the nail example, an indivisible construction resource, a divisible quantity, or a separately identified pail holding that quantity are all valid authoring choices. A split must not duplicate the pail; choose quantity units, equivalence and identity according to the game's semantics. Expose relevant semantics through structured commands, queries, preconditions, predicted effects, invariants and integration evidence so both development agents and runtime activities can reason about them.
+
+Smart Objects and GOAP/HTN are complementary **practical** references for interaction discovery and planning, not item taxonomies; see the [activity research](activities-and-semantic-commands-2026-12-20.md). No adoption of an external implementation, planner, runtime or library boundary is decided. Source/API documentation and selected code were reviewed, not complete architectures or executed experiments.
+
 ## Consequences and open design
 
 - Develop game content using ordinary entities/components, specialized storage where appropriate, and shared gameplay capabilities where they pay off. Game rules may be specialized without duplicating unrelated gameplay primitives. No separate resource authority is selected.
