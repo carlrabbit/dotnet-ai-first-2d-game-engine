@@ -13,6 +13,7 @@ The prior roadmap's ordering and active-track recommendations are superseded as 
 | Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
 | Core | Unified authoritative world with persistent identity, ECS-like processing and specialized bulk storage; simulation and CQRS-like foundation | Audit current runtime; component/storage, lifecycle/fidelity, command/query and shared vs game-specific behavior contracts |
 | Activities and interactions | Shared semantic command/query primitives, typed C# activity graphs, character-bound activities and persistent independent processes | Command metadata/formalism, graph execution and fidelity, replacement vs improvement vs selective reuse |
+| Shared gameplay vocabulary and items | Optional discoverable semantic building blocks within engine project, separate from technical core; game-authored item granularity | Concrete capability catalog, library boundaries, quantities, inventory/equipment/ownership policies and reuse strategy |
 | Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
 | Asset workbench and physical content | Consume reusable asset bench models; game-controlled offline production and AI-assisted selection, configuration and game-side enrichment | Production/import contract, hybrid physical composition/game prefab, physical metadata, local Blazor/native vs WASM preview, retained asset semantics |
 | Scene and terrain | Centimetre metric volumetric scene, 2D presentation; general elevation, constrained authored terrain patches and flat material regions; separate vegetation subsystem | Transforms, spatial representation, terrain authoring/material/transition contracts, resolution, exclusions and rendering |
@@ -30,6 +31,8 @@ The [metric scene and authored terrain patches](metric-scene-and-terrain-2026-12
 The [extended 2D appearance follow-up](extended-2d-appearance-2026-12-19.md) settles the rendering premise and appearance responsibility boundary: no general 3D runtime or dedicated procedural artwork subsystem. Runtime selects and composes authored visual representations, applies simple modifiers and executes dynamic effects; actual rendering and compatibility contracts remain open. The scene and appearance directions are sufficiently discussed at the architectural research level; concrete implementation questions remain. The 2026-12-20 [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md) follow-up settles concurrent playback as the baseline, optional authored synchronized sequences via motion-led compatibility, and animation-independent semantic execution.
 
 The 2026-12-20 [activity and semantic-command research](activities-and-semantic-commands-2026-12-20.md) records the agreed conceptual direction and targeted inspection of the earlier M031–M042 work. Substantial foundation and useful prior design exist alongside scenario-specific implementation and semantic-sharing gaps. Keep the implementation strategy (new system, evolution or selective reuse) open rather than assuming either a rewrite or a refactor. The planner, DSL API, formal effect analysis and executor architecture are still unresolved.
+
+The [item and AI-first gameplay vocabulary follow-up](items-and-gameplay-vocabulary-2026-12-20.md) settles the three-level boundary: technical core, optional reusable gameplay libraries and game-specific definitions/rules. A pail of nails may be split into collections without individual nail entities; authors determine granularity. Shared gameplay primitives should expose executable semantics, metadata and meaningful tests so agents do not repeatedly reinvent common mechanics. Concrete properties and implementation contracts remain open.
 
 ## Relationship to existing work
 
@@ -52,6 +55,7 @@ No ready milestone, implementation work, cancellation, merge, or changes to norm
 - [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
 - [Historical feature roadmap](feature-roadmap-reconstruction.md)
 - [Asset bench integration and shared gameplay](asset-bench-integration-2026-12-19.md)
+- [Items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md)
 - [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
 - [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)

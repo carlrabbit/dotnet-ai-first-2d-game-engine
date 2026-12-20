@@ -51,6 +51,10 @@ A planner needs both currently feasible actions and potential ways to establish 
 
 Candidate derived information includes prerequisites/capabilities, bindings and dependencies, possible/guaranteed outcomes, resource and time estimates, meaningful progress and interruption points, reservation and presentation needs. Use machine-readable metadata and structured blockers/results for development agents, autonomous decision-making, workbench inspection and testing. Expressiveness, effect vocabulary, catalog/export and discovery mechanisms, planner algorithm (including whether GOAP is appropriate) and degree of formal analysis remain open.
 
+## Shared gameplay vocabulary follow-up
+
+The owner agreed to optional reusable gameplay capabilities as part of the AI-first engine project, distinct from the technical core. These are a natural source of inspectable semantic commands/queries and activity primitives (e.g. item transfer), including executable prerequisites, effects, invariants, inspection and independently meaningful tests, not merely reusable component records. Game authors select capabilities and define granularity/rules. See [items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md). No fixed capability set, item schema or implementation strategy is selected.
+
 ## Execution fidelity, persistence and validation
 
 One gameplay model should have shared semantic operations across detailed and reduced execution where feasible. Example: detailed navigation versus estimated abstract travel, both followed by legal resource transfer and application of work progress. Whether a common graph can drive both modes, how individual primitives adapt, switching reconciliation, event/fixed-step scheduling and exact/bounded equivalence need representative evidence. Do not require reduced execution for every operation or choose the old executor topology automatically.

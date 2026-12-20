@@ -75,6 +75,8 @@ Existing evidence: runtime contracts already describe entities, components, snap
 
 **Activity follow-up, 2026-12-20:** Shared interactions, character-bound activities, independent persistent processes and objectives; manual/autonomous execution shares domain semantics with game-specific player input granularity. Favor inspectable activity graphs authored in typed C# over semantic commands, queries, predicates and control flow, with metadata for reasoning, planning, testing and inspection. Targeted review found substantial prior infrastructure and scenario-specific execution/semantic-sharing limitations. Whether to replace, improve or selectively reuse the existing system is explicitly undecided. See [activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md). No operative authority changes.
 
+**AI-first gameplay vocabulary follow-up, 2026-12-20:** Keep the ECS/command/simulation substrate separate from optional, opinionated shared gameplay libraries in the engine project. Authors choose item granularity and applicable capabilities; no mandatory item/quantity/inventory schema or separate resource system. Reusable capabilities provide semantic commands, queries, metadata, invariants, examples and validation for agents composing gameplay and activities, not just components. Develop these building blocks against our games' needs. See [items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md); concrete capabilities and implementation strategy remain open.
+
 ## 5. Blazor workbench and preview topology
 
 **Owner direction:** Evaluate a simple Blazor workbench. Consider either running the engine in WebAssembly for previews or running Blazor Server locally and spawning a native engine window for previews. No decision between them.
@@ -129,6 +131,7 @@ Future planning should make consequential product and architecture decisions exp
 ## Related research
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
+- [Items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md)
 - [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
 - [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md)
 - [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
