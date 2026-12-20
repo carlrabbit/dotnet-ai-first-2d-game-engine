@@ -83,7 +83,7 @@ The owner chose extended 2D, not a 3D rendering runtime, and agreed to keep proc
 
 ## Physical scene scope follow-up
 
-The owner confirmed free horizontal yaw for the direct-overhead game while narrowing the physical interaction scope to gameplay-driven operations with practical sprite representations. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md). Offline animation capability (e.g. shelf tipping) is not a runtime physics obligation. Quarter-turn placement policy may apply to particular structures; it is not a universal orientation restriction. The ECS/instance boundary, relationships and physical versus abstract storage remain design questions.
+The owner confirmed free horizontal yaw for the direct-overhead game while narrowing the physical interaction scope to gameplay-driven operations with practical sprite representations. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md). Offline animation capability (e.g. shelf tipping) is not a runtime physics obligation. Quarter-turn placement policy may apply to particular structures; it is not a universal orientation restriction. The 2026-12-20 scene follow-up settles unified world identity with ECS-like processing and specialized bulk storage, explicit gameplay relationships separate from spatial and visual representation, and coexistence of physical and abstract storage. Worn items are primarily sprite composition without independent physical transforms; relative transforms are optional where gameplay warrants them. Concrete ECS, spatial, storage and import contracts remain open.
 
 ## Next decision surfaces (not a milestone or approved order)
 

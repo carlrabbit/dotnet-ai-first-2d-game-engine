@@ -14,6 +14,8 @@ The owner explicitly chose extended 2D; a 3D version would be a different projec
 
 **Rotation follow-up:** Free horizontal rotation is required for the overhead Zombie survival game. In direct overhead projection, rotate registered sprite data coherently about its pivot; verify sampling, depth and lighting compatibility. For oblique projections, select appropriate produced directions rather than assuming planar sprite rotation represents yaw. General pitch/roll and arbitrary physical tipping cascades are not initial use cases. See [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md).
 
+**Equipment clarification, 2026-12-20:** Worn items are primarily composed sprites driven by persistent equipment state and compatible authored character motion, not independent spatial instances with physical transforms/collision. Held items and articulated parts likewise may be visual components; independent positioning/identity is justified only by gameplay. See [physical scene instances](physical-scene-instances-2026-12-19.md). Renderer registration/anchors are not a general-purpose scene graph.
+
 ## Four shared appearance capabilities
 
 | Capability | Purpose |
