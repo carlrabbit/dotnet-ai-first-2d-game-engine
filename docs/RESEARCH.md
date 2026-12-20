@@ -18,6 +18,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Asset bench integration, game-led granularity, shared gameplay and prefab boundary | Current owner direction and proposals — 2026-12-20 | production contract, model library, renderer/workbench or prefab/world decision changes | planning only; existing asset/runtime authority unchanged | `docs/research/asset-bench-integration-2026-12-19.md` |
 | Extended 2D rendering and appearance composition | Current owner direction — 2026-12-19 | production compatibility, renderer/depth, game appearance or effects requirements change | planning only; existing runtime/render authority unchanged | `docs/research/extended-2d-appearance-2026-12-19.md` |
 | Sprite animation and synchronization | Current owner direction — 2026-12-20 | bench compatibility, motion production, activity/presentation or renderer decisions | planning only; existing animation/runtime authority unchanged | `docs/research/sprite-animation-and-synchronization-2026-12-20.md` |
+| Capability-oriented gameplay composition | Current owner direction — 2026-12-20 | capability authoring/discovery, core storage, semantic operations or gameplay-library boundary decisions | planning only; existing runtime authority unchanged | `docs/research/capability-oriented-gameplay-composition-2026-12-20.md` |
 | Core state authority, mutations and observability | Current owner direction and targeted source findings — 2026-12-20 | ECS/storage, system mutation authority, event subscription, source generation or testing strategy changes | planning only; existing runtime/test authority unchanged | `docs/research/core-state-mutation-and-observability-2026-12-20.md` |
 | Activities, interactions and semantic commands | Current owner direction and targeted internal/external source findings — 2026-12-20 | core/activity design, command semantics, fidelity or implementation strategy changes | planning only; M014, M031–M042 authority unchanged | `docs/research/activities-and-semantic-commands-2026-12-20.md` |
 | Items and AI-first gameplay vocabulary; practical implementation references | Current owner direction and selected source findings — 2026-12-20 | item/inventory/resource, command metadata or core/library boundary decisions | planning only; existing runtime/item authority unchanged | `docs/research/items-and-gameplay-vocabulary-2026-12-20.md` |
@@ -60,6 +61,7 @@ Suggested starting points:
 - historical world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
 - extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;
 - runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
+- current capability-oriented authoring and ECS boundary: `capability-oriented-gameplay-composition-2026-12-20.md`;
 - current item and gameplay-library boundary: `items-and-gameplay-vocabulary-2026-12-20.md`;
 - current activity and semantic-command direction: `activities-and-semantic-commands-2026-12-20.md`;
 - current simulation time, execution fidelity and projection: `simulation-time-and-fidelity-2026-12-20.md`;

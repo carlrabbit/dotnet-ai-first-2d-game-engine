@@ -48,6 +48,8 @@ The owner agreed to distinguish authoritative world state, ECS-like processing a
 
 Detailed ECS component layouts, archetypes/sparse sets, runtime ID allocation, storage boundaries, scheduling, persistence and fidelity-transition representation remain for core architecture and representative workload evaluation.
 
+The later [capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md) agreement refines the earlier ECS-like terminology: keep persistent entities, components/attributes, heterogeneous storage and explicit gameplay relationships, while composing gameplay around discoverable semantic capabilities. ECS remains an implementation candidate, not an overarching architecture. The physical scene and sprite-projection boundaries do not change.
+
 ## Agreed: gameplay relationships are independent of spatial and visual representation
 
 The owner clarified that a worn item is primarily sprite composition. The earlier idea of treating relative positioning and transform hierarchy as normal for wearing, carrying, support and attachment is superseded. Do not design a general-purpose 3D-style scene graph merely to compose sprites.

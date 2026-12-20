@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Current owner-directed **planning direction**; non-authoritative research. This is a strategic reset, not a ready implementation milestone, architecture decision record, migration plan, or permission to change product behavior. Existing operative specifications remain applicable until deliberately revised. The owner has identified two desired game concepts (see the subsequent concept note); implementation order, renderer, ECS architecture, GUI stack, preview topology and replacement validation model are not selected.
+Current owner-directed **planning direction**; non-authoritative research. This is a strategic reset, not a ready implementation milestone, architecture decision record, migration plan, or permission to change product behavior. Existing operative specifications remain applicable until deliberately revised. The owner has identified two desired game concepts (see the subsequent concept note); implementation order, renderer, core storage/execution architecture, GUI stack, preview topology and replacement validation model are not selected.
 
 ## Provenance and baseline
 
@@ -64,7 +64,7 @@ Prior M052 UI work, M053/M054 follow-ups and M047–M050 asset/review work are e
 
 ## 4. A coherent simulation-oriented core
 
-**Owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”).
+**Original owner direction:** Establish a proper shared core, including ECS-like, simulation and CQRS-like capabilities (the owner used “CRQS”). The later capability-oriented composition follow-up below refines ECS from the overarching architectural direction to a possible implementation technique.
 
 Questions to resolve:
 - Entity identity/lifecycle, component storage and queries, system ordering and composition; assess whether current runtime is a sufficient starting point or needs a replacement.
@@ -79,7 +79,9 @@ Existing evidence: runtime contracts already describe entities, components, snap
 
 **Activity follow-up, 2026-12-20:** Shared interactions, character-bound activities, independent persistent processes and objectives; manual/autonomous execution shares domain semantics with game-specific player input granularity. Favor inspectable activity graphs authored in typed C# over semantic commands, queries, predicates and control flow, with metadata for reasoning, planning, testing and inspection. Targeted review found substantial prior infrastructure and scenario-specific execution/semantic-sharing limitations. Whether to replace, improve or selectively reuse the existing system is explicitly undecided. See [activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md). No operative authority changes.
 
-**AI-first gameplay vocabulary follow-up, 2026-12-20:** Keep the ECS/command/simulation substrate separate from optional, opinionated shared gameplay libraries in the engine project. Authors choose item granularity and applicable capabilities; no mandatory item/quantity/inventory schema or separate resource system. Reusable capabilities provide semantic commands, queries, metadata, invariants, examples and validation for agents composing gameplay and activities, not just components. Develop these building blocks against our games' needs. See [items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md); concrete capabilities and implementation strategy remain open.
+**AI-first gameplay vocabulary follow-up, 2026-12-20:** Keep the entity/state/command/simulation substrate separate from optional, opinionated shared gameplay libraries in the engine project. Authors choose item granularity and applicable capabilities; no mandatory item/quantity/inventory schema or separate resource system. Reusable capabilities provide semantic commands, queries, metadata, invariants, examples and validation for agents composing gameplay and activities, not just components. Develop these building blocks against our games' needs. See [items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md); concrete capabilities and implementation strategy remain open.
+
+**Capability-oriented composition follow-up, 2026-12-20:** The owner agreed to compose gameplay around first-class discoverable semantic capabilities on an entity-based authoritative world, rather than treating ECS as the overarching architecture or data components as the primary authoring unit. Capabilities may span multiple components, relationships, commands and systems; concrete registration and composition contracts remain open. ECS storage/processing remains a candidate; CQRS-like state handling, exact mutation observability and heterogeneous storage remain intact. See [capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md).
 
 **Engineering reference follow-up, 2026-12-20:** Prefer practical, implementation-backed vocabulary over general game-design classifications; Operational Logics and Gameplay Design Patterns are not foundations. Space Station 14 / Robust Toolbox is a promising C# ECS reference for the technical core/gameplay boundary; Cataclysm: DDA and Vintage Story illustrate authorable item/quantity/containment semantics. Smart Objects and GOAP/HTN (particularly Fluid HTN's C# builder) inform future interaction and planning research without selecting dependencies, mandatory schemas or a planner. Details in the linked item and activity notes.
 
@@ -142,6 +144,7 @@ Future planning should make consequential product and architecture decisions exp
 
 - [Direction and roadmap](project-direction-and-roadmap.md)
 - [Items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md)
+- [Capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md)
 - [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md)
 - [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
 - [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md)

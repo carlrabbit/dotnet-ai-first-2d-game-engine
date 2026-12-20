@@ -2,7 +2,9 @@
 
 ## Status and scope
 
-Owner-agreed research direction for the shared ECS/CQRS-like technical core of Zombie survival and Farm-Punk. This reaffirms the original agentic engine thesis rather than replacing it with a conventional ECS architecture. Research only: no selection of an ECS, event library, generator architecture, storage implementation or milestone; existing operative contracts remain unchanged.
+Owner-agreed research direction for the shared entity-based, CQRS-like technical core of Zombie survival and Farm-Punk. This reaffirms the original agentic engine thesis rather than replacing it with a conventional ECS architecture. Research only: no selection of an ECS, event library, generator architecture, storage implementation or milestone; existing operative contracts remain unchanged.
+
+The later [capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md) follow-up makes discoverable semantic capabilities the gameplay authoring abstraction and keeps ECS as a possible storage/processing implementation. All mutation authority, exact observation and heterogeneous storage conclusions below remain applicable.
 
 ## State authority and executable semantics
 

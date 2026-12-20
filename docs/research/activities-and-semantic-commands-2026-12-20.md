@@ -55,6 +55,8 @@ Candidate derived information includes prerequisites/capabilities, bindings and 
 
 The owner agreed to optional reusable gameplay capabilities as part of the AI-first engine project, distinct from the technical core. These are a natural source of inspectable semantic commands/queries and activity primitives (e.g. item transfer), including executable prerequisites, effects, invariants, inspection and independently meaningful tests, not merely reusable component records. Game authors select capabilities and define granularity/rules. See [items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md). No fixed capability set, item schema or implementation strategy is selected.
 
+The subsequent [capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md) agreement makes these reusable capabilities first-class discoverable semantic building blocks, whether or not they are implemented using ECS. Activities compose their semantic operations rather than their internal component layouts; capability presence is distinct from state-dependent action feasibility. No universal capability schema, registration API or activity execution change is selected.
+
 ### Practical interaction and planning references (2026-12-20)
 
 Use conventional engineering vocabulary; do not adopt Operational Logics or Gameplay Design Patterns as an engine ontology. Relevant implementation precedents:
