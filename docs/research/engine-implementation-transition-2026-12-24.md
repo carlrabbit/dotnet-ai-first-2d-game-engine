@@ -2,6 +2,10 @@
 
 Owner authorized continuing planning on PR #29 after conceptual research. Proceed toward real engine implementation, not a default standalone prototype phase. Pinned guide 1.3.0 plan-milestone and META-GUIDE distinguish reversible implementation uncertainty from material product/technical decisions; use bounded experiments inside real milestones when appropriate. Renderer and workbench may warrant focused comparative evidence, not automatic prototype milestones.
 
+## Owner decision — new core, 2026-12-24
+
+Develop a completely new core. The previous implementation is not a migration baseline and prior investment is not a reason to reuse it. Selectively pick or improve small independently useful core functionality only when it fits the new design. Retain relevant knowledge and evidence, not legacy architectural constraints. Existing testing infrastructure and prior adaptation of the agentic project guide are not presumed suitable; design validation and project-local guide application afresh. Do not impose legacy API, save, scenario or consumer compatibility as a default requirement. The preliminary dispositions below identify possible reference material, not migration obligations. Repository layout, legacy retirement mechanics, new validation design and exact milestone scope remain to be planned. This research decision does not itself delete code or supersede operative contracts; promote the decision into project authority before implementation.
+
 ## Initial repository assessment
 
 Inspected branch solution, README, architecture/spec/milestone indexes, Engine, Simulation, Gameplay, GameHost, Rendering and Persistence project references and SimulationFoundation public surface; incorporated prior targeted source findings linked in the research index. No build/test/benchmark, exhaustive dependency or source audit.
@@ -16,13 +20,13 @@ Inspected branch solution, README, architecture/spec/milestone indexes, Engine, 
 | Asset and workbench | Existing discovery/curation/promotion and native preview contracts target older asset workflow. | Reassess against bench model consumption and Blazor workbench; retire obsolete workflow only after explicit scope/authority reconciliation. |
 | Engineering and validation | Existing suite/receipt infrastructure and historical obligations; project guidance approves incremental replacement. | Retain useful checks and tooling until affected redesign; no standalone validation migration prerequisite. |
 
-These are preliminary dispositions, not a code deletion list or approved rewrite. README solution/maturity summary is stale relative to actual solution and spec index; synchronize when operative architecture changes. Existing contracts remain effective until explicitly superseded.
+These are historical preliminary dispositions, superseded as a migration strategy by the owner decision above; they remain reference candidates, not a code deletion list. README solution/maturity summary is stale relative to actual solution and spec index; synchronize when operative architecture changes. Existing contracts remain effective until explicitly superseded.
 
 ## Candidate first delivery
 
 A real headless authoritative runtime foundation: identity and typed state, heterogeneous store participation, semantic commands and controlled system mutations, atomic changes and scoped attributable observation, read/query boundaries and representative gameplay integration. Candidate contrasting fixtures: stocked resource exchange (success/rejection/conservation) and movement or needs update (ordinary system mutation, not forced command). Demonstrate actual field changes, rejected operations without factual events, and observation of non-entity state. Performance evidence on representative workloads, no arbitrary budget before workload definition. These examples are planning proposals, not accepted scope.
 
-Before ready: inspect concrete entity storage/transaction implementation and consumers, determine migration strategy and protected invariants, select technical recommendations and verification route, resolve compatibility and coexistence with legacy host/simulation, promote relevant research into operative authority, prepare coherent milestone and ledger. Do not prescribe a universal planner, hypothetical-world overlay, generic event sourcing or full simulation/gameplay stack in this first delivery. Exact scope/order requires owner discussion.
+Before ready: inspect concrete entity storage/transaction implementation and consumers, design the new core and identify its own invariants, select technical recommendations and verification route, resolve repository transition and legacy retirement mechanics without imposing compatibility, promote relevant research into operative authority, prepare coherent milestone and ledger. Do not prescribe a universal planner, hypothetical-world overlay, generic event sourcing or full simulation/gameplay stack in this first delivery. Exact scope/order requires owner discussion.
 
 Parallel planning may evaluate renderer and workbench integration; no decision or dependency selected. Statistical fidelity, complete world production and full game systems are not prerequisites for starting core development.
 
