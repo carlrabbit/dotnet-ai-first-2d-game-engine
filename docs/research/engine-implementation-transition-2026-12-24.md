@@ -1,0 +1,29 @@
+# Engine implementation transition — 2026-12-24
+
+Owner authorized continuing planning on PR #29 after conceptual research. Proceed toward real engine implementation, not a default standalone prototype phase. Pinned guide 1.3.0 plan-milestone and META-GUIDE distinguish reversible implementation uncertainty from material product/technical decisions; use bounded experiments inside real milestones when appropriate. Renderer and workbench may warrant focused comparative evidence, not automatic prototype milestones.
+
+## Initial repository assessment
+
+Inspected branch solution, README, architecture/spec/milestone indexes, Engine, Simulation, Gameplay, GameHost, Rendering and Persistence project references and SimulationFoundation public surface; incorporated prior targeted source findings linked in the research index. No build/test/benchmark, exhaustive dependency or source audit.
+
+| Surface | Observed | Preliminary planning disposition |
+|---|---|---|
+| Engine and Simulation | Engine references Gameplay, Contracts, Metrics; Simulation references Engine. SimulationWorld wraps runtime entity storage but separately manages activities, reservations, regions, clock and observations. Public region-owned entity model and JSON boundary projections coexist with typed component operations. | Adapt or replace authority boundaries; investigate typed storage, mutation paths, scoped exact observations and non-entity stores. Preserve useful identity/atomicity semantics, not necessarily APIs. |
+| Activities and gameplay | Existing typed atomic component operations, reservations, transitions; prior source review found fixture-specific M032/M040 workflows and permissive transition policies. | Retain useful primitives if independently sound; replace scenario-specific execution as general gameplay architecture. Establish capability and activity contracts from actual game examples. |
+| Time and DES | Existing microsecond time types and M033 scheduler with cancellation, ordering and capture/restore; prior evidence gaps in generalized mixed execution. | Strong reuse candidates subject to focused code review; adapt fidelity orchestration to subject/process rather than mandatory region ownership. |
+| Persistence | References Gameplay and Simulation; existing save envelope and canonical continuation contracts. | Adapt to new authoritative state and meaningful continuation; compatibility decision not yet made. |
+| Rendering and host | Rendering references Validation, ScenarioRunner, Engine and Simulation; GameHost references Raylib debug client, UI, persistence and linked Tools source. | Reassess dependency direction and actual runtime presentation boundary; do not assume current projection/host architecture survives. |
+| Asset and workbench | Existing discovery/curation/promotion and native preview contracts target older asset workflow. | Reassess against bench model consumption and Blazor workbench; retire obsolete workflow only after explicit scope/authority reconciliation. |
+| Engineering and validation | Existing suite/receipt infrastructure and historical obligations; project guidance approves incremental replacement. | Retain useful checks and tooling until affected redesign; no standalone validation migration prerequisite. |
+
+These are preliminary dispositions, not a code deletion list or approved rewrite. README solution/maturity summary is stale relative to actual solution and spec index; synchronize when operative architecture changes. Existing contracts remain effective until explicitly superseded.
+
+## Candidate first delivery
+
+A real headless authoritative runtime foundation: identity and typed state, heterogeneous store participation, semantic commands and controlled system mutations, atomic changes and scoped attributable observation, read/query boundaries and representative gameplay integration. Candidate contrasting fixtures: stocked resource exchange (success/rejection/conservation) and movement or needs update (ordinary system mutation, not forced command). Demonstrate actual field changes, rejected operations without factual events, and observation of non-entity state. Performance evidence on representative workloads, no arbitrary budget before workload definition. These examples are planning proposals, not accepted scope.
+
+Before ready: inspect concrete entity storage/transaction implementation and consumers, determine migration strategy and protected invariants, select technical recommendations and verification route, resolve compatibility and coexistence with legacy host/simulation, promote relevant research into operative authority, prepare coherent milestone and ledger. Do not prescribe a universal planner, hypothetical-world overlay, generic event sourcing or full simulation/gameplay stack in this first delivery. Exact scope/order requires owner discussion.
+
+Parallel planning may evaluate renderer and workbench integration; no decision or dependency selected. Statistical fidelity, complete world production and full game systems are not prerequisites for starting core development.
+
+Research only; no implementation authority, milestone readiness or merge implied.
