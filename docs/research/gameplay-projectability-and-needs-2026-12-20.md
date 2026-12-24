@@ -32,15 +32,15 @@ At the semantic operation boundary, reasoning-relevant capabilities should provi
 
 Enforce these design expectations through authoring/validation support, not only prose. This is not a mandatory standalone projection implementation for every low-level system update, movement tick, presentation effect or command irrelevant to reasoning. Capability authors explicitly account for limitations rather than pretend every outcome can be predicted. Game-specific evaluation policies consume semantic effects; avoid duplicating AI-specific annotations for every item/recipe. Do not prescribe a rigid universal effect language or require statically inferring arbitrary C# semantics.
 
-## Agreed: hypothetical-state projection is a shared core facility
+## Historical direction — superseded in scope on 2026-12-24: hypothetical-state projection as a shared core facility
 
 Commands request authoritative changes; queries inspect/evaluate state; factual events and exact mutation observations describe actual changes; hypothetical-state projections describe possible future state for reasoning. Here “projection” means prospective hypothetical state, not CQRS read projections of committed facts or game-specific fidelity-transition projection/materialization (both remain distinct).
 
-A sequence of predictions should be evaluable against isolated hypothetical state. E.g. project baking from flour 2/bread 0/hunger 80 to flour 0/bread 4/hunger 80, then project eating to bread 3/hunger 35; evaluate nutrition satisfaction after the sequence. Illustrative only: actual durations, production batches, equipment, resource/ownership constraints and concurrent actors may affect results. No authoritative state change, event publication, real reservation or external effect occurs until execution revalidates and commits through normal state authority.
+The earlier direction proposed evaluating a sequence of predictions against isolated hypothetical state. E.g. project baking from flour 2/bread 0/hunger 80 to flour 0/bread 4/hunger 80, then project eating to bread 3/hunger 35; evaluate nutrition satisfaction after the sequence. Illustrative only: actual durations, production batches, equipment, resource/ownership constraints and concurrent actors may affect results. No authoritative state change, event publication, real reservation or external effect occurs until execution revalidates and commits through normal state authority.
 
 Potential consumers include NPC planning, strategic evaluations, agent-assisted gameplay authoring, activity validation, tests and what-if analysis; player previews are possible, not a feature obligation. Share prediction infrastructure where it pays off, without forcing a universal full-world copy or separate simulation engine. Candidate implementations include lightweight overlays, specialized planning representations and other isolated state mechanisms; representation, snapshot/version boundaries, time advancement, concurrency and performance remain open.
 
-## Candidate authoring and validation mechanisms
+## Candidate authoring and validation mechanisms (subject to revised boundary)
 
 Support a mix where justified:
 
@@ -56,4 +56,16 @@ For predictable operations, a representative headless integration check can proj
 
 Concrete capability authoring/validation contracts, state/effect/dependency representation, isolated projection implementation, time/uncertainty/composition semantics, need evaluation and goal/plan generation, planner selection and performance, fidelity-specific predictions, existing implementation reuse and integration-test strategy remain open. The selected engine/game boundary persists: shared infrastructure and reusable capabilities, game-authored semantics and valuations. No requirement for a new universal planner, fully project every mutation, copy the world or share all fidelity algorithms.
 
-Last assessed: 2026-12-20. Revalidate at capability/core, activity/planning, need model and testing design. No code, tests, milestones or operative authority changed.
+Last assessed: 2026-12-24. The revised direction below takes precedence over earlier projection scope and remaining questions. Revalidate at capability/core, activity/planning, need model and testing design. No code, tests, milestones or operative authority changed.
+
+## Agreed revision: domain projections and game-authored knowledge capabilities — 2026-12-24
+
+Prediction primarily serves traditional gameplay AI reasoning, not reconstruction of a future world. Operational capabilities own execution and authoritative mutations; owning subsystems provide domain-restricted projections and reusable computational mechanisms where useful. Do not require subsystems to implement a generalized hypothetical-world backend or cross-domain state projection contract. The previous shared hypothetical-world facility is deferred, not a required core architecture. Shared isolation, composition or planning utilities may emerge from concrete needs.
+
+Knowledge is itself a gameplay capability: an actor may understand farming, geography, construction or economics to varying degrees independently of its ability to perform the corresponding operation. Architecturally encapsulated near-game knowledge systems, freely authored in each game or reused in shared gameplay libraries, own both domain understanding and domain-specific reasoning. They interpret selected observations and remembered facts, apply actor knowledge and assumptions, and produce contextual predictions. They may reuse operational formulas or domain estimates, or use simplified or incomplete models. Knowledge acquisition, development and accuracy are game semantics. No mandatory knowledge taxonomy or skill model.
+
+The engine provides reusable observation, memory, temporal metadata, retrieval and information-sharing infrastructure. Subjective reasoning must not silently access unknown authoritative facts. Cross-domain planning and decision algorithms remain game-authored, composing relevant knowledge capabilities and domain predictions in purpose-specific representations. A farming knowledge capability estimates farming outcomes; it does not decide whether farming is preferable to employment. Need evaluation remains separate from predicted effects.
+
+Domain projections may compose prospective resource balances, connectivity changes or other relevant effects without authoritative mutation. Preserve discoverability, feasibility, explicit limitations, isolation, composition where relevant, temporal semantics, uncertainty and testability; these do not imply a common world-state representation or universal projection of every operation. Execution revalidates against authoritative state. Compare predictions with actual execution under declared assumptions where meaningful, without requiring subjective predictions to be exact.
+
+No selected universal overlay, projected clock, automatic participation of simulation systems, general historical reconstruction or planner. Concrete authoring contracts and reusable infrastructure are driven by game use cases and source-integrated subsystem ownership. This revision does not change fidelity-transition projection, authoritative state/query contracts or operative implementation authority.
