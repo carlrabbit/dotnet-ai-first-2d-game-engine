@@ -66,6 +66,8 @@ Suggested starting points:
 - current navigation, spatial fields, perception, knowledge and world query direction: `navigation-perception-and-knowledge-2026-12-24.md`;
 - current metric scene/authored terrain patch direction: `metric-scene-and-terrain-2026-12-19.md`;
 - current large-world authoring and production: `world-authoring-and-production-2026-12-24.md`;
+- current audio architecture: `audio-architecture-2026-12-24.md`;
+- current Farm-Punk economy and resource control: `farm-punk-economy-and-resource-control-2026-12-24.md`;
 - historical world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
 - extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;
 - runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
