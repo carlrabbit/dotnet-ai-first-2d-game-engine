@@ -68,7 +68,7 @@ Existing code and contracts provide meaningful foundations, not proof of complet
 
 ## Hypothetical-state projection follow-up
 
-[Gameplay projectability and needs](gameplay-projectability-and-needs-2026-12-20.md) records hypothetical-state projection as a shared core facility for reasoning, distinct from actual events/mutation observations and derived read views. Predictions must not mutate authoritative state or publish factual events; exact mutation observability supports checking predictable operations against execution under equivalent conditions. Estimated/uncertain effects have declared limitations rather than universal equality. Isolation, state overlays/storage, prospective evidence, authoring enforcement and validation mechanisms remain open.
+[Gameplay projectability and needs](gameplay-projectability-and-needs-2026-12-20.md) records domain-restricted projections and game-authored knowledge capabilities for reasoning; a generalized hypothetical-world facility is deferred, distinct from actual events/mutation observations and derived read views. Predictions must not mutate authoritative state or publish factual events; exact mutation observability supports checking predictable operations against execution under equivalent conditions. Estimated/uncertain effects have declared limitations rather than universal equality. Isolation, state overlays/storage, prospective evidence, authoring enforcement and validation mechanisms remain open.
 
 ## Open implementation decisions
 
