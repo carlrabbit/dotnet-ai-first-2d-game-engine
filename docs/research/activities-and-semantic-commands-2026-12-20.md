@@ -51,7 +51,7 @@ A planner needs both currently feasible actions and potential ways to establish 
 
 Candidate derived information includes prerequisites/capabilities, bindings and dependencies, possible/guaranteed outcomes, resource and time estimates, meaningful progress and interruption points, reservation and presentation needs. Use machine-readable metadata and structured blockers/results for development agents, autonomous decision-making, workbench inspection and testing. Expressiveness, effect vocabulary, catalog/export and discovery mechanisms, planner algorithm (including whether GOAP is appropriate) and degree of formal analysis remain open.
 
-The [gameplay projectability and needs follow-up](gameplay-projectability-and-needs-2026-12-20.md) settles that reasoning-relevant semantic operations should explicitly support prospective effects/limitations, composable isolated hypothetical state and meaningful validation. Needs independently evaluate current/projected state. Structured effects, isolated executable projections and custom estimates remain candidates; no need to duplicate all effects as AI annotations or project every low-level update.
+The [gameplay projectability and needs follow-up](gameplay-projectability-and-needs-2026-12-20.md) settles that reasoning-relevant semantic operations should explicitly support prospective effects/limitations, composable isolated domain-restricted projections and estimates and meaningful validation. Needs independently evaluate current/projected state. Structured effects, isolated executable projections and custom estimates remain candidates; no need to duplicate all effects as AI annotations or project every low-level update.
 
 ## Shared gameplay vocabulary follow-up
 
