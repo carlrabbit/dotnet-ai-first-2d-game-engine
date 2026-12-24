@@ -41,6 +41,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 | Physical scene instances, interactions and binary spatial maps | Current owner direction; scene and navigation/perception input boundary settled; reference examples clarified — 2026-12-24 | ECS/storage, scene identity, placement, obstruction masks, surface connectivity, projection or import decision | planning only; existing spatial/runtime authority unchanged | `docs/research/physical-scene-instances-2026-12-19.md` |
 | Navigation, spatial fields, perception, subjective knowledge and world queries | Current owner direction — 2026-12-24; domain projection boundary settled | navigation, sensory, knowledge, query or projection design changes | planning only; existing runtime authority unchanged | `docs/research/navigation-perception-and-knowledge-2026-12-24.md` |
 | Metric scene, authored terrain patches and vegetation boundary | Current owner direction revised — 2026-12-20; reference examples clarified 2026-12-24; implementation choices open | coordinate, terrain/material, vegetation, scene import or rendering decision/evidence | planning only; existing spatial/render authority unchanged | `docs/research/metric-scene-and-terrain-2026-12-19.md` |
+| Large-world authoring and production | Current owner direction — 2026-12-24 | map, chunk, materialization, production or authoring-tool design | planning only; existing runtime authority unchanged | `docs/research/world-authoring-and-production-2026-12-24.md` |
 | World/map/terrain/procedural authoring | Historical context; terrain direction superseded — 2026-12-19 | terrain/world-generation planning begins or map semantics change | spatial/region/render/asset authority | `docs/research/world-map-terrain-and-procedural-authoring.md` |
 | Extensibility/gameplay authoring evolution | Historical evidence; core redesign — 2026-12-10 | scripting/plugin/SDK/ECS redesign is planned | runtime/subsystem/provider-consumer authority | `docs/research/extensibility-and-gameplay-authoring-evolution.md` |
 | Runtime/rendering/distribution evolution | Historical evidence; renderer choice reopened — 2026-12-10 | renderer migration or production distribution is planned | render/platform/export authority | `docs/research/runtime-rendering-and-distribution-evolution.md` |
@@ -62,6 +63,7 @@ Suggested starting points:
 - physical scene instances, placement, visibility, picking, rotation and binary obstruction maps: `physical-scene-instances-2026-12-19.md`;
 - current navigation, spatial fields, perception, knowledge and world query direction: `navigation-perception-and-knowledge-2026-12-24.md`;
 - current metric scene/authored terrain patch direction: `metric-scene-and-terrain-2026-12-19.md`;
+- current large-world authoring and production: `world-authoring-and-production-2026-12-24.md`;
 - historical world/map/terrain planning: `world-map-terrain-and-procedural-authoring.md`;
 - extensibility/gameplay authoring: `extensibility-and-gameplay-authoring-evolution.md`;
 - runtime/rendering/distribution: `runtime-rendering-and-distribution-evolution.md`;
