@@ -12,6 +12,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
+| Engine implementation transition | Preliminary planning assessment — 2026-12-24 | core milestone and migration planning | research only; no implementation authority | `docs/research/engine-implementation-transition-2026-12-24.md` |
 | Game-led engine pivot | Current owner direction — updated 2026-12-24 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |
 | Zombie survival game concept | Current owner concept and proposals — 2026-12-11 | new mechanics, scope decisions or prototypes | planning only; no implementation contract | `docs/research/zombie-survival-game-concept-2026-12-11.md` |
 | Farm-Punk game concept | Current owner concept and proposals — 2026-12-16 | new mechanics, scope decisions or playtests | planning only; no implementation contract | `docs/research/farm-punk-game-concept-2026-12-11.md` |
