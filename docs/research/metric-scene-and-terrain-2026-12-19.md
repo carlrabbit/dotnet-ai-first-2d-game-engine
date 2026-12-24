@@ -10,7 +10,7 @@ The two major follow-up areas after adopting rich physical models are scene mana
 
 ## Metric physical scene
 
-The owner favors close alignment with the asset bench's physical spatial semantics: discrete positions at 1 cm precision, metric dimensions and physical elevation. The game world is spatially three-dimensional while presentation remains 2D. Distinct objects can occupy the same horizontal coordinates at different elevations, as in multistory buildings, shelves or bridges. Logical floors or rooms are semantic regions, not the fundamental elevation coordinate.
+The owner favors close alignment with the asset bench's physical spatial semantics: discrete positions at 1 cm precision, metric dimensions and physical elevation. The game world is spatially three-dimensional while presentation remains 2D. Distinct objects can occupy the same horizontal coordinates at different elevations, as in multistory buildings, bridges or cartons supported above ground on a pallet. Logical floors or rooms are semantic regions, not the fundamental elevation coordinate.
 
 The engine should consume resolved physical facts where useful rather than derive physical dimensions from sprite pixels. This does not require the engine to read TypeScript, depend on Blockbench at runtime or adopt the bench's internal data structures. The existing game-controlled/offline production and hybrid physical composition/game-prefab boundary still applies.
 
@@ -18,7 +18,7 @@ Candidate implementation principles consistent with this direction:
 
 - Favor compact projected footprints with elevation/support information for placement; no full resolved voxel geometry import by default. Centimetre precision is not a mandate to allocate one voxel per cubic centimetre. One cubic metre alone contains one million such cells.
 - Distinguish physical occupancy from gameplay collision/traversability policy. Materials, support surfaces, openings and anchors can contribute to spatial queries, but a curtain and a concrete wall need not block movement identically. Export requirements are still to be verified against bench contracts.
-- Keep physical/spatial instance hierarchy, transform parenting, support and containment, game ownership, rendering and entity identity distinct. The same can removed from a shelf retains its identity.
+- Keep physical/spatial instance hierarchy, transform parenting, support and containment, game ownership, rendering and entity identity distinct. The same carton removed from a pallet retains its identity.
 - Use derived spatial and navigation structures at workload-appropriate resolutions rather than centimetre-grid pathfinding. Simulation fidelity, streaming and render grouping need not share one resolution.
 - Provide common queries over terrain and model geometry: occupied volume, nearest support below a point, available surfaces at a horizontal coordinate, intersections and contacted material, for eventual use by placement, movement, navigation and interaction.
 
@@ -26,7 +26,7 @@ No full 3D rigid-body physics or voxel mesh runtime is implied. The preferred st
 
 ## Agreed terrain direction: general elevation, constrained authored representations
 
-Separate physical scene elevation, natural ground elevation and terrain rendering. Multistory buildings, shelves, bridges and other elevated model surfaces do not require a terrain heightfield. Flat ground is a valid baseline, especially for the directly overhead zombie game; a potentially oblique Farm-Punk landscape may benefit more visibly from hills, valleys and terraces. Both games retain physical elevation. A heightfield can be valuable authoring input even when its unconstrained geometry is unsuitable for sprite-based presentation.
+Separate physical scene elevation, natural ground elevation and terrain rendering. Multistory buildings, bridges, pallets and other elevated model surfaces do not require a terrain heightfield. Flat ground is a valid baseline, especially for the directly overhead zombie game; a potentially oblique Farm-Punk landscape may benefit more visibly from hills, valleys and terraces. Both games retain physical elevation. A heightfield can be valuable authoring input even when its unconstrained geometry is unsuitable for sprite-based presentation.
 
 Use a general elevation system with ground represented by compatible authored terrain patches or flat material regions. The bench provides physical model/surface descriptions and produced sprites; the game resolves geographic intent against available representations. Do not require a general geometry-based runtime terrain renderer, terrain meshes, arbitrary volumetric excavation or dynamic elevation deformation. Cliffs, ramps, plateaus, complex formations and structures can use the same physical asset and sprite composition mechanisms as other scene objects. Specialized terrain storage and world authoring remain possible; no entity per patch or ground sample is required. Preserve the voxel appearance preference; exact slope discretization remains open.
 
