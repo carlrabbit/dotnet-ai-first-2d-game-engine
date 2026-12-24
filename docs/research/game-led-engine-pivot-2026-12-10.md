@@ -167,3 +167,7 @@ Future planning should make consequential product and architecture decisions exp
 - [Validation lessons](validation-and-human-review-lessons.md), [milestone receipts vs regression](milestone-receipts-vs-regression-validation-2026-10-12.md)
 
 Last updated: 2026-12-20. Revalidate upon game selection, material technical investigation, acceptance of architecture/validation decisions, or a further owner direction change.
+
+## Agreed: source-integrated engine architecture — 2026-12-24
+
+The engine is a source-integrated development foundation for our games, not a standalone executable or packaged engine library offered to game authors. Optimize for economical agent-led extension, discoverability, coherent typed contracts, subsystem ownership and isolated validation. Extend the owning subsystem when concrete game requirements reveal missing capabilities; source access does not justify bypassing invariants or mutation authority. Public API completeness, binary compatibility and speculative extension frameworks are not design goals. This does not prescribe repository layout, build topology or dependency distribution. See [world query direction](navigation-perception-and-knowledge-2026-12-24.md).
