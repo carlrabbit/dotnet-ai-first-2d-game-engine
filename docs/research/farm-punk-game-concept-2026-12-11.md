@@ -1,5 +1,8 @@
 # Farm-Punk — initial game concept
 
+**Current economy direction (2026-12-24):** [Farm-Punk economy and resource control](farm-punk-economy-and-resource-control-2026-12-24.md) supersedes earlier open ownership, employment and pricing proposals. No permanent ownership model or dedicated economy subsystem; temporal claims and access control. Player-placed stocked trade machines with player-configured fixed ratios; no direct clone-to-clone trading initially. Clones autonomously participate; input provenance is unrestricted by initial trade rules. Subjective valuation, replenishment and balancing remain game-design work. Earlier economy examples are historical where inconsistent.
+
+
 Last updated: 2026-12-16. Current owner concept research, not a final game design, operative specification or ready implementation milestone.
 
 ## Context and provenance
@@ -270,7 +273,7 @@ Candidate narrative progression includes encountering scattered clones or discov
 
 ### Hybrid ownership and autonomy
 
-**Accepted direction, clarified 2026-12-16:** The player can establish infrastructure and organize opportunities, but the entire settlement organizes on the basis of free will. The hybrid describes the player's role as founder and economic participant alongside independent inhabitants, not an authority to compel work. No forced employment contracts. Characters decide whether to work for others or pursue self-provisioning/independent production and sale. Ownership itself is explicitly undecided; do not infer a mixed property-rights model from the agreed hybrid of player involvement and character autonomy.
+**Accepted direction, clarified 2026-12-16:** The player can establish infrastructure and organize opportunities, but the entire settlement organizes on the basis of free will. The hybrid describes the player's role as founder and economic participant alongside independent inhabitants, not an authority to compel work. No forced employment contracts. Characters decide whether to work for others or pursue self-provisioning/independent production and sale. Ownership was undecided at that time; the 2026-12-24 direction excludes permanent ownership modeling.
 
 | Aspect | Agreed direction / remaining detail |
 |---|---|
@@ -322,7 +325,7 @@ A candidate comparison is self-provisioning versus independent production and sa
 
 ![Shared stock-based trade](diagrams/farm-punk-local-trade.svg)
 
-A shared semantic transaction for player and NPC participants is a candidate design implication; presentation and physical execution can differ without changing the economic rules. Stock, selected quantities, requested consideration and transfers must be considered when designing the mechanism. Whether requests are fixed, negotiated or derived dynamically from the trader's needs, available stock and production plans is open. The latter is a promising emergence hypothesis, not an agreed pricing algorithm. Also open: currency's role, exchange ratios, partial fulfillment, reservation/competition, atomicity, market discovery, service compensation, and ownership/access/authority to trade. No NPC-only market shortcuts, mandatory universal cash purchases, or external import/export/merchant system should be assumed.
+A shared semantic transaction for player and NPC participants is a candidate design implication; presentation and physical execution can differ without changing the economic rules. Stock, selected quantities, requested consideration and transfers must be considered when designing the mechanism. Historically, whether requests were fixed, negotiated or derived dynamically was open; fixed player-configured ratios are now selected for initial gameplay. The latter is a promising emergence hypothesis, not an agreed pricing algorithm. Also open: currency's role, exchange ratios, partial fulfillment, reservation/competition, atomicity, market discovery, service compensation, and ownership/access/authority to trade. No NPC-only market shortcuts, mandatory universal cash purchases, or external import/export/merchant system should be assumed.
 
 No external trade excludes external commercial counterparties, not the previously established fictional global currency, conversion of virtual resources, technological infrastructure or narrative livestock redistribution. How these interfaces affect local resource and money flows must be resolved separately; no new external economic supply mechanism is authorized.
 
