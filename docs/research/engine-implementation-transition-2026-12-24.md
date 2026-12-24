@@ -31,3 +31,18 @@ Before ready: inspect concrete entity storage/transaction implementation and con
 Parallel planning may evaluate renderer and workbench integration; no decision or dependency selected. Statistical fidelity, complete world production and full game systems are not prerequisites for starting core development.
 
 Research only; no implementation authority, milestone readiness or merge implied.
+
+
+## Agreed planning approach — greenfield technical architecture, 2026-12-24
+
+The owner agrees to proceed from settled conceptual research to concrete technical architecture and real implementation planning. Do not reopen settled product semantics or require a separate prototype phase by default. Existing research supplies planning constraints and rationale; promote applicable conclusions to operative project authority before implementation.
+
+Conceptual responsibility areas: games (rules, needs, knowledge, decisions, content); reusable gameplay capabilities; simulation systems; presentation systems; technical core; authoring and production; engineering and validation. These are responsibility boundaries, not a prescribed assembly layout or strict dependency hierarchy.
+
+Plan state authority and execution together first, then refine capability composition, temporal execution, agentic authoring and validation as relevant to coherent deliveries. Distinguish the already-agreed semantics from concrete engineering choices: heterogeneous authoritative stores versus storage/access mechanisms; controlled observable mutations versus commit, atomicity and concurrency design; semantic commands versus dispatch and failure handling; capability orientation versus typed C# authoring/composition/discovery; fidelity and semantic time versus scheduling and execution coordination; domain-restricted projections and game-authored knowledge versus subsystem interfaces. Do not repeat conceptual research merely because technical implementation remains open.
+
+Prefer direct, understandable C# APIs for source-integrated agentic gameplay authoring and verification: construct relevant world state, execute operations or advance time, observe authoritative changes, assert invariants and diagnose failures. Separate scenario languages, CLI surfaces, evidence artifacts and workbench tooling are not default prerequisites; introduce them when their demonstrated purpose warrants them.
+
+Design the engineering foundation afresh: minimal current guide adaptation, integration-first testing with useful focused unit tests, maintained behavioral regression tests rather than milestone receipt dependencies, representative performance workloads and BenchmarkDotNet where appropriate, durable architecture decisions and authoring examples. No legacy compatibility or historical project layout obligation. Grow engineering infrastructure with actual engine delivery rather than requiring an elaborate standalone infrastructure milestone.
+
+Resolve consequential architectural choices and verification feasibility during planning; permit reversible technical experiments and adaptation during real implementation. Start with state authority and execution architecture using concrete requirements from both games. Exact storage technology, concurrency strategy, assembly layout, milestone boundaries, test APIs and implementation recommendations remain open. No new operative contracts or ready milestone are established by this research entry.
