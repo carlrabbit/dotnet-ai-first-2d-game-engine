@@ -71,7 +71,7 @@ Two fundamental spatial cases: world-positioned objects with a meaningful world 
 | Equipment | Worn jacket, trousers, shoes: persistent item/condition and equipment state; compatible authored animation frames compose into the character. Generally no independent physical transform or collision volume. |
 | Carrying | Held tool or box: gameplay membership; may be only an authored sprite component or may require an independently queryable spatial representation if justified. |
 | Attachment | Installed door or construction part: explicit domain relationship or object state, not necessarily a separate physical instance or runtime parent. |
-| Ownership/reservation | Persistent game-side associations, independent of spatial transform. |
+| Temporal ownership/access | Operational claims and access control independent of spatial transform; no general permanent property ownership system. |
 | Region membership | Position inside room, work area or settlement: ordinarily a derived spatial query; explicit assignment/reservation is a different persistent fact. |
 
 For a pallet move, the game operation may require a clear support surface, move supported items together or relocate them to valid placements; no automatic support propagation or falling simulation is selected. Keep distinct relationship semantics; a universal parent ID or untyped arbitrary relationship graph is not established as necessary. Exact relationship storage and consistency constraints remain open.
