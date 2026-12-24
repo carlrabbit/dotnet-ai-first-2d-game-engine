@@ -24,8 +24,14 @@ Provide reusable knowledge infrastructure so agents can concentrate on decision 
 
 Retain selected meaningful observations rather than reconstructing the entire historical world. General historical reconstruction is a separate open facility, not required for memory; no event-sourcing mandate. Decision policies remain game-authored, supported by navigation, perception, knowledge, capability and projection mechanisms.
 
-## Open follow-up
+## Agreed: world query architecture
 
-Investigate world query semantics and authoring contracts across authoritative, subjective and hypothetical state, including incomplete information and reuse of decision logic. No common query interface, partial-state representation, projection overlay, historical reconstruction mechanism or query execution strategy has been selected. Exact subsystem boundaries, implementation priorities, APIs and dependencies remain technical research questions.
+Structural queries provide efficient access to authoritative entities, attributes, relationships and specialized stores. Subsystems and capabilities own semantic and computed queries, their representations, algorithms, derived indices, caches and context-specific evaluation. Game authors compose typed C# queries and filters, including batched evaluations where appropriate. Recurring compositions may be encapsulated. No mandatory central semantic query layer, universal query language, IQueryable provider or universal query context interface.
+
+Authoritative, subjective and hypothetical information boundaries must remain explicit. Reuse state access, algorithms or semantic contracts where appropriate, without forcing identical query implementations or result completeness. Unknown subjective information is not absence and must not silently resolve against authoritative state. Knowledge retains selected facts; owning subsystems interpret them where needed. Navigation owns connectivity and mechanisms for evaluating remembered or prospective changes rather than exposing internal graph representation for generic reconstruction. Shared projection infrastructure remains a distinct agreed facility; its concrete mechanisms are open.
+
+Source integration is the engine-wide premise: extend the owning subsystem when a game requires a missing query rather than anticipate every consumer or bypass invariants. Optimize discoverability, coherent typed contracts, economical extension and isolated validation rather than public API completeness, binary compatibility or speculative extension frameworks.
+
+Concrete query contracts, information-context representations and projection mechanisms remain open.
 
 Last assessed: 2026-12-24.
