@@ -44,7 +44,7 @@ The [autonomous decision-making follow-up](autonomous-decision-making-2026-12-20
 
 ## Agreed: projectability for reasoning-relevant operations
 
-The [gameplay projectability and needs follow-up](gameplay-projectability-and-needs-2026-12-20.md) establishes enforceable capability design expectations: discoverable state, executable feasibility, explicit prospective effects/limitations, isolated composable hypothetical state, temporal/uncertainty semantics and prediction-vs-execution evidence. Needs evaluate current/projected state independently of command/content identity. No obligation to project every low-level mutation or use a universal effect schema; authoring, validation, representation and API remain open.
+The [gameplay projectability and needs follow-up](gameplay-projectability-and-needs-2026-12-20.md) establishes enforceable capability design expectations: discoverable state, executable feasibility, explicit prospective effects/limitations, isolated, composable domain-restricted estimates and projections, temporal/uncertainty semantics and prediction-vs-execution evidence. Needs evaluate current/projected state independently of command/content identity. No obligation to project every low-level mutation or use a universal effect schema; authoring, validation, representation and API remain open.
 
 ## State authority and execution remain intact
 
