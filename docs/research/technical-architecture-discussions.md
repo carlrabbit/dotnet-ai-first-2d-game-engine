@@ -15,7 +15,7 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Persistence — concrete technical design | Agreed 2026-12-25 | SQLite, revision-based blocks, consistent checkpoints and reconstruction |
 | Renderer and multimedia | M054 delivered and accepted 2026-12-25 | [Operative contract](../greenfield/multimedia.md); later appearance, streaming and game integration open |
 | Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review manifest details open |
-| Engineering and guide adaptation | Next discussion | Greenfield engineering and validation |
+| Engineering and guide adaptation | Established operative authority | [Greenfield engineering](../greenfield/engineering.md); PR #30 guide adoption and M054 delivery |
 
 ## Agreed: state mutation and observation — 2026-12-25
 
@@ -172,9 +172,11 @@ Refines [world residency and persistence](simulation-time-and-fidelity-2026-12-2
 
 Exact schema, codecs, block sizes, revision encoding, checkpoint cadence, publication protocol and deployment compatibility remain engineering choices. No benchmarks or implementation experiments performed. No milestone allocation or operative authority change.
 
-## Proposed discussion sequence
+## Discussion reconciliation — 2026-12-25
 
-Engineering and guide adaptation next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+All twelve tracked topics have an established direction; this does not establish milestone readiness or resolve every implementation choice. Engineering is already operative under [greenfield engineering](../greenfield/engineering.md). PR #30 merged into main; PR #31 merged into this planning branch, not main. M054 is delivered. Plan subsequent core and independent presentation work against the existing engine baseline. Promote applicable requirements through ready milestones; no new milestone allocation here.
+
+Review dependencies: core must establish controlled typed storage, cross-store atomicity, exact observation, access enforcement and coordinated execution before dependent activity, temporal and persistence contracts can be qualified. Persistence revisions must track committed mutations including deletion; checkpoint capture must share one semantic boundary. Spatial derived views must honor execution dependencies. Activity continuation and DES handoffs must preserve reservations and pending work without duplicate execution. Presentation remains independent of simulation; verify current producer schema and compatibility before appearance/physical import planning. Statistical fidelity is not a current deliverable. These are planning dependencies, not an approved sequence.
 
 ## M054 delivery reconciliation — 2026-12-25
 Accepted and merged via [PR #31](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/pull/31). [Operative multimedia contract](../greenfield/multimedia.md) supersedes initial integration uncertainty: SDL3 GPU, input and mixer, offline shaders, schema-3 assets, instanced depth composition and independent capture. Reported 64/64 tests on both D3D12 and Vulkan; Linux and NativeAOT unqualified. Shared engine/ baseline established; subsequent core work must reconcile against it. Equal-depth and CLI profile findings tracked in [sprite bench #35](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/35); no current blocker. Git-native milestone handoff is preferred under pinned guide v1.3.0; ZIP transport not required with repository access.
