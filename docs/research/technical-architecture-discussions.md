@@ -77,6 +77,10 @@ Workload-appropriate concurrency is a foundational requirement, not a speculativ
 
 All three execution modes and dependency scheduling are required target functionality, not optional future optimizations. Exact milestone allocation remains open; do not interpret this as a serial-only core with speculative extension points. Open implementation choices: partition granularity, scheduling graph/algorithm, worker allocation, batching, access declaration/enforcement and transitive composition, observation buffering, subsystem consistency mechanisms and performance budgets. No compiled or benchmark evidence yet.
 
+## Agreed: first multimedia delivery — 2026-12-25
+
+Owner approved preparation of the Extended-2D Multimedia Foundation as a retained greenfield milestone in parallel with core planning. Scope, initial provider-contract findings, draft obligations, verification design and readiness gaps are recorded in [multimedia milestone preparation](multimedia-milestone-preparation-2026-12-25.md). Coordinate the common greenfield repository baseline before ready. No implementation authority or milestone number yet.
+
 ## Proposed discussion sequence
 
 Capability/activity authoring and temporal execution next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
