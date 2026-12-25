@@ -1,0 +1,41 @@
+# Milestone — Extended-2D Multimedia Foundation
+
+**ID:** M054
+**State:** draft
+**Type:** feature
+
+## Implementation responsibility
+Own the coherent delivery; use the planning context to investigate and adapt technical choices, preserve outcomes and record consequential deviations. No live planner required once ready. This draft is not execution authorization.
+
+## Goal and architecture
+Retained C# SDL3 GPU/window/input and SDL3_mixer foundation using edwardgushchin/SDL3-CS, offline SDL_shadercross. Independent of simulation and legacy engine. Same renderer for interactive and offscreen capture; headless simulation need not initialize graphics. Follow [greenfield engineering authority](../greenfield/engineering.md). No generic backend abstraction. Pin compatible managed/native packages and report loaded versions. Verify ABI, resource ownership, event union and shader compilation. 
+
+Producer external checkout pinned to carlrabbit/ai-sprite-asset-bench revision 90d93d43195017224de750628af363cf1e5d159d, schema 3. Track URL/revision/schema, preserve unrelated checkout, regenerate via existing CLI and authored profiles, retain compact complete packages and provenance. Runtime/tests/benchmarks need no producer. Production parameters selectable; existing MB sizes not requirements. Use actual profile and registered color/depth PNGs, signed crop offsets, four-index tuples and empty entries. Decode q=256R+G and d=min+q/65535*(max-min), no sRGB conversion/premultiplication/interpolation of packed depth. Larger d nearer camera. Orthographic camera C toward camera, R right, U=C cross R, projected x=dot(P-O,R)*ppu, y=-dot(P-O,U)*ppu; world depth adds instance origin projection and permitted uniform scale. Avoid double placement for baked partitions/root motion. Top-down yaw rotates registered channels about origin; oblique uses produced views. Reject incompatible inputs explicitly. Equal quantized depth higher layer priority then ascending qualified ID; stable independent-instance tie; no priority bias over unequal depth. Document finite GPU precision. Fractional placement need not match voxel rerasterization. Engine owns packing; no runtime voxel reconstruction.
+
+Input native events/state isolated from typed mapping and game-specific interpretation; preserve short transitions and accumulated deltas, focus and UI consumption, separate OS/presentation/simulation clocks. AI uses semantic capabilities, not emulated hardware. Audio playback independent of simulated noise. 
+
+## Scope and exclusions
+Deliver obligations below. Exclude legacy migration, simulation integration, full animation/equipment, particles, lighting/shadows, game UI, advanced streaming/culling, browser/WASM, general provider abstraction, gamepad product qualification and installed-product qualification. Selected frame/layer consumption is not animation system.
+
+## Acceptance and material obligations
+- **AC-01:** Isolated greenfield build, pinned SDL dependencies, explicit native lifecycle, version diagnostics and offline shader build.
+- **AC-02:** Actual schema-3 package import, registration, depth decoding, diagnostics and reproducible fixture provenance.
+- **AC-03:** GPU opaque/cutout per-pixel depth composition of independent sprites and layers with deterministic ties.
+- **AC-04:** Instanced drawing, placement, permitted rotation/scale, camera pan/zoom and inverse coordinate mapping.
+- **AC-05:** Shared interactive and independently invoked offscreen rendering with image/frame sequence capture.
+- **AC-06:** SDL keyboard/mouse events/state, text boundary, typed configurable actions, discrete transitions, continuous values, deltas, focus/context and synthetic input.
+- **AC-07:** SDL_mixer device playback and memory mixing, reusable audio resources and explicit cleanup.
+- **AC-08:** Direct TUnit tests, representative overhead and oblique scenes, CPU and native GPU workload measurements with configuration reported.
+- **DOC-01:** Operative multimedia architecture, asset regeneration and engineering commands, actual limitations and scoped authority reconciliation.
+
+## Execution obligation ledger
+.execution/M054.md
+
+## Validation
+Analytic independent pixel expectations plus actual generated packages. Test overlap with changing winner, reversed order, distinct depth ranges, nonzero origin/elevation, holes, negative crop, equal ties, rotated top-down registration, camera inverse at nontrivial pan/zoom, invalid manifest references/tuples/coverage and incompatible profiles. Compare actual GPU readback, same target/scene across modes. Common lattice combined reference where valid; fractional placement independent sprite oracle. Existing asymmetric humanoid overhead profile and meadow or escarpment oblique reference; compact correctness profiles and representative performance profiles independently selected. Report package bytes, decoded texture memory, instance/draw counts, warmup, CPU preparation/submission, GPU workload timing (supported profiler or explicit completion measurement distinguished from GPU timestamps), readback separately. No invented performance threshold. Input short press/release, held state, deltas, focus/context and synthetic plus native smoke. Known PCM overlapping tracks/gain/stop and expected sample windows offline, endpoint smoke separately. Repeated lifecycle and failure diagnostics. Ordinary image/frame/audio/report artifacts.
+
+## Execution and verification feasibility
+Windows 11 interactive implementation machine, existing .NET/Git/Bun/Blockbench expected; producer source and contract checked, actual package bytes not available to planner. Preflight SDK, NuGet restore, pinned producer checkout and frozen install, shader tool, GPU device/backend and audio endpoint. Local isolated acquisition and ordinary package restore authorized; no persistent provisioning. GPU absence blocks native rendering acceptance; audio endpoint absence reported separately, offline mixing continues, playback obligation not falsely completed. No executed ABI/compile/benchmark evidence yet. Linux and NativeAOT qualification deferred. Before ready reconcile shared baseline, exact branch/base, executor feasibility and transport. Planning reference: ../research/multimedia-milestone-preparation-2026-12-25.md (context only).
+
+## Completion note
+Pending.
