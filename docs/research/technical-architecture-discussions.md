@@ -13,7 +13,7 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Temporal execution and fidelity | Open technical design | Coordinate full fidelity, DES and future statistical advancement |
 | Physical scene and spatial representation | Open technical design | Sprite metadata, spatial indexing and scene state |
 | Persistence | Conceptually settled | Concrete save and continuation representation |
-| Renderer and multimedia | Open technical evaluation | Backend selection and presentation integration |
+| Renderer and multimedia | Agreed 2026-12-25 | SDL3 GPU, SDL3_mixer, SDL3 input, edwardgushchin bindings; concrete integration open |
 | Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review representation open |
 | Engineering and guide adaptation | Open concrete planning | Fresh guide profile, tests, repository structure and retirement of legacy authority |
 
@@ -38,7 +38,29 @@ Supersedes the comprehensive game workbench and Blazor/WASM candidate direction 
 - Runtime inspection, simulation experimentation, benchmarking and testing are engineering tools, not authoring benches by default. They may also produce review artifacts.
 - The Review Bench is the deliberate human-first exception: low-ceremony web presentation of ordinary assets (images, animation/video, audio, reports, documents), notes and progress tracking. Gameplay itself is reviewed in the game, not embedded in the Review Bench. No enforced review workflows, mandatory preview acknowledgement, correction-cycle machinery or milestone transition authority.
 - Development UI is separate from game UI; neither depends on the other's UI framework. TypeScript/browser technology is preferred for human-facing development UI; Bun is a candidate for tooling. Authoring technology is domain-appropriate, including C# where engine semantics matter. No universal bench SDK, common artifact format or mandatory GUI. Blazor and .NET WASM are no longer preferred or required.
-- Renderer evaluation is informed by bench production contracts and authoritative review/validation needs, not by a requirement to embed a game renderer in a web editor. Exact capture/preview mechanisms and backend remain open.
+- Renderer evaluation is informed by bench production contracts and authoritative review/validation needs, not by a requirement to embed a game renderer in a web editor. Exact capture/preview mechanisms remain open; see agreed renderer and multimedia direction below.
+
+## Agreed: renderer and multimedia — 2026-12-25
+
+Native desktop games only; browser games and WASM compatibility are not selection requirements. This supersedes the open backend selection in [runtime/rendering evolution](runtime-rendering-and-distribution-evolution.md). MonoGame and SDL3 GPU were compared; select SDL3 for explicit GPU control, independent offscreen invocation, readback and multimedia integration. This is a capability-based decision, not a measured performance ranking.
+
+| Responsibility | Selected direction |
+|---|---|
+| Graphics | SDL3 GPU |
+| Windowing and device input | SDL3 |
+| Audio playback and mixing | SDL3_mixer |
+| Managed bindings | [edwardgushchin/SDL3-CS](https://github.com/edwardgushchin/SDL3-CS), initial binding family |
+| Shader production | Offline SDL_shadercross toolchain |
+| Extended-2D renderer | Engine-owned C# implementation |
+| Input mapping | Small shared typed C# facility; game-specific actions and interpretation |
+
+- Consume bench-produced registered color/depth sprites, layers and sampled animation; preserve extended-2D restrictions in [appearance research](extended-2d-appearance-2026-12-19.md). Custom fragment depth and instanced batching are intended mechanisms, not yet verified implementations. No runtime voxel/mesh pipeline or mandatory generic graphics/backend abstraction.
+- Same rendering capability for interactive gameplay and independently invoked offscreen image/frame capture; no browser embedding requirement. Headless simulation does not initialize graphics. Offscreen GPU execution still depends on device availability. Support programmatic scene/camera control, readback and pixel-level validation. SDL3_mixer memory mixing is useful for audio evidence without an output endpoint; simulated noise remains independent.
+- SDL handles keyboard, mouse, gamepad and text/IME facilities. Keep native events inside platform integration. Separate device state/events, typed mapping, contextual game interpretation and presentation versus authoritative gameplay. Preserve discrete transitions between simulation updates, continuous control intentions and accumulated deltas; distinguish OS, presentation and semantic simulation clocks. Player and autonomous actors use common gameplay capabilities, not emulated hardware input. Synthetic input and direct semantic invocation support tests. Exact action sets, remapping UI, gamepad product scope and visual picking mechanisms remain open.
+- Prefer pinned compatible managed/native packages and report loaded native versions for diagnosis. No custom SDL bindings or abstraction solely to switch binding families. Verify actual GPU/input/mixer API coverage, event union ABI, marshalling, resource/callback ownership, package/native alignment and shader compilation during real implementation. NativeAOT is not established by this evaluation.
+- No competing disposable prototypes required. Establish retained production functionality and representative correctness/performance evidence in the first relevant implementation milestones.
+
+Evidence limitations: documentation and package/API comparison, not a complete binding source/ABI audit or executed GPU/audio/input benchmark. Exact package versions, backend configuration, depth encoding, batching, texture residency, transparency, capture and input API details remain open. No legacy renderer migration obligation.
 
 ## Proposed discussion sequence
 
