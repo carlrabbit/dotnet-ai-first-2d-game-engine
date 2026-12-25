@@ -10,8 +10,8 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Concurrency and execution coordination | Agreed 2026-12-25 | Required exclusive, parallel evaluation and partitioned mutation modes; dependency scheduling; concrete implementation open |
 | Capability authoring and composition | Agreed 2026-12-25 | Typed composition, reusable operations, access contracts and discovery; concrete APIs open |
 | Activity execution | Agreed 2026-12-25 | Typed graphs, persistent continuation, event-driven execution and interruption; concrete implementation open |
-| Temporal execution and fidelity | Next discussion | Coordinate full fidelity, DES and statistical advancement |
-| Physical scene and spatial representation | Open technical design | Sprite metadata, spatial indexing and scene state |
+| Temporal execution and fidelity | Agreed 2026-12-25 | Full fidelity and DES; causal coordination and atomic handoffs; statistical fidelity out of scope |
+| Physical scene and spatial representation | Next discussion | Sprite metadata, spatial indexing and scene state |
 | Persistence | Conceptually settled | Concrete save and continuation representation |
 | Renderer and multimedia | Agreed 2026-12-25 | SDL3 GPU, SDL3_mixer, SDL3 input, edwardgushchin bindings; concrete integration open |
 | Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review manifest details open |
@@ -124,6 +124,21 @@ Build on [activities and semantic commands](activities-and-semantic-commands-202
 
 Exact graph representation, concurrent branch/join and cancellation semantics, continuation serialization, wakeup registration, execution budgets and APIs remain open engineering choices. Illustrative examples are uncompiled; no benchmark evidence or milestone allocation established.
 
+## Agreed: temporal execution and fidelity — 2026-12-25
+
+Build on [simulation time and fidelity](simulation-time-and-fidelity-2026-12-20.md), concurrency, capability and activity agreements. One authoritative semantic clock, distinct from wall and presentation time; typed integer instants/durations (microseconds proposed). Coordinator advances gameplay; the clock itself does not execute it.
+
+- Required models are full fidelity and abstract discrete-event simulation (DES). Full fidelity supports independent periodic frequencies, fixed steps, elapsed-duration updates, timers and event-driven work. Dedicated DES supports typed persistent scheduled requests, cancellation, rescheduling, invalidation, causal ordering, independent parallel execution and inspection. Scheduled requests are not factual events. No universal timer or tick implementation; retain WET.
+- Conservative causality-aware coordination respects relevant advancement boundaries, state/access dependencies, temporal dependencies and execution ordering. Independent work may progress concurrently without unnecessary global synchronization; dependent work must not observe future state or skip relevant changes. No optimistic temporal rollback requirement.
+- Assign fidelity at meaningful subject/responsibility granularity, not exclusively by region or whole entity. Game-authored selection policies, capability eligibility, dependency-aware selection, multiple detailed areas, anti-thrashing policies and explicit rejected/deferred transition reasons. Not every capability requires both models. Scheduling frequency alone does not determine fidelity.
+- Atomic execution ownership handoff: establish boundary, advance source appropriately, prepare domain-authored target projection, validate, atomically publish representation and ownership, activate target continuation and invalidate stale work. Failed handoff retains valid source authority at the boundary. No duplicate progression or loss of committed facts, resources, identity or obligations. Projection is authoritative, distinct from subjective AI prediction; no universal interpolation or cross-fidelity behavioral equivalence.
+- Real-time, accelerated, sleep/time skip and headless advancement share semantic time; speed and fidelity are independent policy choices. Pause freezes semantic advancement, not necessarily presentation or background preparation.
+- Direct C# temporal testing/inspection supports advance-to/by, next eligible work and bounded condition-based advancement; exercise real execution, causal ordering, invalidation, mixed fidelity, transitions/failure, persistence and concurrent safety rather than synthetic step counts.
+
+**Explicit scope correction:** statistical fidelity is a conceptual example of a possible later architectural extension, not a current requirement. Exclude statistical executors, interfaces, placeholders, registration, calibration, statistical validation/acceptance criteria and generalized interval coordination justified solely by that example. Design for actual full-fidelity and DES needs; avoid unnecessarily foreclosing later source-integrated extensions. No obligation to demonstrate a third model now.
+
+Exact clock representation, scheduler algorithms, temporal descriptors, assignment representation, projection contracts and performance budgets remain implementation choices. No compiled or benchmark evidence; no milestone allocation or operative authority change.
+
 ## Proposed discussion sequence
 
-Temporal execution and fidelity next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+Physical scene and spatial representation next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
