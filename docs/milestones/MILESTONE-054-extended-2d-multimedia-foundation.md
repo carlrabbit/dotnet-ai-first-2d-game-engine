@@ -57,3 +57,6 @@ Deviations and findings:
 - Independent instances at equal depth and layer resolve by ascending instance id.
 - An explicit `Direction` of another azimuth is accepted as facing; omitting it requires a view matching the camera.
 - The overlay's two files were already identical at the accepted revision.
+
+## Planner acceptance — 2026-12-25
+Accepted after correction review at `c226239d201f1021ec6f081fa3bf9a2f801cfb80`. All nine obligations complete; 64/64 tests reported on each native backend. Native input used posted window messages and real focus transitions; audibility not measured. No independent planner native rerun. Producer CLI and depth-ordering follow-up: https://github.com/carlrabbit/ai-sprite-asset-bench/issues/35. No remaining M054 blockers. Future handoffs use Git-native authority per pinned guide.
