@@ -12,10 +12,10 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Activity execution | Agreed 2026-12-25 | Typed graphs, persistent continuation, event-driven execution and interruption; concrete implementation open |
 | Temporal execution and fidelity | Agreed 2026-12-25 | Full fidelity and DES; causal coordination and atomic handoffs; statistical fidelity out of scope |
 | Physical scene and spatial representation | Agreed 2026-12-25 | Metric authority, specialized spatial views, sparse indexing, obstruction composition and kinematic movement |
-| Persistence — concrete technical design | Next discussion | Consistent checkpoints and authoritative continuation |
+| Persistence — concrete technical design | Agreed 2026-12-25 | SQLite, revision-based blocks, consistent checkpoints and reconstruction |
 | Renderer and multimedia | M054 delivered and accepted 2026-12-25 | [Operative contract](../greenfield/multimedia.md); later appearance, streaming and game integration open |
 | Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review manifest details open |
-| Engineering and guide adaptation | Open concrete planning | Fresh guide profile, tests, repository structure and retirement of legacy authority |
+| Engineering and guide adaptation | Next discussion | Greenfield engineering and validation |
 
 ## Agreed: state mutation and observation — 2026-12-25
 
@@ -156,9 +156,25 @@ Build on [physical scene](physical-scene-instances-2026-12-19.md), [terrain](met
 
 Exact coordinate encoding, map/import schema, index/rasterization algorithms, navigation structures, movement/crowd rules and picking implementation remain open engineering choices. Latest bench export schema not independently revalidated in this discussion; no implementation experiments or benchmark evidence. No milestone allocation or operative authority change.
 
+## Agreed: persistence — concrete technical design — 2026-12-25
+
+Refines [world residency and persistence](simulation-time-and-fidelity-2026-12-20.md). In-memory authoritative simulation with checkpoint persistence, not database-driven gameplay.
+
+- Select SQLite as persistence container, with direct Microsoft.Data.Sqlite access rather than EF Core or relational domain modeling. Typed source-generated serialization preferred; MessagePack, System.Text.Json source generation and explicit dense binary encodings are candidates, not mandatory uniform codecs. Verify deployment compatibility and performance.
+- Subsystem-owned persistence contracts: ordinary typed attributes automatically handled by stores; specialized authoritative stores explicitly capture, encode, restore and validate. Coordinator owns checkpoint consistency, publication and recovery. Persist meaningful identities, facts, relationships, knowledge, intentions, activity/process continuations, clock, pending DES work, reservations, fidelity ownership and relevant random state. Reconstruct derived indices, caches, presentation and executors.
+- Separate immutable game definitions, produced initial world and mutable save state. Reference compatible content revisions rather than duplicate immutable assets. Full mutable records or deltas per store; preserve deletions and avoid resurrection of initial objects.
+- Independent store-defined persistence blocks, not mandatory spatial chunks. Revision-based dirty tracking integrated with authoritative commits, independent of optional observation subscriptions. Track deletions as well as updates. Capture detached stable blocks at coordinated boundaries; serialize and write in background. Bound capture overhead. No general copy-on-write world or continuous mutation log.
+- Incrementally prepare temporary checkpoint during gameplay. Prepared blocks may represent different instants and are not loadable as a consistent checkpoint. Explicit save pauses semantic advancement at a consistent boundary, reconciles pending work, synchronizes remaining dirty blocks and metadata, commits and safely publishes; retain previous valid save on failure, then resume or exit as requested. UI need not block. SQLite transaction consistency alone is insufficient for durable file publication; handle WAL/finalization and recovery explicitly.
+- Require periodic consistent automatic recovery checkpoints separate from explicit player saves. Capture a coherent semantic boundary (including all changed blocks, deletions and metadata), retain stable captured data until publication, serialize/write asynchronously without pausing simulation for disk I/O. Configurable cadence; small recent progress loss acceptable, inconsistent recovery not. Prevent stale background captures from overwriting newer published state. Exact cadence and latency budget require measurement.
+- Load into a new inactive world: validate format/content/integrity, resolve definitions and identities, restore stores and references, restore meaningful temporal/activity/fidelity continuation, reconstruct derived views, validate invariants, activate only when coherent. Dedicated controlled restoration context, not replay of gameplay commands or ordinary gameplay side effects. Preserve resource conservation and avoid unintended rerolls or duplicate work.
+- Same supported build round trips, version/content metadata and safe incompatibility rejection required. No legacy save compatibility, arbitrary cross-version support, generalized migration framework or event sourcing.
+- Direct C# integration tests cover round trips, cross-store atomic consistency, activities, DES, fidelity, deletions, concurrent preparation, dirty tracking, incompatible content and failure injection during preparation/commit/publication. Measure capture latency, memory, disk usage and save duration.
+
+Exact schema, codecs, block sizes, revision encoding, checkpoint cadence, publication protocol and deployment compatibility remain engineering choices. No benchmarks or implementation experiments performed. No milestone allocation or operative authority change.
+
 ## Proposed discussion sequence
 
-Persistence next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+Engineering and guide adaptation next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
 
 ## M054 delivery reconciliation — 2026-12-25
 Accepted and merged via [PR #31](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/pull/31). [Operative multimedia contract](../greenfield/multimedia.md) supersedes initial integration uncertainty: SDL3 GPU, input and mixer, offline shaders, schema-3 assets, instanced depth composition and independent capture. Reported 64/64 tests on both D3D12 and Vulkan; Linux and NativeAOT unqualified. Shared engine/ baseline established; subsequent core work must reconcile against it. Equal-depth and CLI profile findings tracked in [sprite bench #35](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/35); no current blocker. Git-native milestone handoff is preferred under pinned guide v1.3.0; ZIP transport not required with repository access.
