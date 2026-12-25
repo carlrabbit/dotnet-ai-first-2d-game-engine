@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Engine.Multimedia/Engine.Multimedia.csproj" />
+    <Project Path="src/Engine.ShaderCompiler/Engine.ShaderCompiler.csproj" />
+    <Project Path="src/Engine.Viewer/Engine.Viewer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Engine.Multimedia.Tests/Engine.Multimedia.Tests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Engine.Benchmarks/Engine.Benchmarks.csproj" />
+  </Folder>
+</Solution>

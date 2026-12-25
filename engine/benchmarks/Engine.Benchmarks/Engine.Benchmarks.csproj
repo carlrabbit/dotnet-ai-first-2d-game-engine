@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <ProjectReference Include="../../src/Engine.Multimedia/Engine.Multimedia.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Engine.Viewer/DemoScenes.cs" Link="DemoScenes.cs" />
+  </ItemGroup>
+</Project>

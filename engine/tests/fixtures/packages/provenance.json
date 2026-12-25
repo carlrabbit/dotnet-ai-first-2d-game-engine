@@ -1,0 +1,34 @@
+{
+  "producer": "https://github.com/carlrabbit/ai-sprite-asset-bench.git",
+  "revision": "90d93d43195017224de750628af363cf1e5d159d",
+  "schema": 3,
+  "bun": "1.4.5",
+  "blockbench": "5.2.4.0",
+  "host": "Microsoft Windows 10.0.26300",
+  "invocations": [
+    {
+      "package": "humanoid_overhead",
+      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset worker --source .tmp/m054/profiles.ts --profile m054_overhead --animation humanoid_reach --out .tmp/m054/humanoid_overhead"
+    },
+    {
+      "package": "humanoid_oblique",
+      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset visitor --source .tmp/m054/profiles.ts --profile m054_oblique --out .tmp/m054/humanoid_oblique"
+    },
+    {
+      "package": "escarpment_modules",
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/rock/escarpment.ts --asset escarpment_modules --source .tmp/m054/profiles.ts --profile m054_oblique --out .tmp/m054/escarpment_modules"
+    },
+    {
+      "package": "escarpment_combined",
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/rock/escarpment.ts --asset escarpment_combined --source .tmp/m054/profiles.ts --profile m054_oblique --out .tmp/m054/escarpment_combined"
+    },
+    {
+      "package": "meadow_columns_top",
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/grid/meadow.ts --asset meadow_columns --source .tmp/m054/profiles.ts --profile m054_terrain_overhead --out .tmp/m054/meadow_columns_top"
+    },
+    {
+      "package": "meadow_combined_top",
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/grid/meadow.ts --asset meadow_combined --source .tmp/m054/profiles.ts --profile m054_terrain_overhead --out .tmp/m054/meadow_combined_top"
+    }
+  ]
+}

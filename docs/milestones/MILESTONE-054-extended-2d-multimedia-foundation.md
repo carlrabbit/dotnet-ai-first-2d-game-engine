@@ -43,4 +43,15 @@ Configured baseline GPT-5.6 Luna, disconnected executor on Windows 11 interactiv
 No changes to legacy source, root SDK/package configuration, historical review records or unrelated active obligations. Preserve common greenfield configuration if another milestone establishes it first. Distinguish same-package quantized ties from cross-package decoded depth comparisons. Reject unsupported projection combinations rather than approximating oblique yaw. Test actual resource disposal and repeated initialization, including partial failures. Native tests must report failures or explicit unavailable prerequisites, not silently pass by skipping. Release qualification deferred as stated above.
 
 ## Completion note
-Pending.
+Delivered 2026-12-25 under `engine/`, except one native check: **not complete**. AC-06 is blocked on native text-entry smoke because the workstation was locked (see the [ledger](../../.execution/M054.md)). Operative contract: [multimedia](../greenfield/multimedia.md).
+
+Verification on Windows 11, Intel UHD 620 (driver 31.0.101.2140), .NET SDK 10.0.404: 55/55 tests on Direct3D 12 and on Vulkan; native key, button and wheel messages; WASAPI device playback; regeneration byte-identical. Frame medians at 1280x720 on D3D12 (CPU prepare / submit-to-fence, ms): overhead 644 quads 0.68 / 1.36, overhead 10144 quads 4.85 / 6.17, oblique 507 quads 0.20 / 1.69, oblique 5007 quads 1.99 / 4.98. Completion time is fenced wall time, not a GPU timestamp. Linux and NativeAOT unqualified.
+
+Deviations and findings:
+- Shader compilation is a small build-time project, since the pinned packages ship the SDL_shadercross library without a CLI.
+- The engine declares `MIX_LoadRawAudio` itself; the binding's signature does not match the C ABI.
+- The producer ignores `--profile-source` with `--source` selection, so the fixture profile module is passed as a second `--source`.
+- The escarpment combined reference differs from composed partitions at 2 pixels where stored depth is equal; the composition follows the layer tie rule there.
+- Independent instances at equal depth and layer resolve by ascending instance id.
+- An explicit `Direction` of another azimuth is accepted as facing; omitting it requires a view matching the camera.
+- The overlay's two files were already identical at the accepted revision.

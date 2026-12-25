@@ -4,6 +4,10 @@
 
 This document indexes permanent behavioral authority. Milestones sequence work; specs define current truth.
 
+## Greenfield specs
+
+- [Multimedia subsystem](greenfield/multimedia.md): contracts for `engine/` work only.
+
 ## Current spec documents
 
 | Document | Authority area |
