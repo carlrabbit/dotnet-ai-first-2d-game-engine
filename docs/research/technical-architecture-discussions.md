@@ -9,8 +9,8 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Observability and agentic testability | Agreed 2026-12-25 | Exact scoped attributable transitions; implementation and performance evidence open |
 | Concurrency and execution coordination | Agreed 2026-12-25 | Required exclusive, parallel evaluation and partitioned mutation modes; dependency scheduling; concrete implementation open |
 | Capability authoring and composition | Agreed 2026-12-25 | Typed composition, reusable operations, access contracts and discovery; concrete APIs open |
-| Activity execution | Next discussion | Continuations, interruption and semantic operation integration |
-| Temporal execution and fidelity | Open technical design | Coordinate full fidelity, DES and future statistical advancement |
+| Activity execution | Agreed 2026-12-25 | Typed graphs, persistent continuation, event-driven execution and interruption; concrete implementation open |
+| Temporal execution and fidelity | Next discussion | Coordinate full fidelity, DES and statistical advancement |
 | Physical scene and spatial representation | Open technical design | Sprite metadata, spatial indexing and scene state |
 | Persistence | Conceptually settled | Concrete save and continuation representation |
 | Renderer and multimedia | Agreed 2026-12-25 | SDL3 GPU, SDL3_mixer, SDL3 input, edwardgushchin bindings; concrete integration open |
@@ -109,6 +109,21 @@ Build on [capability composition](capability-oriented-gameplay-composition-2026-
 
 Exact APIs, registration/catalog format, dynamic attachment lifecycle, access descriptor implementation and storage remain open. Examples are illustrative, uncompiled; no benchmark evidence.
 
+## Agreed: activity execution — 2026-12-25
+
+Build on [activities and semantic commands](activities-and-semantic-commands-2026-12-20.md), capability composition and concurrent execution agreements. Activities coordinate character-bound work; intentions and plans remain distinct, and persistent world processes own their own progress and lifecycle.
+
+- Require typed embedded C# executable activity graphs, shared immutable definitions and explicit authoritative continuation state. Compose semantic commands, queries/bindings, predicates, sequence, branches, progressing repetition, simulation-time and condition waits, reusable subactivities, controlled concurrent branches and structured cleanup. Custom primitives remain ordinary C#. No arbitrary jumps, external scripting language or general-purpose workflow engine requirement.
+- Continuations retain definition identity, parameters, execution position, active subactivities, relevant local values/references, pending waits/wakeups, claims, cleanup obligations and lifecycle information sufficient for meaningful resumption. Use normal authority, observation and persistence; do not persist incidental runtime machinery or rely on .NET async state machines for simulation-time continuation.
+- Event-driven advancement through the execution coordinator: scheduled wakeups, relevant state changes, operation completion and external requests. Register meaningful wait dependencies where possible; scheduled reevaluation otherwise. Bound advancement to prevent non-progressing loops monopolizing execution. No mandatory polling of all activities every tick.
+- Independent character activities may execute concurrently subject to effective operation access and coordination. Explicit concurrent subactivities coordinate compatible work and completion; ordinary perception, metabolism and presentation need not become activity branches. Multiple actors contribute independently to shared domain-owned processes through semantic operations, not a parent activity owning participants.
+- Treat interruption as normal gameplay. Distinguish completion, failure, suspension, cancellation and interruption policy; preserve committed effects, resolve remaining claims and cleanup explicitly and idempotently where appropriate. Cancellation is not rollback of completed work. Carried materials remain carried unless a separate semantic operation changes that state.
+- Fidelity-aware primitives and, where needed, different activity decompositions support full and abstract execution under the established WET direction. Preserve meaningful continuation, identity and committed state during transitions, not identical graph positions or algorithms.
+- Activities expose semantic presentation context and impact moments for animation/audio synchronization; gameplay progress and completion remain authoritative independently of playback, including headless and abstract execution.
+- Require structured inspection of current node, bindings, active subactivities, waiting reasons, failures and cleanup; direct C# integration tests exercise actual progression, interruption, resumption, concurrent conflicts, persistence and fidelity transitions. Reuse operation access descriptors and semantic metadata; no universal activity planner.
+
+Exact graph representation, concurrent branch/join and cancellation semantics, continuation serialization, wakeup registration, execution budgets and APIs remain open engineering choices. Illustrative examples are uncompiled; no benchmark evidence or milestone allocation established.
+
 ## Proposed discussion sequence
 
-Activity execution and temporal execution next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+Temporal execution and fidelity next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
