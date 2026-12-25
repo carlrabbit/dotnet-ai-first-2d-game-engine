@@ -12,6 +12,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
+| Greenfield technical architecture discussions | Current discussion tracker — 2026-12-25 | technical decisions and first core milestone planning | research only; agreed directions and open engineering choices | `docs/research/technical-architecture-discussions.md` |
 | Engine implementation transition | Preliminary planning assessment — 2026-12-24 | core milestone and migration planning | research only; no implementation authority | `docs/research/engine-implementation-transition-2026-12-24.md` |
 | Game-led engine pivot | Current owner direction — updated 2026-12-24 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |
 | Zombie survival game concept | Current owner concept and proposals — 2026-12-11 | new mechanics, scope decisions or prototypes | planning only; no implementation contract | `docs/research/zombie-survival-game-concept-2026-12-11.md` |
@@ -55,6 +56,8 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 Planning should load only research relevant to the current decision surface.
 
 Suggested starting points:
+
+- current technical architecture discussion tracker: `technical-architecture-discussions.md`;
 
 - start with the current owner direction: `game-led-engine-pivot-2026-12-10.md`;
 - initial zombie survival concept: `zombie-survival-game-concept-2026-12-11.md`;
