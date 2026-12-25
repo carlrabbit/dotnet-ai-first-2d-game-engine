@@ -16,7 +16,7 @@ This document indexes planned and completed implementation milestones.
 
 | ID | Document | State |
 |---|---|---|
-| M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Ready — implementation pending |
+| M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
 
 ## Current milestone documents
 

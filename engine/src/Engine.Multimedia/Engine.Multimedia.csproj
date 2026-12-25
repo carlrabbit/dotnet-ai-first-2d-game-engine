@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SDL3-CS" />
+    <PackageReference Include="SDL3-CS.Windows" />
+    <PackageReference Include="SDL3-CS.Windows.Mixer" />
+    <PackageReference Include="StbImageSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine.ShaderCompiler/Engine.ShaderCompiler.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!-- Offline shader build: bytecode is produced by the build and embedded in the library. -->
+  <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">
+    <MSBuild Projects="../Engine.ShaderCompiler/Engine.ShaderCompiler.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" PropertyName="_ShaderCompilerPath" />
+    </MSBuild>
+    <Exec Command="dotnet &quot;$(_ShaderCompilerPath)&quot; &quot;$(MSBuildProjectDirectory)/Shaders/sprite.hlsl&quot; &quot;$(IntermediateOutputPath)shaders&quot;" />
+    <ItemGroup>
+      <_ShaderBytecode Include="$(IntermediateOutputPath)shaders/*.dxil;$(IntermediateOutputPath)shaders/*.spv" />
+      <EmbeddedResource Include="@(_ShaderBytecode)" LogicalName="shaders/%(_ShaderBytecode.Filename)%(_ShaderBytecode.Extension)"
+                        WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+</Project>
