@@ -7,7 +7,7 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | State authority and storage | Direction established | Typed heterogeneous stores; sparse-set candidate only; exact layout and technology open |
 | Mutation and atomicity | Agreed 2026-12-25 | Controlled immediate and staged atomic writes; concrete commit mechanism open |
 | Observability and agentic testability | Agreed 2026-12-25 | Exact scoped attributable transitions; implementation and performance evidence open |
-| Concurrency and execution coordination | Next discussion | Access boundaries, scheduling, parallelism, ordering and determinism |
+| Concurrency and execution coordination | Agreed 2026-12-25 | Required exclusive, parallel evaluation and partitioned mutation modes; dependency scheduling; concrete implementation open |
 | Capability authoring and composition | Open technical design | Typed C# authoring, discovery and composition |
 | Activity execution | Open technical design | Continuations, interruption and semantic operation integration |
 | Temporal execution and fidelity | Open technical design | Coordinate full fidelity, DES and future statistical advancement |
@@ -62,6 +62,21 @@ Native desktop games only; browser games and WASM compatibility are not selectio
 
 Evidence limitations: documentation and package/API comparison, not a complete binding source/ABI audit or executed GPU/audio/input benchmark. Exact package versions, backend configuration, depth encoding, batching, texture residency, transparency, capture and input API details remain open. No legacy renderer migration obligation.
 
+## Agreed: concurrency and execution coordination — 2026-12-25
+
+Workload-appropriate concurrency is a foundational requirement, not a speculative extension of a serial engine. Anticipated zombie populations, spatial fields, movement, autonomous characters, needs, crops and production justify genuine concurrent simulation. Distinguish required target mechanisms from milestone sequencing and implementation optimization.
+
+- Required execution modes: exclusive authoritative execution for interdependent operations; parallel read-only evaluation against safe read views; parallel partitioned authoritative mutation with enforced exclusive partition access. Partitions may be storage-, entity- or domain-based, not necessarily geographic. Default to exclusive execution when safe independence is not established.
+- Dependency-based scheduling and explicit state access declarations are required. Coordinate component and specialized-store accesses, transitive capability dependencies, semantic ordering, temporal requirements and completion boundaries. Access conflicts alone do not determine semantic order. Avoid a manually maintained universal update loop.
+- Coordinate periodic, scheduled, requested and reactive work under common execution authority and semantic time; schedule reactive work explicitly rather than permitting arbitrary reentrant mutations. Coordinator does not own domain algorithms.
+- Asynchronous background execution is required. Use appropriate subsystem-owned stable inputs/read views, synchronization, version validation or advisory results with feasibility rechecks. No universal world snapshot requirement.
+- Preserve exact scoped observations across workers, including attribution and causal/per-stream ordering. Worker-local buffers are a candidate; delivery may occur at synchronization boundaries without losing committed transitions. Do not manufacture global chronological ordering of independent mutations. Preserve atomic publication and prevent observers from mutating authority.
+- Semantic determinism: repeatable isolated tests, defined conflict resolution and scheduled ordering, controlled random seeds where relevant. Do not let thread arrival accidentally resolve gameplay conflicts. No requirement for identical ordering of independent changes, cross-fidelity equivalence, cross-platform bit identity or complete deterministic replay.
+- Provide controllable serial execution for tests and diagnostics, plus actual concurrent integration/stress tests, partition variation, access enforcement and meaningful outcome comparison where independence is promised. Serial tests alone do not prove concurrency correctness.
+- Standard .NET concurrency facilities are the architectural basis. Optimistic concurrent transactions, lock-free authoritative storage, custom worker infrastructure and engine-wide deterministic replay are not established requirements.
+
+All three execution modes and dependency scheduling are required target functionality, not optional future optimizations. Exact milestone allocation remains open; do not interpret this as a serial-only core with speculative extension points. Open implementation choices: partition granularity, scheduling graph/algorithm, worker allocation, batching, access declaration/enforcement and transitive composition, observation buffering, subsystem consistency mechanisms and performance budgets. No compiled or benchmark evidence yet.
+
 ## Proposed discussion sequence
 
-Concurrency and execution coordination next, then capability/activity authoring and temporal execution; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+Capability/activity authoring and temporal execution next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
