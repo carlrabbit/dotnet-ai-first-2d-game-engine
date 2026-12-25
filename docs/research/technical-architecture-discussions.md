@@ -14,7 +14,7 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Physical scene and spatial representation | Open technical design | Sprite metadata, spatial indexing and scene state |
 | Persistence | Conceptually settled | Concrete save and continuation representation |
 | Renderer and multimedia | Agreed 2026-12-25 | SDL3 GPU, SDL3_mixer, SDL3 input, edwardgushchin bindings; concrete integration open |
-| Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review representation open |
+| Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review manifest details open |
 | Engineering and guide adaptation | Open concrete planning | Fresh guide profile, tests, repository structure and retirement of legacy authority |
 
 ## Agreed: state mutation and observation — 2026-12-25
@@ -39,6 +39,13 @@ Supersedes the comprehensive game workbench and Blazor/WASM candidate direction 
 - The Review Bench is the deliberate human-first exception: low-ceremony web presentation of ordinary assets (images, animation/video, audio, reports, documents), notes and progress tracking. Gameplay itself is reviewed in the game, not embedded in the Review Bench. No enforced review workflows, mandatory preview acknowledgement, correction-cycle machinery or milestone transition authority.
 - Development UI is separate from game UI; neither depends on the other's UI framework. TypeScript/browser technology is preferred for human-facing development UI; Bun is a candidate for tooling. Authoring technology is domain-appropriate, including C# where engine semantics matter. No universal bench SDK, common artifact format or mandatory GUI. Blazor and .NET WASM are no longer preferred or required.
 - Renderer evaluation is informed by bench production contracts and authoritative review/validation needs, not by a requirement to embed a game renderer in a web editor. Exact capture/preview mechanisms remain open; see agreed renderer and multimedia direction below.
+
+### Agreed follow-up: SDL3 and bench integration — 2026-12-25
+
+- Distinguish interactive game execution, offscreen multimedia execution and graphics-independent headless simulation. These are execution configurations, not prescribed executables. Reuse authoritative gameplay and rendering functionality where applicable.
+- Expose engine rendering programmatically through C# and CLI entry points where useful: asset, prefab, region and simulation-state previews, diagnostic overlays, configurable resolution and frame capture. Audio memory mixing supports review evidence. Concrete APIs and capture formats remain implementation choices.
+- The Review Bench consumes ordinary media and reports, a minimal file-backed review manifest, durable notes and progress tracking. It has no SDL3 or live engine API dependency; gameplay review occurs in the native game. Consider independent, project-agnostic ownership; repository placement remains open.
+- No persistent engine server, IPC protocol, shared TypeScript rendering library or browser renderer is required. Offscreen execution still requires a functioning GPU backend; headless simulation does not. Verify capture and audio mixing during implementation.
 
 ## Agreed: renderer and multimedia — 2026-12-25
 
