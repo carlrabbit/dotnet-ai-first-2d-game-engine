@@ -15,3 +15,7 @@ If existing infrastructure materially obstructs current delivery, address that s
 ## Planning workflow
 
 Use the pinned guide's agent-scale milestone, executor-oriented context, lightweight obligation accounting and autonomous implementation. Distinguish requirements from recommendations and bring consequential product decisions to the owner. Internal documentation supports actual games and agents; external documentation/distribution requirements and profile scope remain subject to separate discussion. No new profiles, planning extensions or tooling are adopted by this update.
+
+## Greenfield profile reconciliation — 2026-12-25
+
+Retain guide v1.3.0 and capability-provider role. Base remains repository-wide; artifact-first-runtime narrowed to legacy artifact runtime and greenfield artifact tooling; dotnet-library includes source-integrated reusable engine components; cli-tool remains the existing supported product CLI. No local profile or planning extension. Direct greenfield engineering, ordinary review artifacts and release separation are operative in docs/greenfield/engineering.md and indexed by docs/ENGINEERING.md. Legacy obligations remain intact. Revisit role and profile scopes when actual game products or supported distribution surfaces warrant it. No further historical research adoption needed for this bounded reconciliation; existing research retained. Retire obsolete legacy authority with coordinated legacy retirement, not a standalone infrastructure milestone.
