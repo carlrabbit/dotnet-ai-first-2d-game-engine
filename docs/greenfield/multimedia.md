@@ -40,7 +40,7 @@ Versions are pinned in `engine/Directory.Packages.props`: SDL3-CS 3.4.20 (edward
 
 ## Lifecycle
 
-Nothing initializes SDL implicitly; package loading, camera, preparation and actions are pure managed code. `SdlRuntime` reference-counts subsystems and the last disposal calls `SDL_Quit`. `GraphicsDevice` owns the device and counts live GPU objects (`LiveResources`); `SpriteRenderer`, `RenderTarget` and `GameWindow` release theirs, including after partial construction failures. `AudioEngine` owns its sounds and tracks. Failures throw `MultimediaException` with a stable `Code`. Graphics and input calls belong on the thread that created the device or window.
+Nothing initializes SDL implicitly; package loading, camera, preparation and actions are pure managed code. `SdlRuntime` reference-counts subsystems and the last disposal calls `SDL_Quit`. `GraphicsDevice` owns the device and counts live GPU objects (`LiveResources`); `SpriteRenderer`, `RenderTarget` and `GameWindow` release theirs, including after partial construction failures. `AudioEngine` owns its sounds and tracks, which can also be disposed individually. Failures throw `MultimediaException` with a stable `Code`. Graphics and input calls belong on the thread that created the device or window.
 
 ## Sprite packages
 
@@ -100,3 +100,6 @@ The engine owns every `Sound` and `AudioTrack` it creates. Dispose them when no 
 ## Limitations
 
 Windows x64 only; Linux and NativeAOT are unqualified. No GPU timestamps (completion is timed by fence). Static residency: every frame of every loaded package is uploaded at construction, one mip level, no streaming or culling. All layers of an instance share one transform. No animation system, lighting, particles, game UI or gamepad input. Audibility of device playback is not measured. Symbolic links inside a package directory are not rejected.
+
+## Delivery findings
+M054 accepted 2026-12-25. Producer CLI profile selection and coincident-surface ordering are tracked in [sprite bench #35](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/35). Intentional overlays may need explicit composition semantics; no near-depth tolerance or bias is currently promised. Retain native ABI tests on SDL upgrades. Native foreground/focus qualification requires an interactive desktop; unattended offscreen and offline tests remain independent of foreground focus.
