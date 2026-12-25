@@ -5,8 +5,11 @@ using SDL3;
 
 namespace Engine.Multimedia.Audio;
 
-/// <summary>A decoded, reusable sound owned by the engine that loaded it.</summary>
-public sealed class Sound
+/// <summary>
+/// A decoded, reusable sound owned by the engine that loaded it. Disposing it stops and detaches
+/// every track it is assigned to, then frees its samples.
+/// </summary>
+public sealed class Sound : IDisposable
 {
     internal Sound(AudioEngine owner, IntPtr handle)
     {
@@ -17,16 +20,33 @@ public sealed class Sound
     internal AudioEngine Owner { get; }
 
     internal IntPtr Handle { get; set; }
+
+    public bool IsDisposed => Handle == IntPtr.Zero;
+
+    public void Dispose() => Owner.Release(this);
 }
 
-/// <summary>One mixing voice. Several tracks may play the same sound.</summary>
-public sealed class AudioTrack
+/// <summary>
+/// One mixing voice, owned by one engine. It plays only that engine's sounds; several tracks may
+/// play the same sound. Disposing it stops it and leaves the sound loaded.
+/// </summary>
+public sealed class AudioTrack : IDisposable
 {
+    private readonly AudioEngine _owner;
     private IntPtr _handle;
 
-    internal AudioTrack(IntPtr handle) => _handle = handle;
+    internal AudioTrack(AudioEngine owner, IntPtr handle)
+    {
+        _owner = owner;
+        _handle = handle;
+    }
 
     private IntPtr Handle => _handle != IntPtr.Zero ? _handle : throw new ObjectDisposedException(nameof(AudioTrack));
+
+    /// <summary>The sound currently assigned, playing or not.</summary>
+    public Sound? Sound { get; private set; }
+
+    public bool IsDisposed => _handle == IntPtr.Zero;
 
     public bool IsPlaying => Mixer.TrackPlaying(Handle);
 
@@ -36,14 +56,20 @@ public sealed class AudioTrack
     public void Play(Sound sound, int loops = 0)
     {
         ArgumentNullException.ThrowIfNull(sound);
-        if (sound.Handle == IntPtr.Zero)
+        var handle = Handle;
+        if (!ReferenceEquals(sound.Owner, _owner))
         {
-            throw new ObjectDisposedException(nameof(Sound));
+            throw new MultimediaException("audio.ownership", "a track plays only sounds loaded by its own engine");
         }
 
-        if (!Mixer.SetTrackAudio(Handle, sound.Handle)
-            || !Mixer.SetTrackLoops(Handle, loops)
-            || !Mixer.PlayTrack(Handle, 0))
+        ObjectDisposedException.ThrowIf(sound.IsDisposed, sound);
+        if (!Mixer.SetTrackAudio(handle, sound.Handle))
+        {
+            throw MultimediaException.Sdl("audio.play", "MIX_SetTrackAudio");
+        }
+
+        Sound = sound;
+        if (!Mixer.SetTrackLoops(handle, loops) || !Mixer.PlayTrack(handle, 0))
         {
             throw MultimediaException.Sdl("audio.play", "MIX_PlayTrack");
         }
@@ -65,25 +91,41 @@ public sealed class AudioTrack
         }
     }
 
+    public void Dispose() => _owner.Release(this);
+
+    internal void Detach()
+    {
+        Stop();
+        if (!Mixer.SetTrackAudio(Handle, IntPtr.Zero))
+        {
+            throw MultimediaException.Sdl("audio.release", "MIX_SetTrackAudio(NULL)");
+        }
+
+        Sound = null;
+    }
+
     internal void Destroy()
     {
         if (_handle != IntPtr.Zero)
         {
             Mixer.DestroyTrack(_handle);
             _handle = IntPtr.Zero;
+            Sound = null;
         }
     }
 }
 
 /// <summary>
 /// SDL_mixer over float samples, either on the default playback device or mixing into memory.
-/// Playback is presentation only and unrelated to any simulated notion of noise.
+/// Playback is presentation only and unrelated to any simulated notion of noise. The engine owns
+/// its sounds and tracks: dispose them individually when no longer needed, or all at once by
+/// disposing the engine. Not thread safe.
 /// </summary>
 public sealed partial class AudioEngine : IDisposable
 {
     private readonly SdlRuntime _runtime;
-    private readonly List<AudioTrack> _tracks = [];
-    private readonly List<Sound> _sounds = [];
+    private readonly HashSet<AudioTrack> _tracks = [];
+    private readonly HashSet<Sound> _sounds = [];
     private IntPtr _mixer;
 
     private AudioEngine(SdlRuntime runtime, IntPtr mixer, bool offline, int channels, int frequency)
@@ -102,6 +144,12 @@ public sealed partial class AudioEngine : IDisposable
     public int Frequency { get; }
 
     public string DriverName => IsOffline ? "memory" : SDL.GetCurrentAudioDriver() ?? "unknown";
+
+    /// <summary>Tracks created and not yet released.</summary>
+    public int LiveTracks => _tracks.Count;
+
+    /// <summary>Sounds loaded and not yet released.</summary>
+    public int LiveSounds => _sounds.Count;
 
     /// <summary>Opens the default playback endpoint; fails when there is none.</summary>
     public static AudioEngine OpenDevice() => Create(offline: false, 2, 48000);
@@ -182,7 +230,7 @@ public sealed partial class AudioEngine : IDisposable
             throw MultimediaException.Sdl("audio.track", "MIX_CreateTrack");
         }
 
-        var track = new AudioTrack(handle);
+        var track = new AudioTrack(this, handle);
         _tracks.Add(track);
         return track;
     }
@@ -229,6 +277,32 @@ public sealed partial class AudioEngine : IDisposable
         return sound;
     }
 
+    // Release is a no-op for anything already released, including by engine disposal.
+    internal void Release(AudioTrack track)
+    {
+        if (_tracks.Remove(track))
+        {
+            track.Destroy();
+        }
+    }
+
+    internal void Release(Sound sound)
+    {
+        if (!_sounds.Contains(sound))
+        {
+            return;
+        }
+
+        foreach (var track in _tracks.Where(t => ReferenceEquals(t.Sound, sound)))
+        {
+            track.Detach();
+        }
+
+        _sounds.Remove(sound);
+        Mixer.DestroyAudio(sound.Handle);
+        sound.Handle = IntPtr.Zero;
+    }
+
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_mixer == IntPtr.Zero, this);
 
     public void Dispose()
@@ -238,13 +312,19 @@ public sealed partial class AudioEngine : IDisposable
             return;
         }
 
-        _tracks.ForEach(t => t.Destroy());
+        foreach (var track in _tracks)
+        {
+            track.Destroy();
+        }
+
         foreach (var sound in _sounds)
         {
             Mixer.DestroyAudio(sound.Handle);
             sound.Handle = IntPtr.Zero;
         }
 
+        _tracks.Clear();
+        _sounds.Clear();
         Mixer.DestroyMixer(_mixer);
         _mixer = IntPtr.Zero;
         Mixer.Quit();

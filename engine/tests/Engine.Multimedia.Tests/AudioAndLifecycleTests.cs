@@ -2,6 +2,7 @@ using System.Numerics;
 using Engine.Multimedia.Audio;
 using Engine.Multimedia.Native;
 using Engine.Multimedia.Rendering;
+using SDL3;
 
 namespace Engine.Multimedia.Tests;
 
@@ -103,6 +104,129 @@ public sealed class AudioTests
         }
 
         await Assert.That(mixed.SequenceEqual(samples.Select(s => s * 2))).IsTrue();
+    }
+
+    [Test]
+    public async Task ReleasingASoundStopsItsTracksAndLeavesTheOthersPlaying()
+    {
+        float[] both, after, reused;
+        bool stopped, detached;
+        int sounds;
+        using (var audio = AudioEngine.CreateOffline())
+        {
+            var quarter = audio.LoadPcm(Constant(0.125f, 1000), 2, 48000);
+            var half = audio.LoadPcm(Constant(0.25f, 1000), 2, 48000);
+            var first = audio.CreateTrack();
+            var second = audio.CreateTrack();
+            var third = audio.CreateTrack();
+            first.Play(quarter);
+            second.Play(half);
+            third.Play(half);
+            both = audio.Render(64);
+            half.Dispose();
+            half.Dispose();
+            after = audio.Render(64);
+            stopped = !second.IsPlaying && !third.IsPlaying && first.IsPlaying;
+            detached = second.Sound is null && third.Sound is null && ReferenceEquals(first.Sound, quarter);
+            Assert.Throws<ObjectDisposedException>(() => second.Play(half));
+            sounds = audio.LiveSounds;
+
+            // A track that lost its sound takes another one.
+            second.Play(quarter);
+            reused = audio.Render(64);
+        }
+
+        await Assert.That(AllNear(both, 0.625f)).IsTrue();
+        await Assert.That(AllNear(after, 0.125f)).IsTrue();
+        await Assert.That(AllNear(reused, 0.25f)).IsTrue();
+        await Assert.That(stopped).IsTrue();
+        await Assert.That(detached).IsTrue();
+        await Assert.That(sounds).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReleasingATrackSilencesItAndKeepsTheSoundForReuse()
+    {
+        float[] after, again;
+        int tracks, sounds;
+        using (var audio = AudioEngine.CreateOffline())
+        {
+            var sound = audio.LoadPcm(Constant(0.25f, 1000), 2, 48000);
+            var track = audio.CreateTrack();
+            track.Play(sound);
+            audio.Render(16);
+            track.Dispose();
+            track.Dispose();
+            after = audio.Render(64);
+            Assert.Throws<ObjectDisposedException>(() => track.Play(sound));
+            Assert.Throws<ObjectDisposedException>(track.Stop);
+            (tracks, sounds) = (audio.LiveTracks, audio.LiveSounds);
+            audio.CreateTrack().Play(sound);
+            again = audio.Render(64);
+        }
+
+        await Assert.That(AllNear(after, 0f)).IsTrue();
+        await Assert.That(AllNear(again, 0.25f)).IsTrue();
+        await Assert.That((tracks, sounds)).IsEqualTo((0, 1));
+    }
+
+    [Test]
+    public async Task ForeignSoundsAreRefusedAndLateDisposalIsHarmless()
+    {
+        var first = AudioEngine.CreateOffline();
+        var second = AudioEngine.CreateOffline();
+        var foreign = second.LoadPcm(Constant(0.5f, 64), 2, 48000);
+        var own = first.LoadPcm(Constant(0.25f, 64), 2, 48000);
+        var track = first.CreateTrack();
+
+        var error = Assert.Throws<MultimediaException>(() => track.Play(foreign));
+        var assigned = track.Sound;
+        first.Dispose();
+        track.Dispose();
+        own.Dispose();
+        foreign.Dispose();
+        var remaining = second.LiveSounds;
+        second.Dispose();
+        foreign.Dispose();
+
+        await Assert.That(error.Code).IsEqualTo("audio.ownership");
+        await Assert.That(assigned).IsNull();
+        await Assert.That((own.IsDisposed, track.IsDisposed, foreign.IsDisposed)).IsEqualTo((true, true, true));
+        await Assert.That(remaining).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ReleasedSoundsAndTracksDoNotAccumulateNativeAllocations()
+    {
+        int before, after, sounds, tracks;
+        using (var audio = AudioEngine.CreateOffline())
+        {
+            void Cycle()
+            {
+                using var sound = audio.LoadPcm(Constant(0.1f, 256), 2, 48000);
+                using var track = audio.CreateTrack();
+                track.Play(sound);
+                audio.Render(32);
+            }
+
+            for (var i = 0; i < 10; i++)
+            {
+                Cycle();
+            }
+
+            before = SDL.GetNumAllocations();
+            for (var i = 0; i < 200; i++)
+            {
+                Cycle();
+            }
+
+            after = SDL.GetNumAllocations();
+            (sounds, tracks) = (audio.LiveSounds, audio.LiveTracks);
+        }
+
+        // Retaining even one allocation per cycle would add 200.
+        await Assert.That(after - before).IsLessThan(20);
+        await Assert.That((sounds, tracks)).IsEqualTo((0, 0));
     }
 
     [Test]

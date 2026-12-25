@@ -109,10 +109,15 @@ public sealed class ActionResolver
     private readonly HashSet<ButtonAction> _semanticHeld = [];
     private readonly Dictionary<AxisAction, float> _semanticAxes = [];
     private readonly HashSet<ButtonAction> _active = [];
+
+    // Actions the last delivered frame reported as held; the only ones owed a release after a switch.
+    private readonly HashSet<ButtonAction> _reportedHeld = [];
     private readonly Dictionary<ButtonAction, (int Pressed, int Released)> _transitions = [];
     private Dictionary<DeltaAction, Vector2> _deltas = [];
     private string _text = string.Empty;
     private ActionContext _context;
+    private UiCapture _capture;
+    private bool _textEntry;
 
     public ActionResolver(params ActionContext[] contexts)
     {
@@ -128,12 +133,39 @@ public sealed class ActionResolver
 
     public string Context => _context.Name;
 
-    public UiCapture Capture { get; set; }
+    /// <summary>
+    /// Taking a device class releases the controls of that class that are already held. Giving it
+    /// back restores nothing: a control still down must be pressed again.
+    /// </summary>
+    public UiCapture Capture
+    {
+        get => _capture;
+        set
+        {
+            _capture = value;
+            ReleaseConsumed();
+        }
+    }
 
-    /// <summary>While true, keyboard presses are text entry and do not trigger actions.</summary>
-    public bool TextEntry { get; set; }
+    /// <summary>
+    /// While true, key presses are text entry and do not trigger actions. Turning it on releases
+    /// held keys; mouse buttons and pointer deltas are unaffected.
+    /// </summary>
+    public bool TextEntry
+    {
+        get => _textEntry;
+        set
+        {
+            _textEntry = value;
+            ReleaseConsumed();
+        }
+    }
 
-    /// <summary>Switching releases every action; controls must be pressed again in the new context.</summary>
+    /// <summary>
+    /// Switching releases every control and discards everything not yet delivered: press counts,
+    /// deltas and text never cross into the new context. The next frame reports one release for
+    /// each action the previous frame showed as held.
+    /// </summary>
     public void Switch(string context)
     {
         var next = _contexts.TryGetValue(context, out var found)
@@ -145,6 +177,14 @@ public sealed class ActionResolver
         }
 
         ReleaseAll();
+        _transitions.Clear();
+        foreach (var action in _reportedHeld)
+        {
+            _transitions[action] = (0, 1);
+        }
+
+        _deltas = [];
+        _text = string.Empty;
         _context = next;
     }
 
@@ -225,6 +265,8 @@ public sealed class ActionResolver
         }
 
         var frame = new ActionFrame(_context.Name, buttons, axes, _deltas, _text);
+        _reportedHeld.Clear();
+        _reportedHeld.UnionWith(_active);
         _transitions.Clear();
         _deltas = [];
         _text = string.Empty;
@@ -271,6 +313,20 @@ public sealed class ActionResolver
         {
             var t = _transitions.GetValueOrDefault(action);
             _transitions[action] = (t.Pressed, t.Released + 1);
+        }
+    }
+
+    private void ReleaseConsumed()
+    {
+        var released = _held.RemoveWhere(control => control.IsPointer
+            ? Capture.HasFlag(UiCapture.Pointer)
+            : Capture.HasFlag(UiCapture.Keyboard) || TextEntry);
+        if (released > 0)
+        {
+            foreach (var action in _active.ToArray())
+            {
+                Refresh(action);
+            }
         }
     }
 

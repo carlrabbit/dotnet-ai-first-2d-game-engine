@@ -98,6 +98,105 @@ public sealed class InputTests
     }
 
     [Test]
+    public async Task UndeliveredPressesDeltasAndTextNeverCrossIntoTheNewContext()
+    {
+        var resolver = new ActionResolver(
+            new ActionContext("play").Bind(Jump, Key.Space).Bind(Look, DeltaSource.PointerMotion).Bind(Zoom, DeltaSource.Wheel),
+            new ActionContext("menu").Bind(Jump, Key.Space).Bind(Look, DeltaSource.PointerMotion).Bind(Zoom, DeltaSource.Wheel));
+        resolver.TextEntry = true;
+        resolver.TextEntry = false;
+        Send(resolver, InputEvent.KeyDown(Key.Space), InputEvent.KeyUp(Key.Space), InputEvent.PointerMoved(0, 0, 5, 5), InputEvent.Wheel(0, 2));
+        resolver.TextEntry = true;
+        resolver.Handle(InputEvent.TextEntered("old"));
+        resolver.AddDelta(Look, Vector2.One);
+        resolver.Switch("menu");
+        var frame = resolver.EndFrame();
+        resolver.Handle(InputEvent.PointerMoved(0, 0, 1, 2));
+        var next = resolver.EndFrame();
+
+        await Assert.That(frame[Jump]).IsEqualTo(default(ButtonState));
+        await Assert.That(frame[Look]).IsEqualTo(Vector2.Zero);
+        await Assert.That(frame[Zoom]).IsEqualTo(Vector2.Zero);
+        await Assert.That(frame.Text).IsEqualTo(string.Empty);
+        await Assert.That(next[Look]).IsEqualTo(new Vector2(1, 2));
+    }
+
+    [Test]
+    public async Task ADeliveredHoldIsOwedExactlyOneReleaseAcrossSwitches()
+    {
+        var resolver = Resolver();
+        resolver.Handle(InputEvent.KeyDown(Key.Space));
+        resolver.EndFrame();
+        resolver.Switch("menu");
+        resolver.Switch("play");
+        var frame = resolver.EndFrame();
+        resolver.Handle(InputEvent.KeyUp(Key.Space));
+        var after = resolver.EndFrame();
+
+        await Assert.That(frame[Jump]).IsEqualTo(new ButtonState(false, 0, 1));
+        await Assert.That(after[Jump]).IsEqualTo(default(ButtonState));
+    }
+
+    [Test]
+    public async Task ActivatingCaptureReleasesHeldControlsOfThatClassOnly()
+    {
+        var resolver = Resolver();
+        Send(resolver, InputEvent.KeyDown(Key.Space), InputEvent.KeyDown(Key.D), InputEvent.ButtonDown(MouseButton.Left));
+        resolver.EndFrame();
+        resolver.Capture = UiCapture.Pointer;
+        var pointer = resolver.EndFrame();
+        resolver.Capture = UiCapture.Keyboard | UiCapture.Pointer;
+        var both = resolver.EndFrame();
+        resolver.Capture = UiCapture.None;
+        resolver.Handle(InputEvent.KeyDown(Key.Space, repeat: true));
+        var returned = resolver.EndFrame();
+        Send(resolver, InputEvent.KeyUp(Key.Space), InputEvent.KeyDown(Key.Space));
+        var again = resolver.EndFrame();
+
+        await Assert.That(pointer[Fire]).IsEqualTo(new ButtonState(false, 0, 1));
+        await Assert.That(pointer[Jump]).IsEqualTo(new ButtonState(true, 0, 0));
+        await Assert.That(pointer[Move]).IsEqualTo(1f);
+        await Assert.That(both[Jump]).IsEqualTo(new ButtonState(false, 0, 1));
+        await Assert.That(both[Move]).IsEqualTo(0f);
+        await Assert.That(returned[Jump]).IsEqualTo(default(ButtonState));
+        await Assert.That(again[Jump]).IsEqualTo(new ButtonState(true, 1, 0));
+    }
+
+    [Test]
+    public async Task ActivatingTextEntryReleasesHeldKeysButNotPointerOrSemanticInput()
+    {
+        var resolver = Resolver();
+        Send(resolver, InputEvent.KeyDown(Key.D), InputEvent.KeyDown(Key.Space), InputEvent.ButtonDown(MouseButton.Left));
+        resolver.Press(new ButtonAction("auto"));
+        resolver.EndFrame();
+        resolver.TextEntry = true;
+        var typing = resolver.EndFrame();
+        resolver.TextEntry = false;
+        var done = resolver.EndFrame();
+
+        await Assert.That(typing[Jump]).IsEqualTo(new ButtonState(false, 0, 1));
+        await Assert.That(typing[Move]).IsEqualTo(0f);
+        await Assert.That(typing[Fire]).IsEqualTo(new ButtonState(true, 0, 0));
+        await Assert.That(typing[new ButtonAction("auto")].Held).IsTrue();
+        await Assert.That(done[Jump]).IsEqualTo(default(ButtonState));
+        await Assert.That(done[Move]).IsEqualTo(0f);
+    }
+
+    [Test]
+    public async Task FocusLossReleasesOnceAndAControlStillDownDoesNotReturn()
+    {
+        var resolver = Resolver();
+        resolver.Handle(InputEvent.KeyDown(Key.Space));
+        resolver.EndFrame();
+        Send(resolver, InputEvent.FocusLost(), InputEvent.FocusGained(), InputEvent.KeyDown(Key.Space, repeat: true));
+        var regained = resolver.EndFrame();
+        resolver.Handle(InputEvent.KeyUp(Key.Space));
+
+        await Assert.That(regained[Jump]).IsEqualTo(new ButtonState(false, 0, 1));
+        await Assert.That(resolver.EndFrame()[Jump]).IsEqualTo(default(ButtonState));
+    }
+
+    [Test]
     public async Task UiConsumptionAndTextEntryKeepInputAwayFromActionsButNeverStickReleases()
     {
         var resolver = Resolver();

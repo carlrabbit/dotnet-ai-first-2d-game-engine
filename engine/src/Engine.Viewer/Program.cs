@@ -306,18 +306,53 @@ int InputSmoke()
     Pump();
     var text = resolver.EndFrame().Text;
 
+    // Focus transitions, made by the window manager rather than by injected events: a second
+    // window takes the focus while a key is held, then this one takes it back.
+    resolver.TextEntry = false;
+    window.StopTextInput();
+    Win32.Post(hwnd, KeyDownMessage, 0x20, 0x00390001);
+    Pump();
+    var heldBefore = resolver.EndFrame()[jump];
+    seen.Clear();
+    var other = SDL.CreateWindow("Engine input smoke: focus target", 320, 240, 0);
+    SDL.RaiseWindow(other);
+    Pump();
+    var lost = !window.HasKeyboardFocus && seen.Contains(nameof(InputEventKind.FocusLost));
+    var onLoss = resolver.EndFrame()[jump];
+    seen.Clear();
+    window.TakeFocus();
+    Pump();
+    var regained = window.HasKeyboardFocus && seen.Contains(nameof(InputEventKind.FocusGained));
+    var onReturn = resolver.EndFrame()[jump];
+    SDL.DestroyWindow(other);
+    window.StartTextInput();
+    Pump();
+    resolver.TextEntry = true;
+    resolver.EndFrame();
+    Win32.Post(hwnd, CharMessage, 'o', 0x00180001);
+    Win32.Post(hwnd, CharMessage, 'k', 0x00250001);
+    Pump();
+    var textAfterReturn = resolver.EndFrame().Text;
+    var focusPassed = lost && regained && textAfterReturn == "ok"
+        && heldBefore is { Held: true, Pressed: 1 }
+        && onLoss is { Held: false, Pressed: 0, Released: 1 }
+        && onReturn is { Held: false, Pressed: 0, Released: 0 };
+    var focusResult = focusPassed ? "passed" : focused ? "failed" : "unavailable: no keyboard focus";
+
     // SDL delivers text only to the window holding keyboard focus, which a locked or
     // background session cannot grant. That is reported as unavailable, never as a pass.
     var keysAndPointer = keyPresses == 1 && shortKey is { Held: false, Pressed: 1, Released: 1 }
         && shortButton is { Held: false, Pressed: 1, Released: 1 } && wheel.Y > 0;
     var textResult = text == "hi" ? "passed" : focused ? "failed" : "unavailable: no keyboard focus";
-    var passed = keysAndPointer && textResult == "passed";
+    var passed = keysAndPointer && textResult == "passed" && focusPassed;
     Report(
         new
         {
             passed,
             keysAndPointer = keysAndPointer ? "passed" : "failed",
             textInput = textResult,
+            focusTransitions = focusResult,
+            focus = new { lost, regained, heldBefore = heldBefore.Held, releasedOnLoss = onLoss.Released, heldOnReturn = onReturn.Held, textAfterReturn },
             keyboardFocus = focused,
             path = "Win32 PostMessage to the SDL window, through the OS message loop (not physical hardware)",
             video = SDL.GetCurrentVideoDriver(),

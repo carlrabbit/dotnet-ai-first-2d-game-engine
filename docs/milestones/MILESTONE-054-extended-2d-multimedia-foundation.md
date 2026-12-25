@@ -47,6 +47,8 @@ Complete. Delivered 2026-12-25 under `engine/`; see the [ledger](../../.executio
 
 Verification on Windows 11, Intel UHD 620 (driver 31.0.101.2140), .NET SDK 10.0.404: 55/55 tests on Direct3D 12 and on Vulkan; native key, button, wheel and text messages; WASAPI device playback; regeneration byte-identical. Frame medians at 1280x720 on D3D12 (CPU prepare / submit-to-fence, ms): overhead 644 quads 0.68 / 1.36, overhead 10144 quads 4.85 / 6.17, oblique 507 quads 0.20 / 1.69, oblique 5007 quads 1.99 / 4.98. Completion time is fenced wall time, not a GPU timestamp. Linux and NativeAOT unqualified.
 
+Implementation correction (2026-12-25): native text entry, focus transitions and on-screen window content were verified in an unlocked session; input context, capture and text-entry isolation were fixed; sounds and tracks became individually disposable; fixture regeneration moved to an invocation-owned temporary clone and stayed byte-identical. 64/64 tests pass on Direct3D 12 and Vulkan. The frame measurements above predate the correction, which did not change rendering code.
+
 Deviations and findings:
 - Shader compilation is a small build-time project, since the pinned packages ship the SDL_shadercross library without a CLI.
 - The engine declares `MIX_LoadRawAudio` itself; the binding's signature does not match the C ABI.

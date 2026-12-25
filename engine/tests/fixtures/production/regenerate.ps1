@@ -2,9 +2,10 @@
 .SYNOPSIS
   Regenerates the committed schema-3 fixture packages with the pinned producer.
 .DESCRIPTION
-  Needs git, Bun and Blockbench. Uses -Checkout when it is a clean checkout at the pinned revision,
-  otherwise clones into artifacts/greenfield/producer. An existing checkout is never switched.
-  Packages are produced into new directories and then moved over the committed ones.
+  Needs git, Bun and Blockbench. Every invocation clones the pinned revision into its own new
+  temporary directory, produces there and removes only that directory. -Checkout names a local
+  repository to clone from instead of the pinned URL; it is only read, never switched or written.
+  Committed packages are replaced only after every selected package was produced.
 #>
 param(
     [string] $Checkout,
@@ -15,19 +16,7 @@ $ErrorActionPreference = 'Stop'
 $engine = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $pin = Get-Content (Join-Path $engine 'dependencies/sprite-bench.json') -Raw | ConvertFrom-Json
 
-if (-not $Checkout) {
-    $Checkout = Join-Path $engine '../artifacts/greenfield/producer'
-    if (-not (Test-Path $Checkout)) {
-        git clone --quiet $pin.url $Checkout
-        if ($LASTEXITCODE) { throw 'producer clone failed' }
-        git -C $Checkout checkout --quiet $pin.revision
-        if ($LASTEXITCODE) { throw 'producer checkout failed' }
-    }
-}
-$Checkout = (Resolve-Path $Checkout).Path
-$head = git -C $Checkout rev-parse HEAD
-if ($head -ne $pin.revision) { throw "producer checkout is at $head, pinned $($pin.revision)" }
-if (git -C $Checkout status --porcelain --untracked-files=no) { throw 'producer checkout has local changes' }
+$source = if ($Checkout) { (Resolve-Path $Checkout).Path } else { $pin.url }
 
 $terrain = 'productions/terrain_reference'
 $humanoid = 'productions/motion_reference/humanoid.ts'
@@ -40,34 +29,57 @@ $fixtures = [ordered]@{
     meadow_combined_top = @("$terrain/grid/meadow.ts", 'meadow_combined', 'terrain_overhead', '')
 }
 
-# The producer requires profile sources inside its workspace; .tmp/ is ignored by the producer.
-$work = Join-Path $Checkout '.tmp/m054'
-if (Test-Path $work) { Remove-Item -Recurse -Force $work }
-New-Item -ItemType Directory -Force $work | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'profiles.ts') (Join-Path $work 'profiles.ts')
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
 
-Push-Location $Checkout
+# A new directory owned by this invocation. New-Item fails rather than reuse an existing one.
+$owned = Join-Path ([IO.Path]::GetTempPath()) "m054-regenerate-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory $owned | Out-Null
 try {
-    bun install --frozen-lockfile
-    if ($LASTEXITCODE) { throw 'bun install failed' }
-    $invocations = @()
-    foreach ($name in $fixtures.Keys) {
-        if ($Only -and $name -notin $Only) { continue }
-        $source, $asset, $profile, $animation = $fixtures[$name]
-        $arguments = @(
-            'produce', '--workspace', '.', '--source', $source, '--asset', $asset,
-            '--source', '.tmp/m054/profiles.ts', '--profile', "m054_$profile")
-        if ($animation) { $arguments += @('--animation', $animation) }
-        $arguments += @('--out', ".tmp/m054/$name")
-        Write-Host "bun run asset -- $($arguments -join ' ')"
-        bun run asset -- @arguments
-        if ($LASTEXITCODE) { throw "produce failed for $name" }
-        $destination = Join-Path $Output $name
+    $producer = Join-Path $owned 'producer'
+    git clone --quiet --no-checkout $source $producer
+    if ($LASTEXITCODE) { throw "producer clone from $source failed" }
+    git -C $producer checkout --quiet --detach $pin.revision
+    if ($LASTEXITCODE) { throw "pinned revision $($pin.revision) is not available from $source" }
+
+    # The producer requires profile sources inside its workspace. It records this relative path in
+    # every manifest, so the name stays fixed inside the invocation's own clone.
+    $work = Join-Path $producer '.tmp/m054'
+    New-Item -ItemType Directory $work | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'profiles.ts') (Join-Path $work 'profiles.ts')
+
+    Push-Location $producer
+    try {
+        bun install --frozen-lockfile
+        if ($LASTEXITCODE) { throw 'bun install failed' }
+        $invocations = @()
+        foreach ($name in $fixtures.Keys) {
+            if ($Only -and $name -notin $Only) { continue }
+            $module, $asset, $profile, $animation = $fixtures[$name]
+            $arguments = @(
+                'produce', '--workspace', '.', '--source', $module, '--asset', $asset,
+                '--source', '.tmp/m054/profiles.ts', '--profile', "m054_$profile")
+            if ($animation) { $arguments += @('--animation', $animation) }
+            $arguments += @('--out', ".tmp/m054/$name")
+            Write-Host "bun run asset -- $($arguments -join ' ')"
+            bun run asset -- @arguments
+            if ($LASTEXITCODE) { throw "produce failed for $name" }
+            $invocations += [ordered]@{ package = $name; command = "bun run asset -- $($arguments -join ' ')" }
+        }
+    }
+    finally { Pop-Location }
+
+    # Only an existing package (a directory with a manifest) is ever replaced.
+    foreach ($invocation in $invocations) {
+        $destination = Join-Path $Output $invocation.package
+        if ((Test-Path $destination) -and -not (Test-Path (Join-Path $destination 'manifest.json'))) {
+            throw "$destination exists and is not a package; it was left unchanged"
+        }
+    }
+    foreach ($invocation in $invocations) {
+        $destination = Join-Path $Output $invocation.package
         if (Test-Path $destination) { Remove-Item -Recurse -Force $destination }
-        Move-Item (Join-Path $work $name) $destination
-        $invocations += [ordered]@{ package = $name; command = "bun run asset -- $($arguments -join ' ')" }
+        Copy-Item -Recurse (Join-Path $work $invocation.package) $destination
     }
     if (-not $Only) {
         $blockbench = $env:BLOCKBENCH_EXE ?? "$env:LOCALAPPDATA/Programs/Blockbench/Blockbench.exe"
@@ -82,4 +94,4 @@ try {
         } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $Output 'provenance.json')
     }
 }
-finally { Pop-Location }
+finally { Remove-Item -Recurse -Force $owned }

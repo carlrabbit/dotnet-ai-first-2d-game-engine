@@ -30,7 +30,7 @@ dotnet run -c Release --project benchmarks/Engine.Benchmarks -- --filter '*' --a
 tests/fixtures/production/regenerate.ps1
 ```
 
-`ENGINE_GPU_BACKEND=direct3d12|vulkan` selects the backend used by the tests; `--backend` does the same for the viewer and the frame measurement. Native tests need a real GPU and fail without one. `input-smoke` exits 3 when keys and pointer pass but the session cannot grant keyboard focus, so text input could not be exercised.
+`ENGINE_GPU_BACKEND=direct3d12|vulkan` selects the backend used by the tests; `--backend` does the same for the viewer and the frame measurement. Native tests need a real GPU and fail without one. `input-smoke` also checks real focus loss and return by giving the focus to a second window of its own; it exits 3 when keys and pointer pass but the session cannot grant keyboard focus, so text and focus could not be exercised. Start it from an interactive terminal: a background process is refused the foreground.
 
 ## Dependencies
 
@@ -78,15 +78,24 @@ Fractional placement samples each sprite independently and need not match a voxe
 
 ## Input
 
-`SdlInputSource` translates SDL events into `InputEvent`s, which carry the SDL event timestamp (not presentation or simulation time). `InputState` keeps held state and accumulates press/release counts, pointer and wheel deltas and text until `BeginFrame`. `ActionResolver` maps events to typed button, axis and delta actions per context. Consumed (`UiCapture`) and text-entry presses never start actions; releases are never consumed. Focus loss and context switches release everything. Automated players use `Press`, `Release`, `SetAxis` and `AddDelta`.
+`SdlInputSource` translates SDL events into `InputEvent`s, which carry the SDL event timestamp (not presentation or simulation time). `InputState` keeps held state and accumulates press/release counts, pointer and wheel deltas and text until `BeginFrame`. `ActionResolver` maps events to typed button, axis and delta actions per context. Consumed (`UiCapture`) and text-entry presses never start actions; releases are never consumed. Automated players use `Press`, `Release`, `SetAxis` and `AddDelta`.
+
+Transitions:
+
+- Turning capture or text entry on releases the held controls of the consumed class (text entry consumes keys only). Semantic presses and axes are not affected. Turning it off restores nothing: a control still down must be pressed again, and key repeats do not count.
+- Focus loss releases everything, semantic input included. Input already received in that frame is still delivered.
+- A context switch releases everything and discards undelivered press counts, deltas and text. The next frame reports exactly one release for each action the previous frame showed as held, and nothing else from the old context.
+- `InputState` is raw device state and is not affected by capture, text entry or context.
 
 ## Audio
 
 `AudioEngine.OpenDevice()` plays on the default endpoint; `CreateOffline()` mixes float PCM into memory with `Render(frames)`. Sounds are reusable across tracks. Audio is presentation only.
 
+The engine owns every `Sound` and `AudioTrack` it creates. Dispose them when no longer needed; disposing the engine releases whatever is left, and disposing anything twice is harmless. A track plays only sounds of its own engine (`audio.ownership` otherwise). Disposing a sound stops and detaches every track it is assigned to, whether or not that track is playing; the track stays usable. Disposing a track leaves its sound loaded. `LiveSounds` and `LiveTracks` report what is held. Not thread safe.
+
 ## Fixtures and regeneration
 
-`tests/fixtures/packages` holds complete producer packages (about 7 MB, 32 px per unit): humanoid overhead (11-frame reach) and oblique, escarpment modules and combined reference, meadow columns and combined reference. `provenance.json` records producer revision, tool versions and commands; `production/profiles.ts` holds the authored profiles. `regenerate.ps1` needs git, Bun and Blockbench, never switches an existing checkout, and on the delivery host reproduced the committed bytes exactly. Cross-host byte identity is not promised. Changing the producer pin is an explicit edit of `dependencies/sprite-bench.json` followed by regeneration and tests.
+`tests/fixtures/packages` holds complete producer packages (about 7 MB, 32 px per unit): humanoid overhead (11-frame reach) and oblique, escarpment modules and combined reference, meadow columns and combined reference. `provenance.json` records producer revision, tool versions and commands; `production/profiles.ts` holds the authored profiles. `regenerate.ps1` needs git, Bun and Blockbench. Each run clones the pinned revision into its own new temporary directory and removes only that; `-Checkout <path>` clones from a local repository, which is only read. On the delivery host it reproduced the committed bytes exactly. Cross-host byte identity is not promised. Changing the producer pin is an explicit edit of `dependencies/sprite-bench.json` followed by regeneration and tests.
 
 ## Limitations
 
