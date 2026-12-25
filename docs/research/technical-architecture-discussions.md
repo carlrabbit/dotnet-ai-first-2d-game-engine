@@ -13,7 +13,7 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Temporal execution and fidelity | Agreed 2026-12-25 | Full fidelity and DES; causal coordination and atomic handoffs; statistical fidelity out of scope |
 | Physical scene and spatial representation | Next discussion | Sprite metadata, spatial indexing and scene state |
 | Persistence | Conceptually settled | Concrete save and continuation representation |
-| Renderer and multimedia | Agreed 2026-12-25 | SDL3 GPU, SDL3_mixer, SDL3 input, edwardgushchin bindings; concrete integration open |
+| Renderer and multimedia | M054 delivered and accepted 2026-12-25 | [Operative contract](../greenfield/multimedia.md); later appearance, streaming and game integration open |
 | Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review manifest details open |
 | Engineering and guide adaptation | Open concrete planning | Fresh guide profile, tests, repository structure and retirement of legacy authority |
 
@@ -86,13 +86,13 @@ All three execution modes and dependency scheduling are required target function
 
 ## Agreed: first multimedia delivery — 2026-12-25
 
-Owner approved preparation of the Extended-2D Multimedia Foundation as a retained greenfield milestone in parallel with core planning. Scope, initial provider-contract findings, draft obligations, verification design and readiness gaps are recorded in [multimedia milestone preparation](multimedia-milestone-preparation-2026-12-25.md). Use the delegated greenfield baseline below; reconcile concrete shared configuration before ready. No implementation authority or milestone number yet.
+Owner approved preparation of the Extended-2D Multimedia Foundation as a retained greenfield milestone in parallel with core planning. Scope, initial provider-contract findings, draft obligations, verification design and readiness gaps are recorded in [multimedia milestone preparation](multimedia-milestone-preparation-2026-12-25.md). Use the delegated greenfield baseline below; reconcile concrete shared configuration before ready. Subsequently delivered as M054 and merged via PR #31; see delivery reconciliation below.
 
 ## Delegated greenfield repository baseline — 2026-12-25
 
 Owner delegates repository baseline and layout decisions to planning; no separate owner approval needed for ordinary engineering choices. The tracker had not selected a concrete layout. Planning selects a common new implementation root `engine/` (temporary coexistence with legacy root projects), with `engine/Engine.slnx`, `engine/src/`, `engine/tests/`, `engine/benchmarks/` and scoped build/package configuration as needed. Use direct .NET commands, TUnit integration-first tests and BenchmarkDotNet where appropriate. Project boundaries follow actual dependencies: multimedia has no simulation or legacy references; core has no SDL dependency; a native host composes them later. No empty speculative projects or universal abstraction. Keep game and bench organization open until their delivery requires it. This is a planning choice, adaptable with evidence, not a permanent directory naming requirement.
 
-Retain legacy files and existing authority for legacy work until coordinated retirement; no migration or compatibility requirement for the new engine. Explicitly scope new operative authority and engineering commands before implementation, including inherited MSBuild settings, guide adaptation and validation exceptions. Parallel milestones must share this baseline and avoid conflicting edits to common files; first accepted baseline establishes shared configuration, later overlays reconcile against it. No standalone infrastructure milestone required. No deletion, move or implementation authorized by this research entry.
+Retain legacy files and existing authority for legacy work until coordinated retirement; no migration or compatibility requirement for the new engine. Explicitly scope new operative authority and engineering commands before implementation, including inherited MSBuild settings, guide adaptation and validation exceptions. Parallel milestones must share this baseline and avoid conflicting edits to common files; first accepted baseline establishes shared configuration, later Git-native handoffs reconcile against it. No standalone infrastructure milestone required. No deletion, move or implementation authorized by this research entry.
 
 ## Agreed: capability authoring and composition — 2026-12-25
 
@@ -142,3 +142,6 @@ Exact clock representation, scheduler algorithms, temporal descriptors, assignme
 ## Proposed discussion sequence
 
 Physical scene and spatial representation next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+
+## M054 delivery reconciliation — 2026-12-25
+Accepted and merged via [PR #31](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/pull/31). [Operative multimedia contract](../greenfield/multimedia.md) supersedes initial integration uncertainty: SDL3 GPU, input and mixer, offline shaders, schema-3 assets, instanced depth composition and independent capture. Reported 64/64 tests on both D3D12 and Vulkan; Linux and NativeAOT unqualified. Shared engine/ baseline established; subsequent core work must reconcile against it. Equal-depth and CLI profile findings tracked in [sprite bench #35](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/35); no current blocker. Git-native milestone handoff is preferred under pinned guide v1.3.0; ZIP transport not required with repository access.
