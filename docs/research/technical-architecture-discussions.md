@@ -8,8 +8,8 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Mutation and atomicity | Agreed 2026-12-25 | Controlled immediate and staged atomic writes; concrete commit mechanism open |
 | Observability and agentic testability | Agreed 2026-12-25 | Exact scoped attributable transitions; implementation and performance evidence open |
 | Concurrency and execution coordination | Agreed 2026-12-25 | Required exclusive, parallel evaluation and partitioned mutation modes; dependency scheduling; concrete implementation open |
-| Capability authoring and composition | Open technical design | Typed C# authoring, discovery and composition |
-| Activity execution | Open technical design | Continuations, interruption and semantic operation integration |
+| Capability authoring and composition | Agreed 2026-12-25 | Typed composition, reusable operations, access contracts and discovery; concrete APIs open |
+| Activity execution | Next discussion | Continuations, interruption and semantic operation integration |
 | Temporal execution and fidelity | Open technical design | Coordinate full fidelity, DES and future statistical advancement |
 | Physical scene and spatial representation | Open technical design | Sprite metadata, spatial indexing and scene state |
 | Persistence | Conceptually settled | Concrete save and continuation representation |
@@ -94,6 +94,21 @@ Owner delegates repository baseline and layout decisions to planning; no separat
 
 Retain legacy files and existing authority for legacy work until coordinated retirement; no migration or compatibility requirement for the new engine. Explicitly scope new operative authority and engineering commands before implementation, including inherited MSBuild settings, guide adaptation and validation exceptions. Parallel milestones must share this baseline and avoid conflicting edits to common files; first accepted baseline establishes shared configuration, later overlays reconcile against it. No standalone infrastructure milestone required. No deletion, move or implementation authorized by this research entry.
 
+## Agreed: capability authoring and composition — 2026-12-25
+
+Build on [capability composition](capability-oriented-gameplay-composition-2026-12-20.md), [gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md) and [activity research](activities-and-semantic-commands-2026-12-20.md).
+
+- Typed C# definitions compose meaningful reusable capabilities; separate shared immutable definitions from individual runtime configuration and state. Validate dependencies and compatibility during content production; diagnose missing capabilities rather than silently adding them.
+- Capability implementations remain ordinary C# with state, operations, queries, constraints and optional recurring/scheduled behavior. No universal capability interface, inheritance hierarchy, ontology or separate execution framework.
+- Public semantic commands establish execution/mutation scope; reusable semantic operations compose within that scope without nested dispatch or independent commits. Interdependent operations share atomic staging and publication; preserve common observation and authority.
+- Declare access at operation level, compose transitive dependencies, resolve before scheduling or declare a safe envelope for dynamic dependencies. Enforce actual access at runtime; source generation may assist structural plumbing, not infer arbitrary domain semantics.
+- Require machine-readable capability discovery derived from registered functionality, with deliberately authored semantic guarantees, configuration, applicability, dependencies, operations, outcomes, examples and tests. Distinguish development-agent discovery, runtime registration and subjective gameplay AI opportunity discovery; no omniscient knowledge leak.
+- Support authored composition, per-instance configuration, state-dependent availability, relationship-provided functionality and controlled runtime attachment/removal. Do not equate temporary infeasibility with capability removal. No arbitrary runtime executable-code loading requirement.
+- Reusable capability tests establish semantic guarantees; composition tests cover invalid definitions, atomic failure, access enforcement, concurrent conflicts and game-specific rules without duplicating all underlying tests.
+- Capability applicability, operational feasibility and game-specific knowledge/valuation remain distinct. Domain-restricted estimates where reasoning-relevant; no universal planner or hypothetical world.
+
+Exact APIs, registration/catalog format, dynamic attachment lifecycle, access descriptor implementation and storage remain open. Examples are illustrative, uncompiled; no benchmark evidence.
+
 ## Proposed discussion sequence
 
-Capability/activity authoring and temporal execution next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
+Activity execution and temporal execution next; prepare and review a coherent first real core milestone when consequential dependencies are resolved. Physical scene, renderer and workbench may be planned in parallel. This is a discussion sequence, not an approved milestone roadmap. Do not require exhaustive technical design before real implementation. Promote agreed requirements into operative authority before execution.
