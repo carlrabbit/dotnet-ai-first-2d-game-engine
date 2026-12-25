@@ -79,7 +79,13 @@ All three execution modes and dependency scheduling are required target function
 
 ## Agreed: first multimedia delivery — 2026-12-25
 
-Owner approved preparation of the Extended-2D Multimedia Foundation as a retained greenfield milestone in parallel with core planning. Scope, initial provider-contract findings, draft obligations, verification design and readiness gaps are recorded in [multimedia milestone preparation](multimedia-milestone-preparation-2026-12-25.md). Coordinate the common greenfield repository baseline before ready. No implementation authority or milestone number yet.
+Owner approved preparation of the Extended-2D Multimedia Foundation as a retained greenfield milestone in parallel with core planning. Scope, initial provider-contract findings, draft obligations, verification design and readiness gaps are recorded in [multimedia milestone preparation](multimedia-milestone-preparation-2026-12-25.md). Use the delegated greenfield baseline below; reconcile concrete shared configuration before ready. No implementation authority or milestone number yet.
+
+## Delegated greenfield repository baseline — 2026-12-25
+
+Owner delegates repository baseline and layout decisions to planning; no separate owner approval needed for ordinary engineering choices. The tracker had not selected a concrete layout. Planning selects a common new implementation root `engine/` (temporary coexistence with legacy root projects), with `engine/Engine.slnx`, `engine/src/`, `engine/tests/`, `engine/benchmarks/` and scoped build/package configuration as needed. Use direct .NET commands, TUnit integration-first tests and BenchmarkDotNet where appropriate. Project boundaries follow actual dependencies: multimedia has no simulation or legacy references; core has no SDL dependency; a native host composes them later. No empty speculative projects or universal abstraction. Keep game and bench organization open until their delivery requires it. This is a planning choice, adaptable with evidence, not a permanent directory naming requirement.
+
+Retain legacy files and existing authority for legacy work until coordinated retirement; no migration or compatibility requirement for the new engine. Explicitly scope new operative authority and engineering commands before implementation, including inherited MSBuild settings, guide adaptation and validation exceptions. Parallel milestones must share this baseline and avoid conflicting edits to common files; first accepted baseline establishes shared configuration, later overlays reconcile against it. No standalone infrastructure milestone required. No deletion, move or implementation authorized by this research entry.
 
 ## Proposed discussion sequence
 
