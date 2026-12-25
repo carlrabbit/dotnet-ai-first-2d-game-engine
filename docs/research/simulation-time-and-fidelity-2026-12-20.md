@@ -50,7 +50,9 @@ Do not restrict the new architecture to two fidelity levels or exactly one detai
 - Do not require a settlement simulated in one fidelity for a month to have exactly the same state or activity history as one simulated in another. Historical M042 exact/bounded cross-schedule equivalence policy requires reassessment for the new direction, not silent removal of a current testing obligation.
 - Same-input reproducibility and save/continuation evidence remain useful engineering concerns; actual determinism, statistical seed and comparison contracts are open.
 
-## Statistical fidelity: future research direction
+## Statistical fidelity: conceptual extension example — out of current implementation scope
+
+Owner clarification 2026-12-25: this is an extensibility example, not a current requirement. No statistical executor, interface, calibration, validation or generalized interval infrastructure is required. See [technical tracker](technical-architecture-discussions.md).
 
 For very long intervals, use higher-fidelity runs as possible empirical calibration and independent validation evidence. Example: run a representative settlement in abstract fidelity for a month, collect production/consumption, employment, trade, need satisfaction and skill/aging observations; derive conditional rates and distributions for advancing a later interval without reconstructing every intermediate activity. No mandatory ML, training system, fixed duration or statistical algorithm.
 
