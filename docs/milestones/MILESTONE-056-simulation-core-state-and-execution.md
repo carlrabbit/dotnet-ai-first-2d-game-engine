@@ -96,3 +96,24 @@ Implemented 2026-12-26: a thread-local stack of entered worlds replaces the `Asy
 
 ## Planner acceptance and consolidation
 2026-12-26: implementation and ALC-01 accepted at de92f6b. No allocation exception. Shared milestone index and engineering documentation reconciled with M055 and current greenfield performance/validation policy. Merge current pivot base into M056, preserve both deliveries and validate the combined solution before closure. Prior standalone results are not combined-tree evidence.
+
+## Combined validation — 2026-12-26
+
+Revision `0f0cf5a07c86fb35b083aedf2de1fc1c1d6b7f74`: merge of accepted `9daec44` with base `66f29f7` (M055). The conflicts in the milestone index and greenfield engineering took the reconciled versions; multimedia files are identical to the base and simulation files to the accepted revision. No code change was needed. Neither subsystem references the other; simulation has no SDL dependency.
+
+Host: Windows 11 build 26300, i7-8650U, Intel UHD 620 (driver 31.0.101.2140), .NET SDK 10.0.404, SDL 3.4.20, SDL_mixer 3.2.4. From `engine/`, after `git clean -xdf -- engine`:
+
+```powershell
+dotnet restore Engine.slnx
+dotnet build -c Release Engine.slnx --no-restore
+dotnet test --solution Engine.slnx -c Release --no-build
+dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --filter '*AdmissionBenchmarks*' '*PartitionBenchmarks*' '*TradeBenchmarks*' --job short --artifacts ../artifacts/greenfield/m056/combined/benchmarkdotnet
+dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- sustained --seconds 60 --out ../artifacts/greenfield/m056/combined/sustained.json
+```
+
+- Build: 0 warnings, 0 errors.
+- Tests: 206/206, none skipped: 92 simulation (including zero-allocation checks for operations, serial batches and parallel batches with workers) and 114 multimedia (real offscreen GPU on Direct3D 12).
+- BenchmarkDotNet short job: no allocation in any admission, batch, partition or trade case.
+- Sustained, 60 s per policy: 0 B per tick and no garbage collections in all three. Process totals over the window: 5,320 B unobserved, 2,800 B one subject, 68,480 B (about 21 B per tick) with every change retained. Managed heap at end: 42 MB unobserved and one subject, 54 MB with every change retained.
+
+Limitations: the 68,480 B in the observed run is above the 328 B of the standalone run and its source was not investigated; it is outside the unobserved zero target. Vulkan, interactive input, device audio, captures, multimedia benchmarks, Linux and NativeAOT were not run. Timings come from a shared machine and are diagnostic only.
