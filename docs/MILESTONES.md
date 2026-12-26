@@ -19,7 +19,7 @@ This document indexes planned and completed implementation milestones.
 | M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
 | M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete |
 | M056 | [Simulation Core: State Authority, Mutation and Execution Coordination](milestones/MILESTONE-056-simulation-core-state-and-execution.md) | Complete |
-| M058 | [Semantic time and temporal execution](milestones/MILESTONE-058-semantic-time-and-temporal-execution.md) | Draft |
+| M058 | [Semantic time and temporal execution](milestones/MILESTONE-058-semantic-time-and-temporal-execution.md) | Ready |
 
 ## Current milestone documents
 
