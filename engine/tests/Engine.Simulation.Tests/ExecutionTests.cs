@@ -405,38 +405,6 @@ public sealed class ExecutionTests
     }
 
     [Test]
-    public async Task OperationsAndTasksTheyStartCannotScheduleButLaterWorkCan()
-    {
-        var world = new SimulationWorld();
-        var inner = Operation.Define<int, int>("inner", AccessSet.None, static (_, n) => n);
-        var direct = "";
-        var fromTask = "";
-        Task<int>? later = null;
-        using var operationEnded = new ManualResetEventSlim();
-        var outer = Operation.Define<int, int>("outer", (context, n) =>
-        {
-            direct = Wait.CodeOf(() => world.Execute(inner, n));
-            var child = Task.Run(() => Wait.CodeOf(() => world.Execute(inner, n)));
-            child.Wait(Wait.Limit);
-            fromTask = child.Result;
-
-            // Started inside, submitting after the operation returned: ordinary follow-up work.
-            later = Task.Run(() =>
-            {
-                Wait.For(operationEnded);
-                return world.Execute(inner, 5);
-            });
-            return n;
-        });
-
-        world.Execute(outer, 1);
-        operationEnded.Set();
-
-        await Assert.That((direct, fromTask)).IsEqualTo(("operation.reentrant", "operation.reentrant"));
-        await Assert.That(await later!).IsEqualTo(5);
-    }
-
-    [Test]
     public async Task ScopesCannotOutliveTheirExecution()
     {
         // The context and every view are by-ref-like, so the compiler rejects storing them in a field,

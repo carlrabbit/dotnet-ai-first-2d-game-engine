@@ -2,18 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace Engine.Simulation;
 
-/// <summary>Marks the async flow that is inside an execution, including tasks it starts.</summary>
-internal sealed class ExecutionToken(bool isCallback)
-{
-    private volatile bool _ended;
-
-    public bool IsCallback => isCallback && !_ended;
-
-    public bool Ended => _ended;
-
-    public void End() => _ended = true;
-}
-
 /// <summary>Per execution state, pooled by the world so that sustained execution reuses its buffers.</summary>
 internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposable
 {

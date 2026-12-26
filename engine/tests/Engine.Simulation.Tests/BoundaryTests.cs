@@ -193,7 +193,6 @@ public sealed class BoundaryTests
 
     [Test]
     [Arguments("execute")]
-    [Arguments("execute from a task")]
     [Arguments("setup")]
     [Arguments("run")]
     [Arguments("subscribe")]

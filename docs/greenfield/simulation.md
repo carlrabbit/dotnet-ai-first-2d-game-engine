@@ -134,9 +134,9 @@ The same object drives both admission and enforcement, and cannot be changed aft
 
 Rules for bodies:
 
-- Bodies are synchronous and run on the admitted thread. The context cannot follow work to another thread or task.
-- Code the world runs cannot call `Execute`, `Setup`, `Run`, `Subscribe`, `Require`, registration or `Dispose` of a subscription (`operation.reentrant`), including from tasks it starts while running. This covers operation and setup bodies, observer callbacks (which may dispose a subscription), invariants and address layouts, also while `Require` or registration runs them. Compose with `Invoke`, or follow up afterwards.
-- "Tasks it starts" means work that receives the execution context. Work started without it (`ThreadPool.UnsafeQueueUserWorkItem`, `Thread.UnsafeStart`, or while the caller suppresses context flow) is not recognised and deadlocks if the body waits for a conflicting submission.
+- Operation and setup bodies, observer callbacks, invariants and address layouts are synchronous and run on one thread. The context cannot follow work to another thread or task.
+- On that thread they cannot call `Execute`, `Setup`, `Run`, `Subscribe`, `Require`, registration or `Dispose` of a subscription of the same world (`operation.reentrant`), also not by way of another world. A callback may dispose a subscription. Compose with `Invoke`, or follow up afterwards.
+- **Do not start authoritative work from inside an operation or callback.** The refusal does not follow work to another thread or task. Such work is admitted like any independent caller: it waits for conflicting claims, so a body that waits for it deadlocks, and nothing detects that. For background computation, read detached values in one operation, compute outside, and submit the result in another.
 - No external I/O or waiting on other executions inside a body; waiting for a conflicting execution deadlocks.
 - Callers that block in `Execute` or `Run` should not be thread pool threads in large numbers, because batches need the pool.
 
@@ -176,58 +176,42 @@ A future persistence revision tracker belongs at the commit boundary (`Simulatio
 
 - Unobserved: a changed write is a claim check, a bitwise comparison, the copy and a revision increment. No records, commit ids, locks or per-entity allocation.
 - Observed store: writes of addresses no filter selects build nothing; unselected fields build nothing. `Update` delivers evidence in chunks of 256 entities, then applies that chunk.
-- Marking an admitted execution for reentrancy is the only recurring allocation of unobserved execution; see below.
+- Warmed, unobserved admission, batch scheduling and waiting for conflicting work allocate nothing; see below.
 - Warmed component and dense reads and writes and subscription filter matching allocate nothing inside an execution; a test holds that.
 - Pooled per-execution buffers keep their largest size, so one very large atomic scope leaves that memory held.
 - Broad observation serializes partitions on the subscription and dominates tick time. Single `Set` calls on observed stores take the subscription lock per write.
 
-### Admission allocation
+### Allocation
 
-Admission, pooled frames, batch scheduling, waiting for conflicting work and warmed access allocate nothing recurring. Marking the flow for reentrancy allocates, per admitted execution (operation, batch node, setup, administrative call or observer callback dispatch), on x64:
+After warmup and capacity establishment, independently admitted operations, reusable serial and parallel batches and the sustained unobserved workload allocate nothing; `AllocationTests` holds this, counting worker threads for the parallel batch. One-time allocations remain: pooled frames and buffers grow to their high-water size, and each thread allocates its boundary stack the first time it enters a world, so a thread pool that replaces threads pays that again.
 
-| Ambient `AsyncLocal` values of the caller | Allocated | Before the 2026-12-26 allocation correction |
-|---|---|---|
-| none (batch nodes on pool threads) | 96 B | 96 B |
-| one | 112 B | 184 B |
-| two | 128 B | 216 B |
-
-Without ambient values that is a 24 B token, a 40 B `ExecutionContext` and a 32 B value map. It grows with executions, not with entities or atomic scopes: composing many scopes in one operation costs one marking. The sustained tick below has 7 nodes, 672 B.
-
-Zero is not reached, and this cost has **no accepted budget yet**. `ExecutionContext` is immutable, so a marker that reaches tasks started by the body needs a new context, and it needs its own token so that a task outliving the execution is not mistaken for one of a later execution. The alternatives examined each give up a guarantee:
-
-- A thread-local marker allocates nothing but does not reach tasks: a body waiting for a task that submits conflicting work would deadlock instead of being refused.
-- A cached context entered with `ExecutionContext.Run` allocates nothing, but has to be cached per caller context, and its reused token refuses a task left over from an ended execution while a later one holds the token. It also retains caller contexts.
-- A pooled token alone saves 24 of 96 B and has the same false refusal.
-
-Compared with `d7ac8fd` by BenchmarkDotNet short job (`AdmissionBenchmarks`, `BatchAdmissionBenchmarks`, `TradeBenchmarks`, `DenseStoreBenchmarks`) and 30 s sustained runs: allocation is identical (96 B per operation, 672 B per 7-node batch run and per sustained tick, 0 B per scope inside an operation) except for an empty operation from a caller with one ambient value, 184 B before and 112 B now. Tests in `AdmissionCostTests` hold these figures.
-
-Proposed for planner decision: either an exception of at most 96 B per admitted execution without ambient values (plus the growth above with them), or a changed contract that refuses reentrancy on the executing thread only, which removes the allocation and reintroduces that deadlock.
+The reentrancy refusal is a thread-local stack of the worlds the thread is inside. Until the 2026-12-26 amendment it also followed tasks started by the body through an `AsyncLocal` marker, which cost 96 B per admitted execution (112 or 128 B for a caller with one or two ambient values, 184 or 216 B before the intermediate correction in `8b3c108`). `ExecutionContext` is immutable, so no examined allocation-free design kept that detection, and the milestone amendment removed the requirement.
 
 ## Measurements
 
-Recorded 2026-12-26 on an Intel Core i7-8650U laptop (4 cores, 8 logical), Windows 11 build 26300, .NET 10.0.15 (SDK 10.0.404), Release, workstation GC. BenchmarkDotNet 0.15.8 default job with `MemoryDiagnoser`; populations are built in global setup. These are observations of one machine, not budgets.
+Recorded 2026-12-26 on an Intel Core i7-8650U laptop (4 cores, 8 logical), Windows 11 build 26300, .NET 10.0.15 (SDK 10.0.404), Release, workstation GC. BenchmarkDotNet 0.15.8 default job with `MemoryDiagnoser`; populations are built in global setup. These are observations of one machine; timings are diagnostic, not budgets. Timings in the micro-benchmark tables are from that default job, taken before the synchronous boundary amendment. Allocation figures are from a later short job of the whole matrix on the amended code, where every case reports no allocation.
 
 One op is one tick over all entities (three fields change per entity). Allocation is per op, not per entity. "Every change" retains one of the three fields for every entity and clears after each tick.
 
 | Metabolism tick | Unobserved | One subject | Every change | Allocated |
 |---|---|---|---|---|
-| 1,000 entities | 22.7 us | 37.5 us | 141 us | 96 B |
-| 10,000 entities | 226 us | 373 us | 1.39 ms | 96 B |
-| 100,000 entities | 2.33 ms | 3.85 ms | 14.3 ms | 96 B |
+| 1,000 entities | 22.7 us | 37.5 us | 141 us | 0 B |
+| 10,000 entities | 226 us | 373 us | 1.39 ms | 0 B |
+| 100,000 entities | 2.33 ms | 3.85 ms | 14.3 ms | 0 B |
 
 That is about 23 ns per entity update unobserved (43 million per second on one thread) and 143 ns when each entity produces a retained record.
 
 | Other workloads | 1k | 10k | 100k | Allocated per op |
 |---|---|---|---|---|
-| Full scan (read every entity) | 10.2 us | 141 us | 1.04 ms | 96 B |
-| Sparse join (1 in 16 wounded) | 1.56 us | 13.6 us | 151 us | 96 B |
+| Full scan (read every entity) | 10.2 us | 141 us | 1.04 ms | 0 B |
+| Sparse join (1 in 16 wounded) | 1.56 us | 13.6 us | 151 us | 0 B |
 
 | Workload | Result | Allocated per op |
 |---|---|---|
-| Spawn and destroy 100 / 1,000 / 10,000 entities with two components | 26 us / 224 us / 2.24 ms | 192 B (two operations) |
-| Dense grid growth, 10,000 / 100,000 cells | 170 us / 1.66 ms | 96 B |
+| Spawn and destroy 100 / 1,000 / 10,000 entities with two components | 26 us / 224 us / 2.24 ms | 0 B |
+| Dense grid growth, 10,000 / 100,000 cells | 170 us / 1.66 ms | 0 B |
 | One cross-store trade, scope within one operation, unobserved / observed | 325 ns / 811 ns | 0 B |
-| One cross-store trade, own operation, unobserved / observed | 535 ns / 982 ns | 96 B |
+| One cross-store trade, own operation, unobserved / observed | 535 ns / 982 ns | 0 B |
 
 Partitioned tick of 100,000 entities. Effort 32 adds 32 square roots per entity.
 
@@ -238,19 +222,17 @@ Partitioned tick of 100,000 entities. Effort 32 adds 32 square roots per entity.
 | 4 | 2.78 ms | 1.42 ms | 23.5 ms | 6.96 ms |
 | 8 | 2.76 ms | 1.26 ms | 23.2 ms | 6.50 ms |
 
-Cheap updates scale poorly (1.9x at 8 partitions against one), heavier ones well (3.5x on 4 physical cores). A partitioned pass walks the sparse index, about 15% slower than the whole-store walk of one partition. A batch allocates about 96 B per node.
+Cheap updates scale poorly (1.9x at 8 partitions against one), heavier ones well (3.5x on 4 physical cores). A partitioned pass walks the sparse index, about 15% slower than the whole-store walk of one partition.
 
 Sustained tick: four metabolism partitions of 100,000 entities and a 10,000 cell growth pass in parallel, a sparse read after the partitions, then 200 atomic trades. 5 s warmup, 60 s measured per policy. Latency is wall time of the whole batch; GC pause is the runtime's own total (`GC.GetTotalPauseDuration`).
 
 | Observation | Ticks (per s) | p50 / p95 / p99 / max ms | Allocated per tick | Gen0/1/2 collections | GC pause total |
 |---|---|---|---|---|---|
-| None | 34,366 (573) | 1.71 / 2.04 / 2.34 / 4.74 | 672 B | 5 / 0 / 0 | 1.75 ms |
-| One subject | 19,520 (325) | 3.06 / 3.52 / 4.27 / 11.6 | 672 B | 3 / 0 / 0 | 0.91 ms |
-| Every energy change | 4,315 (72) | 12.9 / 21.8 / 25.8 / 74.5 | 688 B | 0 / 0 / 0 | 0 ms |
+| None | 40,780 (680) | 1.52 / 1.98 / 2.32 / 11.6 | 0 B | 0 / 0 / 0 | 0 ms |
+| One subject | 24,908 (415) | 2.42 / 3.04 / 4.10 / 31.4 | 0 B | 0 / 0 / 0 | 0 ms |
+| Every energy change | 3,912 (65) | 15.3 / 19.4 / 21.1 / 24.7 | 0 B | 0 / 0 / 0 | 0 ms |
 
-The maxima are single samples on a laptop without core pinning; the 74 ms outlier had no GC pause to explain it. Watching one subject still costs a selection check on every write of the observed store.
-
-A correction on the same day (access failure poisoning, read-only metadata, administrative reentrancy, committed entity counts, lifecycle key filtering) left allocation per op unchanged in the trade, dense growth, metabolism and lifecycle suites, compared by BenchmarkDotNet short job before and after. The tables above are the original default-job results.
+"0 B" is the integer per-tick figure: the whole process allocated 2,792 / 1,552 / 328 bytes over the three 60 s measurement windows. The maxima are single samples on a shared laptop without core pinning. Watching one subject still costs a selection check on every write of the observed store.
 
 ## Limitations
 

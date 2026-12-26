@@ -5,8 +5,9 @@ namespace Engine.Simulation;
 /// <summary>
 /// One logical authority over entities and stores. All reads and writes happen inside an admitted
 /// execution; every caller, on any thread, passes the same admission point.
-/// Operation bodies are synchronous and run on the admitted thread. They must not start work that they
-/// wait for and that submits to the same world; such submissions are refused.
+/// Operation bodies, administrative caller code and observer callbacks are synchronous. Scheduling or
+/// administering the same world directly from them is refused. The refusal does not follow work to another
+/// thread or task: such work must be orchestrated outside these boundaries, or it can deadlock.
 /// </summary>
 public sealed class SimulationWorld
 {
@@ -14,10 +15,16 @@ public sealed class SimulationWorld
 
     private static int _worlds;
 
+    /// <summary>
+    /// The worlds whose caller code this thread is running, innermost on top. A stack, because a body may use
+    /// another world, which must not find its way back. Allocated once per thread.
+    /// </summary>
+    [ThreadStatic]
+    private static Stack<(SimulationWorld World, bool IsCallback)>? _boundaries;
+
     private readonly AdmissionGate _gate = new();
     private readonly Stack<Frame> _frames = new();
     private readonly List<Store> _stores = [];
-    private readonly AsyncLocal<ExecutionToken?> _inside = new();
     private MutationSubscription[] _subscriptions = [];
     private MutationSubscription[] _outcomeObservers = [];
     private long _commits;
@@ -142,7 +149,7 @@ public sealed class SimulationWorld
 
     internal void InCallback(Action<ReadOnlyMemory<MutationRecord>> callback, MutationRecord[] records)
     {
-        using var inside = Enter(isCallback: true);
+        using var boundary = Enter(isCallback: true);
         callback(records);
     }
 
@@ -153,7 +160,7 @@ public sealed class SimulationWorld
     /// </summary>
     internal void Quiescent(Action change, bool allowedInCallback = false)
     {
-        if (!(allowedInCallback && _inside.Value is { IsCallback: true }))
+        if (!(allowedInCallback && InnermostBoundary() is true))
         {
             ThrowIfInside();
         }
@@ -161,7 +168,7 @@ public sealed class SimulationWorld
         var frame = Admit(AccessSet.Exclusive, "admin", default);
         try
         {
-            using var inside = Enter(isCallback: false);
+            using var boundary = Enter(isCallback: false);
             change();
         }
         finally
@@ -210,7 +217,7 @@ public sealed class SimulationWorld
     {
         try
         {
-            using var inside = Enter(isCallback: false);
+            using var boundary = Enter(isCallback: false);
             return operation.Invoke(new SimContext(frame), args);
         }
         finally
@@ -370,24 +377,34 @@ public sealed class SimulationWorld
 
     private void ThrowIfInside()
     {
-        if (_inside.Value is { Ended: false })
+        if (InnermostBoundary() is not null)
         {
             throw new SimulationException("operation.reentrant", "Operations and observers cannot schedule or administer the world. Compose with Invoke, or follow up after the boundary.");
         }
     }
 
-    /// <summary>
-    /// Marks the flow for one execution. This is the only recurring allocation of an admitted execution: a
-    /// marker that reaches tasks started by the body needs its own immutable execution context, and its own
-    /// token so that a task that outlives the execution is not mistaken for one of a later execution.
-    /// </summary>
-    private Inside Enter(bool isCallback)
+    /// <summary>Whether this thread's innermost boundary of this world is a callback; null outside this world.</summary>
+    private bool? InnermostBoundary()
     {
-        var outside = ExecutionContext.Capture(); // Null while the caller suppresses flow.
-        var previous = _inside.Value;
-        var token = new ExecutionToken(isCallback);
-        _inside.Value = token;
-        return new Inside(_inside, token, previous, outside, ExecutionContext.Capture());
+        if (_boundaries is { } boundaries)
+        {
+            foreach (var (world, isCallback) in boundaries)
+            {
+                if (world == this)
+                {
+                    return isCallback;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private Boundary Enter(bool isCallback)
+    {
+        var boundaries = _boundaries ??= new();
+        boundaries.Push((this, isCallback));
+        return new Boundary(boundaries);
     }
 
     private Frame Rent()
@@ -407,29 +424,9 @@ public sealed class SimulationWorld
         }
     }
 
-    /// <summary>Marks the current flow as inside the world until disposed.</summary>
-    private readonly struct Inside(
-        AsyncLocal<ExecutionToken?> flow,
-        ExecutionToken token,
-        ExecutionToken? previous,
-        ExecutionContext? outside,
-        ExecutionContext? marked) : IDisposable
+    /// <summary>Leaves the boundary on the thread that entered it, also when caller code throws.</summary>
+    private readonly ref struct Boundary(Stack<(SimulationWorld, bool)> boundaries)
     {
-        public void Dispose()
-        {
-            token.End();
-
-            // Returning to the caller's context object allocates nothing, whereas writing the previous value
-            // builds another context when the caller has ambient values of its own. Writing is still needed
-            // when the body changed an ambient value, so that the change stays visible to the caller.
-            if (outside is not null && ReferenceEquals(ExecutionContext.Capture(), marked))
-            {
-                ExecutionContext.Restore(outside);
-            }
-            else
-            {
-                flow.Value = previous;
-            }
-        }
+        public void Dispose() => boundaries.Pop();
     }
 }
