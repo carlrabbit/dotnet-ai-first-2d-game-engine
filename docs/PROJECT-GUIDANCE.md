@@ -1,6 +1,6 @@
 # Project planning guidance
 
-Last updated: 2026-12-10. Owner-approved planning direction from the guide migration and validation timing discussion. This is planning context; transfer implementation-affecting decisions into the ready milestone or ordinary operative authority.
+Last updated: 2026-12-26. Owner-approved planning direction from the guide migration and validation timing discussion. This is planning context; transfer implementation-affecting decisions into the ready milestone or ordinary operative authority.
 
 ## Validation timing: incremental replacement alongside architecture
 
@@ -19,3 +19,7 @@ Use the pinned guide's agent-scale milestone, executor-oriented context, lightwe
 ## Greenfield profile reconciliation — 2026-12-25
 
 Retain guide v1.3.0 and capability-provider role. Base remains repository-wide; artifact-first-runtime narrowed to legacy artifact runtime and greenfield artifact tooling; dotnet-library includes source-integrated reusable engine components; cli-tool remains the existing supported product CLI. No local profile or planning extension. Direct greenfield engineering, ordinary review artifacts and release separation are operative in docs/greenfield/engineering.md and indexed by docs/ENGINEERING.md. Legacy obligations remain intact. Revisit role and profile scopes when actual game products or supported distribution surfaces warrant it. No further historical research adoption needed for this bounded reconciliation; existing research retained. Retire obsolete legacy authority with coordinated legacy retirement, not a standalone infrastructure milestone.
+
+## Greenfield performance planning — 2026-12-26
+
+Apply [performance engineering](greenfield/performance.md) to new milestone planning. Identify recurring hot paths, representative scaling workloads, allocation budgets or justified exceptions, and risk-proportionate timing and runtime evidence before readiness. Keep concrete acceptance criteria in the milestone or operative subsystem contract; implementers choose techniques. Reconcile already-ready affected work explicitly; do not reopen completed milestones or impose a universal performance infrastructure migration.
