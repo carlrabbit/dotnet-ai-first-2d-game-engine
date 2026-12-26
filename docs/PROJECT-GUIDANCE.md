@@ -22,7 +22,7 @@ Retain guide v1.3.0 and capability-provider role. Base remains repository-wide; 
 
 ## Greenfield performance planning — 2026-12-26
 
-Apply [performance engineering](greenfield/performance.md) to new milestone planning. Identify recurring hot paths, representative scaling workloads, allocation budgets or justified exceptions, and risk-proportionate timing and runtime evidence before readiness. Keep concrete acceptance criteria in the milestone or operative subsystem contract; implementers choose techniques. Reconcile already-ready affected work explicitly; do not reopen completed milestones or impose a universal performance infrastructure migration.
+Apply [performance engineering](greenfield/performance.md) to new milestone planning. Identify recurring hot paths, representative scaling workloads, allocation budgets or justified exceptions, and risk-proportionate allocation, resource and runtime evidence before readiness. Parallel shared-machine development is intentional: do not impose hard timing thresholds on ordinary milestone runs. Plan controlled timing/GC-pause qualification separately when product risk requires it, including a credible coordinated execution locus. Keep concrete acceptance criteria in the milestone or operative subsystem contract; implementers choose techniques. Reconcile already-ready affected work explicitly; do not reopen completed milestones or impose a universal performance infrastructure migration.
 
 ## Greenfield test lifecycle — 2026-12-26
 
