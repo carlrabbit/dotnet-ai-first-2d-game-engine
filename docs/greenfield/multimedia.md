@@ -1,12 +1,12 @@
 # Multimedia subsystem
 
-Operative contract for `engine/` multimedia, delivered by [M054](../milestones/MILESTONE-054-extended-2d-multimedia-foundation.md). Scope and authority follow [greenfield engineering](engineering.md). It has no dependency on simulation or legacy projects.
+Operative contract for `engine/` multimedia, delivered by [M054](../milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) and extended by [M055](../milestones/MILESTONE-055-appearance-animation-composition.md). Scope and authority follow [greenfield engineering](engineering.md). It has no dependency on simulation or legacy projects.
 
 ## Layout
 
 | Path under `engine/` | Content |
 |---|---|
-| `src/Engine.Multimedia` | Library: package import, camera, preparation, GPU renderer, input, audio. |
+| `src/Engine.Multimedia` | Library: package import, timelines, appearance composition, camera, preparation, GPU renderer, input, audio. |
 | `src/Engine.ShaderCompiler` | Build-time HLSL to DXIL and SPIR-V with SDL_shadercross. Not referenced at runtime. |
 | `src/Engine.Viewer` | Internal host: capture, window, smokes. Not a supported product CLI. |
 | `tests/Engine.Multimedia.Tests` | TUnit tests and committed fixture packages. |
@@ -27,8 +27,12 @@ dotnet run -c Release --project src/Engine.Viewer -- input-smoke --out ../artifa
 dotnet run -c Release --project src/Engine.Viewer -- audio-smoke --out ../artifacts/greenfield/m054/audio-smoke.json
 dotnet run -c Release --project benchmarks/Engine.Benchmarks -- gpu --out ../artifacts/greenfield/m054/gpu-measurement.json
 dotnet run -c Release --project benchmarks/Engine.Benchmarks -- --filter '*' --artifacts ../artifacts/greenfield/m054/benchmarkdotnet
+dotnet run -c Release --project benchmarks/Engine.Benchmarks -- --filter '*CharacterBenchmarks*' --artifacts ../artifacts/greenfield/m055/benchmarkdotnet
+dotnet run -c Release --project benchmarks/Engine.Benchmarks -- gpu --backend vulkan --out ../artifacts/greenfield/m055/gpu-vulkan.json
 tests/fixtures/production/regenerate.ps1
 ```
+
+The appearance GPU tests write frame sheets to `artifacts/greenfield/m055/frames/<backend>/` (ignored output).
 
 `ENGINE_GPU_BACKEND=direct3d12|vulkan` selects the backend used by the tests; `--backend` does the same for the viewer and the frame measurement. Native tests need a real GPU and fail without one. `input-smoke` also checks real focus loss and return by giving the focus to a second window of its own; it exits 3 when keys and pointer pass but the session cannot grant keyboard focus, so text and focus could not be exercised. Start it from an interactive terminal: a background process is refused the foreground.
 
@@ -42,13 +46,45 @@ Versions are pinned in `engine/Directory.Packages.props`: SDL3-CS 3.4.20 (edward
 
 `MIX_LoadRawAudio` is declared by the engine: the 3.2.4.15 binding takes `in IntPtr` where C takes `const SDL_AudioSpec*`. Recheck on upgrade.
 
+## Timelines, playback and events
+
+`SpriteTimeline` keeps the producer's authored schedule; nothing is inferred from a frame rate and no images are interpolated. Sampling takes the last frame whose timestamp is not after the position. Before zero the first frame holds; a loop wraps (its duration is frame zero); a one-shot holds its terminal sample from its duration on; a static package is frame zero. `FrameAtProgress` samples a normalized value independently of any clock.
+
+`Playback` is a pure function of a caller-supplied presentation clock (origin, position, rate), so offscreen instances need no ticks. Pause, resume, seek and rate changes are relative to the given time. Reverse playback is rejected.
+
+Events are presentation only. `EventsBetween(previous, current)` yields occurrences in `(previous, current]` of unwrapped clip time over every loop cycle; an event authored at a loop's endpoint occurs at each multiple of the duration, before the next cycle's time-zero events. `AppearanceInstance.EventsSince(now)` remembers the last queried position: starting at zero includes time-zero events, starting later or seeking replays nothing, and progress-driven sampling reports none. A long unqueried gap reports every occurrence in it; `Seek` to discard them.
+
+## Appearance composition
+
+`AppearanceDefinition.Prepare` takes components (body, clothing, equipment, or a whole object), their variants and each variant's package per motion, and resolves every name and convention once. Indices from `ComponentIndex`, `VariantIndex` and `MotionIndex` are what recurring code uses. `AppearanceInstance` is the per-entity state: selection, visibility, motion, clock, position, scale, facing (top-down yaw or produced oblique direction), orientation and palette. All selected components share these and one sampled frame; packages keep their own registration, so no root or partition offset is applied twice. The game decides what is worn and what plays.
+
+A selection of two or more components is valid only if one compatibility set is declared by every instance of every selected package (pairwise overlap is not enough) and the packages agree on clip identity and start, pixel scale, elevation, depth range, lighting, views, orientations, asset/composition kind, timing, events and synchronization. Values are compared structurally, never as joined text. This compares published metadata and the author's assertion; it is not a proof that pixels fit. A prepared definition copies the component, variant and clip lists it is given, and the collections exposed by definitions, packages, timelines and material tables are read-only. Image pixel buffers (`RgbaImage.Pixels`) stay ordinary arrays and must not be modified. Failures name the components and differing fields (`appearance.compatibility.set`, `.motion`, `.conventions`, `appearance.motion.missing`) and leave the instance unchanged. No other animation is ever substituted. A compatible replacement continues at the current phase; hidden components stay selected.
+
+`SelectVariants(seed, motions)` draws one weighted variant (or none, with `NoneWeight`) per component from a process-independent hash, backtracking to a choice that is compatible for the listed motions.
+
+## Synchronized interactions
+
+Concurrent playback needs no shared contract. A synchronized interaction has one `SharedTimeline`, owned by the game: `new SharedTimeline(now, time, rate)`, with `Pause`, `Resume`, `Seek` and `SetRate` acting on every participant. `TryJoin(motion, setId, role, anchor, timeline, now)` follows an authored membership: the clip position is always `timeline.TimeAt(now) - startSeconds`, whatever the participant's sampling rate, so offsets hold through pauses, rate changes and seeks. Before the offset the first frame holds; a timeline created with a later clock value schedules a start.
+
+While joined, the instance's own `Pause`, `Resume`, `Seek`, `SetRate` and `SetProgress` throw `sync.controlled`; `Play` leaves the interaction. A variant replacement must keep the same membership offset and placement or is rejected with `sync.membership.changed`. Events passed over by a shared seek are not replayed; after seeking back before them they are reported again when time passes them. Joining late does not replay either.
+
+A standalone (asset) package is placed at `anchor + position * scale` in the produced orientation matching its authored rotation (`sync.orientation.unavailable` if the profile has none). A composed package is already placed: it only takes the anchor, and its package-wide time is `T - sync start + clip start` at shared time T. Without a matching membership `TryJoin` returns false and changes nothing; play concurrently or show a static target. There is no contact solving, and the shared frame has a position but no facing of its own.
+
+## Recoloring
+
+Recolorable materials are identified by declaration identity, never by color or package-local number. At load, local ids are remapped to dense indices of the atlas's `MaterialTable` and stored in an R8G8 array that holds only recolorable sprites. A `PaletteSet` holds one sRGB tint per (palette, material); palette zero is the identity; an instance selects a palette. The fragment shader decodes the sRGB color, multiplies the linear tint and encodes again, only for a nonzero id with a set tint. Other pixels keep their produced bytes; alpha and depth never change. A changed set uploads one small storage buffer; textures are never duplicated or touched.
+
+## Allocation
+
+After capacity is reached, appearance resolution, sampling, event queries, variant, visibility and palette changes, `TryJoin` and `FramePreparer` work allocate no managed memory; this is asserted by a test and reported by `CharacterBenchmarks`. Loading, spawning, `SelectVariants`, capacity growth and thrown diagnostics allocate. Native submission is measured separately (`managedBytesPerSubmission` in the frame measurement; 0 on the delivery host, not a guarantee).
+
 ## Lifecycle
 
 Nothing initializes SDL implicitly; package loading, camera, preparation and actions are pure managed code. `SdlRuntime` reference-counts subsystems and the last disposal calls `SDL_Quit`. `GraphicsDevice` owns the device and counts live GPU objects (`LiveResources`); `SpriteRenderer`, `RenderTarget` and `GameWindow` release theirs, including after partial construction failures. `AudioEngine` owns its sounds and tracks, which can also be disposed individually. Failures throw `MultimediaException` with a stable `Code`. Graphics and input calls belong on the thread that created the device or window.
 
 ## Sprite packages
 
-Only producer schema 3, orthographic, with color and depth channels. Loading validates manifest references, tuple closure, path confinement, dimensions, binary coverage equal in both channels, zero depth in uncovered pixels and a zero blue depth channel, and decodes everything up front. PNGs must be RGBA8; bytes are used as stored, with no color conversion or premultiplication.
+Only producer schema 3 as published at the pinned revision, orthographic, with color and depth channels. Loading validates manifest references, tuple closure, path confinement, dimensions, binary coverage equal in both channels, zero depth in uncovered pixels and a zero blue depth channel, and decodes everything up front. It also imports and validates the frame schedule, events, orientations, resolved profile with lighting, per-instance compatibility sets, clip and synchronization, and the optional recolor dictionary and rasters. Earlier schema-3 manifests without these fields are rejected (`asset.manifest.invalid`); regenerate them. PNGs must be RGBA8; bytes are used as stored, with no color conversion or premultiplication.
 
 Depth: `q = 256 R + G`, `d = depthMin + q / 65535 * (depthMax - depthMin)`, larger is nearer.
 
@@ -70,11 +106,15 @@ An explicit `Direction` of another azimuth at the same elevation shows the objec
 
 ## Composition
 
-All packages given to `SpriteRenderer` reside in one color and one depth `Texture2DArray` sharing a shelf-packed layout, so a frame is one instanced draw of one quad per non-empty layer. The fragment shader picks the texel under the pixel center, discards uncovered texels and writes depth; the test is strictly greater into D32 float.
+All packages given to `SpriteRenderer` reside in one color and one depth `Texture2DArray` sharing a shelf-packed layout (material-id rasters in a third, separately packed one), so a frame is one instanced draw of one quad per non-empty layer. The fragment shader picks the texel under the pixel center, discards uncovered texels and writes depth; the test is strictly greater into D32 float.
 
 Draw order is the tie rank: higher layer priority, then ascending qualified layer id, then ascending instance id. Priority never overrides unequal depth.
 
 Precision: each frame maps the conservative depth extent of its instances, plus one unit of margin, to `[0, 1]`. Equal stored `q` in one package at one transform yields identical GPU depth, so ties resolve by rank. Depths from different packages or origins are compared as computed floats: values closer than float precision (about `span * 6e-8` units) may tie or order either way, and positions that are mathematically coplanar in an oblique view may differ in the last bit.
+
+`FramePreparer` is the reusable form of preparation: `Begin`, `Add` / `AppearanceInstance.AddTo`, `Complete`, then `SpriteRenderer.Render(target, frame)`. The list overload of `Render` reuses one preparer owned by the renderer, so both forms are suitable for recurring frames. A rejected `Add` or `AddTo` invalidates the frame: further submissions, `Complete` and every result throw `scene.frame.rejected` until the next `Begin`.
+
+`SpritePreparer.Prepare` is a one-shot convenience for tools and tests. It allocates a preparer and a result on every call and must not be used in recurring frame preparation.
 
 Interactive and offscreen use the same `Render` into a `RenderTarget`; a window only adds a nearest-filtered blit of that target to the swapchain. `ReadPixels` and `FrameCapture` produce PNG images and numbered sequences. Offscreen still needs a GPU.
 
@@ -99,7 +139,14 @@ The engine owns every `Sound` and `AudioTrack` it creates. Dispose them when no 
 
 ## Fixtures and regeneration
 
-`tests/fixtures/packages` holds complete producer packages (about 7 MB, 32 px per unit): humanoid overhead (11-frame reach) and oblique, escarpment modules and combined reference, meadow columns and combined reference. `provenance.json` records producer revision, tool versions and commands; `production/profiles.ts` holds the authored profiles. `regenerate.ps1` needs git, Bun and Blockbench. Each run clones the pinned revision into its own new temporary directory and removes only that; `-Checkout <path>` clones from a local repository, which is only read. On the delivery host it reproduced the committed bytes exactly. Cross-host byte identity is not promised. Changing the producer pin is an explicit edit of `dependencies/sprite-bench.json` followed by regeneration and tests.
+`tests/fixtures/packages` holds complete producer packages (about 11 MB):
+
+- M054 scenes at 32 px per unit: humanoid overhead (11-frame reach) and oblique, escarpment modules and combined, meadow columns and combined.
+- `layer_*`: independently produced body, clothing (two variants) and equipment of one adult, their combined reference, a static body and a composition with different clip starts (80 px per unit, elevation 25).
+- `tint_*`: recolorable figure with and without neutral detail, the same figure painted in the tint colors, and a swatch using one of the materials under another local id (elevation 20).
+- `cupboard_*`: actor (16 fps), cabinet, locker and looping rattle (10 fps), an unrelated wave and the coordinated composition (side view, 50 px per unit).
+
+All but the M054 profiles and `production/swatch.ts` are the producer's own reference sources and profiles. `provenance.json` records producer revision, tool versions and every command. `regenerate.ps1` needs git, Bun and Blockbench (it opens the editor). Each run clones the pinned revision into its own new temporary directory and removes only that; `-Checkout <path>` clones from a local repository, which is only read. Regeneration at the M055 pin reproduced the six M054 packages' color and depth bytes; cross-host byte identity is not promised. Changing the pin is an explicit edit of `dependencies/sprite-bench.json` followed by regeneration and tests.
 
 ## Performance measurement coverage
 
@@ -107,7 +154,13 @@ Follow [performance engineering](performance.md) for new or changed hot paths. M
 
 ## Limitations
 
-Windows x64 only; Linux and NativeAOT are unqualified. No GPU timestamps (completion is timed by fence). Static residency: every frame of every loaded package is uploaded at construction, one mip level, no streaming or culling. All layers of an instance share one transform. No animation system, lighting, particles, game UI or gamepad input. Audibility of device playback is not measured. Symbolic links inside a package directory are not rejected.
+Windows x64 only; Linux and NativeAOT are unqualified. No GPU timestamps (completion is timed by fence). Static residency: every frame of every loaded package, including every variant, is uploaded at construction, one mip level, no streaming or culling. All layers of an instance share one transform. No blending, rigs or IK, lighting, particles, game UI or gamepad input. At most 64 compatibility sets per definition and 65535 materials per atlas. Audibility of device playback is not measured. Symbolic links inside a package directory are not rejected. The one-shot `SpritePreparer.Prepare` allocates more than it did in M054.
+
+Registered comparisons with a producer combined render are exact only on a common lattice and encoding; fractional placement, rotation and resampling are not claimed to match. Coincident surfaces in different partitions resolve by the tie rank.
 
 ## Delivery findings
 M054 accepted 2026-12-25. Producer CLI profile selection and coincident-surface ordering are tracked in [sprite bench #35](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/35). Intentional overlays may need explicit composition semantics; no near-depth tolerance or bias is currently promised. Retain native ABI tests on SDL upgrades. Native foreground/focus qualification requires an interactive desktop; unattended offscreen and offline tests remain independent of foreground focus.
+
+M055 accepted 2026-12-26 (PR #33). At the tested frames, views and lattice, engine composition of independently produced layers matches the producer's combined render pixel for pixel, the cupboard participants match the coordinated composition at four shared times, and tinted pixels differ from the painted reference by at most 1 channel level. Depth priority still decides only between equal stored codes; author covering layers geometrically proud.
+
+M055 reported 114 tests passing on each D3D12 and Vulkan; warmed appearance resolution and preparation report zero managed bytes at 100, 1000 and 5000 characters. One draw for 15000 quads. Timing is descriptive on shared development hardware, not a gate. M054 input qualification retained for unchanged input code; M055 unattended text/focus checks were not exercised. Demo caller-side list allocations and one-shot preparation allocations are outside the reusable preparation result. See `.execution/M055.md` for evidence and limitations.

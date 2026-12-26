@@ -7,6 +7,7 @@ struct Sprite
     float4 Basis;     // xy: target pixels per sprite +x, zw: target pixels per sprite +y
     float4 Atlas;     // xy: crop size, zw: atlas texel of the crop's top-left
     float4 Depth;     // x: atlas layer, y: depth at q = 0, z: depth per q step
+    float4 Recolor;   // xy: material atlas texel of the crop, z: its layer or -1, w: palette offset
 };
 
 StructuredBuffer<Sprite> Sprites : register(t0, space0);
@@ -23,6 +24,7 @@ struct VertexOutput
     float2 Local : TEXCOORD0;
     nointerpolation float4 Atlas : TEXCOORD1;
     nointerpolation float4 Depth : TEXCOORD2;
+    nointerpolation float4 Recolor : TEXCOORD3;
 };
 
 VertexOutput VSMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -42,6 +44,7 @@ VertexOutput VSMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     output.Local = local;
     output.Atlas = sprite.Atlas;
     output.Depth = sprite.Depth;
+    output.Recolor = sprite.Recolor;
     return output;
 }
 
@@ -53,11 +56,19 @@ SamplerState ColorSampler : register(s0, space2);
 Texture2DArray<float4> DepthAtlas : register(t1, space2);
 [[vk::combinedImageSampler]] [[vk::binding(1, 2)]]
 SamplerState DepthSampler : register(s1, space2);
+[[vk::combinedImageSampler]] [[vk::binding(2, 2)]]
+Texture2DArray<float4> MaterialAtlas : register(t2, space2);
+[[vk::combinedImageSampler]] [[vk::binding(2, 2)]]
+SamplerState MaterialSampler : register(s2, space2);
+
+// Linear RGB and a tinted flag, indexed by palette offset + dense material id.
+[[vk::binding(3, 2)]]
+StructuredBuffer<float4> Palettes : register(t3, space2);
 
 cbuffer FragmentFrame : register(b0, space3)
 {
     float2 InverseAtlasSize;
-    float2 FragmentPadding;
+    float2 InverseMaterialSize;
 };
 
 struct FragmentOutput
@@ -65,6 +76,16 @@ struct FragmentOutput
     float4 Color : SV_Target0;
     float Depth : SV_Depth;
 };
+
+float3 ToLinear(float3 c)
+{
+    return select(c <= 0.04045, c / 12.92, pow((c + 0.055) / 1.055, 2.4));
+}
+
+float3 ToSrgb(float3 c)
+{
+    return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055);
+}
 
 FragmentOutput PSMain(VertexOutput input)
 {
@@ -79,6 +100,22 @@ FragmentOutput PSMain(VertexOutput input)
 
     float4 packed = DepthAtlas.SampleLevel(DepthSampler, uv, 0);
     float q = round(packed.r * 255.0) * 256.0 + round(packed.g * 255.0);
+
+    // Untinted pixels keep their produced bytes: the color is only rewritten for a tinted entry.
+    if (input.Recolor.z >= 0.0)
+    {
+        float3 at = float3((input.Recolor.xy + texel + 0.5) * InverseMaterialSize, input.Recolor.z);
+        float4 ids = MaterialAtlas.SampleLevel(MaterialSampler, at, 0);
+        uint material = (uint)round(ids.r * 255.0) + (uint)round(ids.g * 255.0) * 256u;
+        if (material != 0u)
+        {
+            float4 tint = Palettes[(uint)input.Recolor.w + material];
+            if (tint.a > 0.5)
+            {
+                color.rgb = ToSrgb(ToLinear(color.rgb) * tint.rgb);
+            }
+        }
+    }
 
     FragmentOutput output;
     output.Color = color;
