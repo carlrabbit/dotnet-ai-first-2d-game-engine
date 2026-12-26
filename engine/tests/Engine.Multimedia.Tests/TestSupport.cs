@@ -27,7 +27,7 @@ internal static class Fixtures
     }
 }
 
-internal sealed record TestPixel(byte R, byte G, byte B, int Q);
+internal sealed record TestPixel(byte R, byte G, byte B, int Q, int Material = 0);
 
 internal sealed record TestLayer(string Id, int Priority, int OffsetX, int OffsetY, int Width, int Height, Func<int, int, TestPixel?> Pixel);
 
@@ -40,7 +40,8 @@ internal sealed class SyntheticPackage : IDisposable
         float depthMax = 4,
         float elevation = 90,
         float azimuth = 0,
-        float pixelsPerUnit = 8)
+        float pixelsPerUnit = 8,
+        string[]? materials = null)
     {
         Directory = System.IO.Directory.CreateTempSubdirectory("m054-package-").FullName;
         System.IO.Directory.CreateDirectory(Path.Combine(Directory, "color"));
@@ -51,6 +52,7 @@ internal sealed class SyntheticPackage : IDisposable
             var layer = layers[i];
             var color = new byte[layer.Width * layer.Height * 4];
             var depth = new byte[color.Length];
+            var recolor = new byte[color.Length];
             for (var y = 0; y < layer.Height; y++)
             {
                 for (var x = 0; x < layer.Width; x++)
@@ -63,11 +65,18 @@ internal sealed class SyntheticPackage : IDisposable
                     var at = ((y * layer.Width) + x) * 4;
                     (color[at], color[at + 1], color[at + 2], color[at + 3]) = (pixel.R, pixel.G, pixel.B, (byte)255);
                     (depth[at], depth[at + 1], depth[at + 3]) = ((byte)(pixel.Q / 256), (byte)(pixel.Q % 256), (byte)255);
+                    (recolor[at + 2], recolor[at + 3]) = ((byte)pixel.Material, (byte)255);
                 }
             }
 
             File.WriteAllBytes(Path.Combine(Directory, $"color/{i}.png"), PngCodec.Encode(new RgbaImage(layer.Width, layer.Height, color)));
             File.WriteAllBytes(Path.Combine(Directory, $"depth/{i}.png"), PngCodec.Encode(new RgbaImage(layer.Width, layer.Height, depth)));
+            if (materials is not null)
+            {
+                System.IO.Directory.CreateDirectory(Path.Combine(Directory, "recolor"));
+                File.WriteAllBytes(Path.Combine(Directory, $"recolor/{i}.png"), PngCodec.Encode(new RgbaImage(layer.Width, layer.Height, recolor)));
+            }
+
             sprites.Add(new
             {
                 layerId = layer.Id,
@@ -76,6 +85,7 @@ internal sealed class SyntheticPackage : IDisposable
                 directionIndex = 0,
                 colorPath = $"color/{i}.png",
                 depthPath = $"depth/{i}.png",
+                recolorPath = materials is null ? null : $"recolor/{i}.png",
                 width = layer.Width,
                 height = layer.Height,
                 offset = new[] { layer.OffsetX, layer.OffsetY },
@@ -93,11 +103,20 @@ internal sealed class SyntheticPackage : IDisposable
                 depthMin,
                 depthMax,
                 channels = new[] { "color", "depth" },
+                ambient = 1,
+                lightingSpace = "world",
+                lights = Array.Empty<object>(),
             },
+            target = new { kind = "asset" },
+            durationSeconds = (double?)null,
+            loop = false,
+            events = Array.Empty<object>(),
+            instances = new[] { new { id = "synthetic", compatibilitySets = Array.Empty<string>(), clip = (object?)null, sync = Array.Empty<object>() } },
+            recolor = materials is null ? null : new { encoding = "rgb24", background = 0, materials = materials.Select((m, i) => new { id = i + 1, materialId = m }) },
             directions = new[] { new { index = 0, name = "v", azimuthDegrees = azimuth } },
-            orientations = new[] { new { index = 0 } },
-            frames = new[] { new { index = 0 } },
-            layers = layers.Select(l => new { id = l.Id, priority = l.Priority }),
+            orientations = new[] { new { index = 0, name = "identity", rotationDegrees = new[] { 0, 0, 0 } } },
+            frames = new[] { new { index = 0, timeSeconds = 0, durationSeconds = (double?)null } },
+            layers = layers.Select(l => new { id = l.Id, instanceId = "synthetic", priority = l.Priority }),
             sprites,
         };
         File.WriteAllText(Path.Combine(Directory, "manifest.json"), JsonSerializer.Serialize(manifest));
@@ -148,7 +167,12 @@ internal static class Gpu
 /// </summary>
 internal static class Oracle
 {
-    public static RgbaImage Compose(IReadOnlyList<SpriteInstance> instances, Camera camera, int width, int height)
+    public static RgbaImage Compose(
+        IReadOnlyList<SpriteInstance> instances,
+        Camera camera,
+        int width,
+        int height,
+        Func<SpriteInstance, SpriteImage, int, int, (byte R, byte G, byte B)?>? recolor = null)
     {
         var candidates = instances.SelectMany(instance => Enumerable.Range(0, instance.Package.Layers.Count).Select(layer => (
                 Instance: instance,
@@ -186,6 +210,11 @@ internal static class Oracle
                     {
                         best[(y * width) + x] = depth;
                         Buffer.BlockCopy(image.Pixels, ((v * image.Width) + u) * 4, pixels, ((y * width) + x) * 4, 4);
+                        if (recolor?.Invoke(c.Instance, c.Sprite, u, v) is { } tinted)
+                        {
+                            var at = ((y * width) + x) * 4;
+                            (pixels[at], pixels[at + 1], pixels[at + 2]) = tinted;
+                        }
                     }
                 }
             }
@@ -212,6 +241,10 @@ internal static class Oracle
 
         return count;
     }
+
+    /// <summary>Largest channel difference over all pixels.</summary>
+    public static int Worst(RgbaImage expected, RgbaImage actual) =>
+        expected.Pixels.Zip(actual.Pixels, (a, b) => Math.Abs(a - b)).Max();
 
     public static int Covered(RgbaImage image) => Enumerable.Range(0, image.Width * image.Height).Count(i => image.Pixels[(i * 4) + 3] != 0);
 
