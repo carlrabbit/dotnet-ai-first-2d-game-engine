@@ -117,3 +117,6 @@ dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- susta
 - Sustained, 60 s per policy: 0 B per tick and no garbage collections in all three. Process totals over the window: 5,320 B unobserved, 2,800 B one subject, 68,480 B (about 21 B per tick) with every change retained. Managed heap at end: 42 MB unobserved and one subject, 54 MB with every change retained.
 
 Limitations: the 68,480 B in the observed run is above the 328 B of the standalone run and its source was not investigated; it is outside the unobserved zero target. Vulkan, interactive input, device audio, captures, multimedia benchmarks, Linux and NativeAOT were not run. Timings come from a shared machine and are diagnostic only.
+
+## Final planner acceptance — 2026-12-26
+Combined validation at `0f0cf5a` accepted: 206/206 tests, zero build warnings/errors, unobserved allocation target met. Fully observed sustained workload allocated 68,480 B total (~21 B/tick), not zero; source uninvestigated and outside ALC-01. No allocation exception. M056 complete; merge authorized into pivot branch. Unrun platform/device qualifications remain outside this closure.
