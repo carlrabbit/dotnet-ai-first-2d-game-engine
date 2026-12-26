@@ -7,6 +7,7 @@ This document indexes structural design documents for the engine.
 ## Greenfield architecture
 
 - [Multimedia subsystem](greenfield/multimedia.md): SDL3 GPU, input and audio foundation under `engine/`, independent of the legacy documents below.
+- [Simulation core](greenfield/simulation.md): headless state authority, commits, observation and execution coordination under `engine/`.
 
 ## Current architecture documents
 
