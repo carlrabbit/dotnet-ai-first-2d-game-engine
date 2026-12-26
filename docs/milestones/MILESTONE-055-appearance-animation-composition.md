@@ -1,7 +1,7 @@
 # Milestone — Appearance and Animation Composition
 
 **ID:** M055
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -43,3 +43,6 @@ Configured baseline GPT-5.6 Luna, Windows interactive implementation machine, di
 
 ## Ledger
 .execution/M055.md
+
+## Planner acceptance — 2026-12-26
+Accepted implementation revision `7884039dcfc8bd678ae76139deab7e444834834f`, PR #33. F01–F05 accepted; all nine obligations accepted. Reported 114/114 tests on each D3D12 and Vulkan, zero warmed managed preparation allocations, one draw for 15,000 quads. M054 input evidence retained for unchanged input path; M055 text/focus not exercised. Planner reviewed source selectively and ledger, did not independently execute native tests. Retained limitations in operative multimedia contract and ledger.
