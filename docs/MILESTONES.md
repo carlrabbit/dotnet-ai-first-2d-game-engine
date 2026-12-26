@@ -17,6 +17,7 @@ This document indexes planned and completed implementation milestones.
 | ID | Document | State |
 |---|---|---|
 | M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
+| M056 | [Simulation Core: State Authority, Mutation and Execution Coordination](milestones/MILESTONE-056-simulation-core-state-and-execution.md) | Draft |
 
 ## Current milestone documents
 
