@@ -1,5 +1,7 @@
 # Validation and Human-Review Lessons
 
+> **Planning reset — 2026-12-10:** The owner chose incremental validation replacement alongside architecture, not a standalone validation-first milestone. The findings below are retained as historical evidence, not a mandate to preserve the existing topology or expand its complexity. Existing operative gates remain until deliberately revised; see [project planning guidance](../PROJECT-GUIDANCE.md). See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current reconstructed planning findings; non-authoritative.

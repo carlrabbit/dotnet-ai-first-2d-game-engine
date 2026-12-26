@@ -12,6 +12,13 @@ M029 adds persistent provider-side workbench sessions, explicit text-stream and 
 
 This document indexes planned and completed implementation milestones.
 
+## Greenfield milestones
+
+| ID | Document | State |
+|---|---|---|
+| M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
+| M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete |
+
 ## Current milestone documents
 
 | Milestone | Document | Status | Notes |

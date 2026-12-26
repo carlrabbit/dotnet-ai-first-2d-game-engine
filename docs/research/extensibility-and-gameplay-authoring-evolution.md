@@ -1,5 +1,7 @@
 # Extensibility and Gameplay Authoring Evolution — Conversation-Led Reconstruction
 
+> **Planning reset — 2026-12-10:** Reconsider the shared core (ECS-like, simulation, CQRS-like) and speculative external extension/SDK needs against our own selected games. Earlier authoring architecture is evidence, not the chosen future core. See [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md). This notice changes planning interpretation only, not operative authority.
+
 ## Status
 
 Current reconstructed planning context; non-authoritative.

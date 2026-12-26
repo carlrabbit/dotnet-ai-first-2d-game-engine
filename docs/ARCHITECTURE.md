@@ -4,6 +4,10 @@
 
 This document indexes structural design documents for the engine.
 
+## Greenfield architecture
+
+- [Multimedia subsystem](greenfield/multimedia.md): SDL3 GPU, input and audio foundation under `engine/`, independent of the legacy documents below.
+
 ## Current architecture documents
 
 - `docs/architecture/repository-profile.md`

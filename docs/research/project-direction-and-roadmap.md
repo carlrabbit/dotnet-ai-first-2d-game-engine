@@ -1,134 +1,92 @@
-# Project Direction and Roadmap — Reconstructed Planning Context
+# Project Direction and Roadmap — Game-led pivot
 
 ## Status
 
-Current planning context; non-authoritative.
+Current non-authoritative planning context as of 2026-12-20. Start with [Game-led engine pivot](game-led-engine-pivot-2026-12-10.md) for the owner's seven directions, their implications and open decision surfaces.
 
-## Question
-
-What major directions are currently active, paused, or intentionally separate, and how should future milestone planning interpret them?
-
-## Context
-
-Corrective work consumed milestone numbers that had previously been mentally associated with feature-roadmap work. Milestone numbering is therefore a poor proxy for product direction.
-
-The useful planning model is a set of tracks rather than a single numeric sequence.
+The prior roadmap's ordering and active-track recommendations are superseded as forward planning guidance, not as operative milestone/specification authority. Prior version: main at `861e9116ac6c53187ecdea4e29269091ab2f2420`; retained in Git history.
 
 ## Current planning landscape
 
-### Track A — corrective / architectural closure
+| Subject | Direction | Still to decide |
+|---|---|---|
+| Product and engine scope | Internal engine developed alongside our own simulation-heavy 2D games | Develop the two owner-identified game concepts and engine-driving workloads; determine internal boundaries and useful documentation |
+| Core | Entity-based authoritative world with heterogeneous storage; CQRS-like semantic operations, controlled commits, exact mutation observability and headless system testing | ECS as a possible storage/processing technique, mutation enforcement, scheduling, subscription/library evaluation, source generation, lifecycle/fidelity and reuse strategy |
+| Simulation fidelity | One semantic timeline; distinct full execution/timers and abstract DES, game-specific projections, continuity and invariants; statistical fidelity as future research | Concrete scheduling, projection and persistence implementation; statistical fidelity out of current scope |
+| Gameplay projectability | Reasoning-relevant semantic operations support isolated, composable prospective effects/limitations; needs evaluate current/projected state separately | State representation, prediction contracts, time/uncertainty, enforcement and validation |
+| Autonomous decisions | Independent strategic/immediate intentions; semantic opportunity discovery and reusable evaluation policies | Needs, goal/plan integration, opportunity binding, decision policies/algorithms, fidelity and reuse |
+| Activities and interactions | Shared semantic command/query primitives, typed C# activity graphs, character-bound activities and persistent independent processes | Command metadata/formalism, graph execution and fidelity, replacement vs improvement vs selective reuse |
+| Shared gameplay vocabulary and items | Capability-oriented composition with first-class discoverable, optional executable semantics in shared libraries; game-authored granularity | Capability registration/composition, concrete catalog, library boundaries, quantities, inventory/equipment/ownership policies and reuse strategy |
+| Game GUI | Major overhaul | Design and implementation approach; reuse of typed UI |
+| Asset workbench and physical content | Consume reusable asset bench models; game-controlled offline production, game-led granularity with modeling planner collaboration, AI-assisted selection, configuration and game-side enrichment | Production/import contract, hybrid physical composition/game prefab, physical metadata; AI-first benches and separate web Review Bench per technical tracker |
+| Scene and terrain | Centimetre metric volumetric scene, 2D presentation; general elevation, constrained authored terrain patches and flat material regions; separate vegetation subsystem | Transforms, spatial representation, terrain authoring/material/transition contracts, resolution, exclusions and rendering |
+| Appearance | Shared depth-aware sprite composition, authored variants, simple modifiers, dynamic 2D effects; procedural artwork stays in bench | Registration, compatibility, masks, caching and effects contracts |
+| Animation | Authored sprite playback; mandatory composition coherence, normal concurrent interaction playback and optional motion-led authored synchronization | Production/export compatibility, runtime selection, sampling and timing contracts |
+| Navigation and perception | Independent binary X/Z obstruction maps; model-derived, explicit game-authored and dynamic contributions, separate higher-level mechanics | Map contracts, resolution/rotation/updates, surface connectivity, pathfinding/hordes, perception, sound and inspection |
+| Renderer | Thorough evaluation within extended 2D, including possible replacement | Candidate evidence, representative probes, migration cost, final choice |
+| Validation | Incremental replacement alongside architecture; no validation-first milestone | Subsystem-specific verification, concrete obstruction/cost, eventual consolidation |
 
-A long corrective train strengthened foundations that later audits showed were semantically incomplete.
+The owner identified two desired game concepts: a Necesse/Stardew Valley-inspired farming/settlement game with deeper economics and people, and a slow Romero-style zombie survival game. Initial zombie scope is individual survival with real-time, phased playable activities, attention-driven perception and collective zombie behavior. See [zombie survival game concept](zombie-survival-game-concept-2026-12-11.md). The farming concept has evolved into [Farm-Punk](farm-punk-game-concept-2026-12-11.md): a futuristic tale with a peaceful physical world, involuntary spatially distorted VR encounters, fear-based combat, persistent regional clearance with repeatable security exceptions, everyday items with virtual modifiers, fitness/daily energy, committed cryogenic sleep (no automatic wake-up pending playtests), livestock redistribution and multiple lore/progression quest arcs. Goal-oriented VR mining supplies resources for power, virtual weapon upgrades, currency exchange and synthesis; the owner favors natural materials for conventional construction and nanomachine synthesis/construction of metal and circuitry against virtual resources. The island is near the equator, without a required seasonal cycle; agriculture should have depth through soil and nutrition without genetics simulation. Compositional appearance, stable individual variation, species-dependent stages and condition are the current research basis; techniques remain exploratory. The owner approved recruitment-driven population growth without human reproduction, hundreds or more inhabitants, initial household self-provisioning and needs-driven paid work/spending leading to specialization within a hybrid player-led/independent community. Ordinary clones lack VR implants; device-equipped participation is optional later scope and may be absent from V1.0. The 2026-12-16 follow-up establishes bounded needs, skills through practice, friendships affecting needs, free will without forced employment, shared local stock-based trading without external trade, recruitment through chance discovery or quests, and aging/death/young-clone replacement with memory loss and purchasable late-game settler cryogenic beds. Independent strategic/immediate decision horizons are now agreed; full/abstract and future statistical fidelity are independent dimensions. Permanent ownership is excluded; temporal ownership/access control and player-configured stocked trade machines with fixed ratios are agreed (no direct clone-to-clone trade initially). See [economy research](farm-punk-economy-and-resource-control-2026-12-24.md). Subjective valuation, skill retention, character algorithms, energy pricing, resource/recipe details, farming activities and automation remain open. Implementation order is not selected. The previous colony-simulation design remains useful historical research.
 
-Major closure areas now represented in current authority include:
+The 2026-12-19 [asset bench integration and shared subsystem research](asset-bench-integration-2026-12-19.md) records the agreed production responsibility split, candidate reuse of physical metadata and the favored hybrid physical composition/game-prefab direction. Investigate individual and composed assets, simulation identity, state-driven appearance, depth/layer rendering, shared phased activities and spatial interaction before choosing contracts. The game planner leads granularity jointly with the modeling planner; FRESH is internal modeling evidence, not a game asset/prefab reference or integration brief. See [bench consumer research PR #25](https://github.com/carlrabbit/ai-sprite-asset-bench/pull/25) for candidate extensions and the current authored-partition constraint. Large-world authoring and the exact boundary remain unresolved; no implementation sequence follows from this direction.
 
-- shared simulation semantics and real abstract execution;
-- fidelity ownership/reconciliation and multi-fidelity equivalence;
-- canonical gameplay persistence and process-separated continuation;
-- immutable runtime snapshots and atomic mutation authority;
-- continuous spatial correctness and evidence;
-- exact asset candidate/decision/promotion authority;
-- actual candidate preview and human curation;
-- modality-specific asset-preview review surfaces.
+The [metric scene and authored terrain patches](metric-scene-and-terrain-2026-12-19.md) follow-up retains physical-first geographic authoring, deterministic procedural operations and headless inspection. On 2026-12-20 the owner superseded the heightfield-only/direct-rendering preference with general physical elevation resolved through compatible authored terrain patches and flat material regions. Both constraint-driven and explicit patch-driven authoring are supported directions, with common boundary elevations, material production conventions and the ordinary sprite depth pipeline. No specialized terrain geometry renderer or dynamic terraforming requirement. Exact patch sizing, fit/selection, metadata, material seams, water, terrain storage and rendering compatibility require evidence. Physical instance research continues; see [physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md). Free horizontal yaw is essential for directly overhead Zombie survival; quarter-turn snapping is optional game policy. Prefer explicit physical states/operations and authored visual transitions, not generalized pitch/roll, tipping cascades or rigid-body dynamics. The 2026-12-20 follow-up settles persistent identity across fidelity/loading, capability-oriented composition over an entity-based world with heterogeneous storage, a distinction between authoritative and derived state, and explicit gameplay relationships separate from spatial and visual representation. Physical and abstract storage coexist; worn items are primarily sprite composition. Relative transforms are optional, not a universal scene graph. The conceptual scene direction is settled: compact placement footprints/elevation and named interfaces, independently authored render partitions, model/component/entity independence and projected visual picking. The 2026-12-24 reference-example correction favors a pallet and non-stacked cartons for ordinary placement, with checkout counter, chest freezer and outdoor bench for complementary concerns; stocked shelves remain advanced sprite-composition challenges, not initial requirements or a game asset brief. Binary, purpose-specific X/Z movement/visibility obstruction maps can be bench-derived or game-authored; dynamic sources and connections between navigable surfaces are supported directions, not selected implementations. A normal table does not block vision; no height-band or graded obstruction maps. Exact ECS, placement/occupancy, import, inventory, persistence and navigation/perception algorithms remain open. Next suggested research: streaming, persistence and simulation fidelity.
 
-The remaining reserved asset-pipeline closure is:
+The [extended 2D appearance follow-up](extended-2d-appearance-2026-12-19.md) settles the rendering premise and appearance responsibility boundary: no general 3D runtime or dedicated procedural artwork subsystem. Runtime selects and composes authored visual representations, applies simple modifiers and executes dynamic effects; actual rendering and compatibility contracts remain open. The scene and appearance directions are sufficiently discussed at the architectural research level; concrete implementation questions remain. The 2026-12-20 [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md) follow-up settles concurrent playback as the baseline, optional authored synchronized sequences via motion-led compatibility, and animation-independent semantic execution.
 
-`M049` — runtime/renderer/audio consumption of promoted content plus real dependency-aware affected rebuild.
+The 2026-12-20 [activity and semantic-command research](activities-and-semantic-commands-2026-12-20.md) records the agreed conceptual direction and targeted inspection of the earlier M031–M042 work. Substantial foundation and useful prior design exist alongside scenario-specific implementation and semantic-sharing gaps. Keep the implementation strategy (new system, evolution or selective reuse) open rather than assuming either a rewrite or a refactor. The planner, DSL API, formal effect analysis and executor architecture are still unresolved.
 
-Current asset authority explicitly reserves that scope. It should not be silently absorbed into unrelated work.
+The [item and AI-first gameplay vocabulary follow-up](items-and-gameplay-vocabulary-2026-12-20.md) settles the three-level boundary: technical core, optional reusable gameplay libraries and game-specific definitions/rules. A pail of nails may be split into collections without individual nail entities; authors determine granularity. Shared gameplay primitives should expose executable semantics, metadata and meaningful tests so agents do not repeatedly reinvent common mechanics. Concrete properties and implementation contracts remain open.
 
-### Track B — agent-oriented UI
+The 2026-12-20 [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md) follow-up reaffirms the original AI-first thesis: every authoritative committed change must be inspectable and attributable without custom game-system logging, including changes outside ECS components. Keep semantic commands distinct from ordinary system updates and controlled low-level commits. Evaluate existing high-performance typed subscription infrastructure; distinguish exact subscriptions from retention and aggregate metrics. Headless tests must be able to assert individual changes as well as final outcomes. Source generation remains a candidate for mechanical plumbing, not gameplay logic. Targeted earlier runtime/source evidence is preserved; no library, implementation strategy or performance result is selected.
 
-Current project authority now includes the completed M052 typed UI foundation. The remaining UI track is:
+The [simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md) follow-up settles independent full and abstract DES models, WET over forced DRY, game-specific projection/interpolation and meaningful continuity without compulsory behavioral equivalence. Statistical fidelity is a future research direction using higher-fidelity calibration; no requirement to implement it now. Prior M031–M042 infrastructure is substantial but targeted source inspection found limitations in actual M042 orchestration and comparisons. Concrete scheduling, partition/selection, projection/persistence, calibration and reuse strategy remain open. Next suggested conceptual topic: autonomous character decision-making.
 
-- M052: **implemented and accepted** typed compositional C# UI DSL, deterministic layout/interaction/presentation runtime, headless evidence, Raylib adapter, future-renderer boundary;
-- M053: real workbench migration through the M052 UI foundation — implementation exists on an open PR, but is not current `main` authority until merged;
-- M054: comparative agentic-effectiveness evaluation against real tasks.
+The 2026-12-20 [capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md) follow-up refines the previous ECS-like direction. Compose gameplay around discoverable executable capabilities, not only component data. Retain entities/components and specialized stores as state representations; ECS is a candidate implementation technique, not the overarching architecture. Preserve CQRS-like semantic operations, controlled observable mutations and the technical-core/shared-gameplay/game-specific boundary. Concrete capability registration, dependencies, storage and system architecture remain open.
 
-The architectural intent is important: mechanically complete UI software is not itself the research result. The distinctive question is whether the surface improves actual agentic game-development outcomes.
+**Autonomous decision-making follow-up, 2026-12-20:** Independent strategic and immediate intentions/decision mechanisms, distinct from activity execution and independent of simulation fidelity. Derive/discover contextual opportunities from gameplay capabilities and activity metadata where useful; author reusable evaluation policies per class of opportunities rather than duplicating AI authoring per object/recipe/activity. Game owns needs, motivations, valuations and policies; optional shared libraries provide reusable decision infrastructure. Emergent specialization and voluntary work are investigation directions. Need/goal/planning integration and concrete decision mechanisms remain open; see [autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md).
 
-This track is active and should remain separate from the research-adoption cleanup.
+**Gameplay projectability follow-up, 2026-12-20:** For reasoning-relevant capabilities/operations, enforce discoverable state, executable feasibility, explicit prospective effects/limitations, isolation, composition, temporal/uncertainty semantics and meaningful prediction-vs-execution evidence. Revised 2026-12-24: domain-restricted projections and game-authored knowledge capabilities replace the requirement for a shared hypothetical-world facility. Needs evaluate current/projected state independently of specific commands or content; routine decisions can select feasible activities, planning may resolve dependencies. Structured effects, isolated executable projection and custom estimations are candidates; no fixed schema, planner, need formula, projection mechanism or blanket validation gate selected. See [gameplay projectability and needs](gameplay-projectability-and-needs-2026-12-20.md).
 
-### Track C — paused product/game feature roadmap
+## Relationship to existing work
 
-Before the corrective train took priority, the product roadmap broadly moved toward:
+- M049 was reserved for promoted asset consumption and affected rebuild. Reassess against new game/workbench needs; do not silently absorb or execute its scope.
+- M052 typed UI is historical/current implemented foundation per prior research; M053 workbench migration and M054 evaluation were follow-on plans. Reconcile actual branch/milestone state and decide what to reuse, rework or abandon. The tracked M053 ledger records BLOCKED, partial evidence, a base-reproduced M027 test failure and five pending human reviews. Reassess before resuming or replacing; no change to its contract.
+- Historical terrain/world-generation, entity presentation, audiovisual, tutorial/story/statistics/export, population and distribution roadmap is candidate material only. Rebase on chosen games rather than resume its sequence verbatim.
+- Guide migration PR #30 is merged; use the pinned v1.3.0 snapshot. Platform catch-up and other engineering synchronization remain separate decision surfaces. Profile scopes and operative platform commitments remain unchanged.
 
-1. richer terrain/map authoring and procedural world generation;
-2. stronger entity presentation, animation and visual life;
-3. broader audiovisual content integration;
-4. tutorial/story/statistics/export surfaces;
-5. population departure and settlement-abandonment behavior;
-6. distribution, compatibility, capture and final product polish.
+## Suggested dependency logic (not an approved sequence)
 
-This sequence is historical planning context, not current milestone authority.
+Identify game needs and workloads; use them to evaluate the core and renderer, and the actual asset workflows needed. Workbench and renderer feasibility should inform each other. Plan risk-proportionate verification alongside each subsystem redesign. Address concrete existing obstacles when they arise; a standalone validation overhaul is not a prerequisite. See [project planning guidance](../PROJECT-GUIDANCE.md). Select next milestones only after material decisions have been discussed.
 
-Its assumptions are partly stale because the corrective train significantly strengthened runtime, persistence, asset and review foundations.
+No ready milestone, implementation work, cancellation, merge, or changes to normative architecture/validation are authorized by this roadmap.
 
-Do not revive old milestone definitions verbatim. Re-plan this roadmap from current authority when corrective/research organization work is complete.
+## Retrieval
 
-### Track D — separate engineering/meta work
+- [Gameplay projectability, hypothetical state and needs](gameplay-projectability-and-needs-2026-12-20.md)
 
-Keep these as explicit supporting tracks rather than mixing them casually into product milestones:
+- [Autonomous decision-making and opportunity discovery](autonomous-decision-making-2026-12-20.md)
 
-- documentation synchronization;
-- guide-system migrations;
-- inactive-platform catch-up;
-- release/readiness work;
-- research adoption and revalidation.
-
-## Current ordering guidance
-
-```text
-organize durable planning knowledge
-    ↓
-continue remaining UI track independently
-    ↓
-reassess remaining corrective work, especially M049
-    ↓
-rebase the broader feature roadmap on current project truth
-    ↓
-resume feature milestones
-```
-
-This is planning guidance only. It does not authorize M049 or future feature implementation.
-
-## Observed findings
-
-- Milestone numbers alone no longer communicate roadmap direction reliably.
-- Corrective milestones have often changed assumptions beneath older feature-roadmap ideas.
-- The UI track has its own research/evaluation lifecycle and should not be conflated with asset cleanup.
-- Broad documentation/platform/release tasks are healthier as explicit passes than as incidental scope in feature milestones.
-
-## Inferences
-
-- Future roadmap documents should be organized by planning track and capability dependency, not only numeric milestone order.
-- M049 should be re-planned against current repository truth before execution even though its conceptual scope is already reserved.
-- The broader feature roadmap should be treated as candidate direction until revalidated after the current cleanup period.
-
-## Uncertainty / open questions
-
-- Whether M049 remains the immediate next non-UI implementation milestone after this research pass.
-- How much of the old terrain/world-generation roadmap remains the highest-value next feature direction.
-- Whether M053/M054 results will change authoring/workbench priorities enough to reorder feature work.
-- When Linux catch-up should occur relative to the next product-facing milestone group.
-
-## Detailed research
-
-Use these when the planning question needs more than this track map:
-
-- simulation/game baseline: `docs/research/simulation-and-settlement-evolution.md`;
-- asset/workbench history and remaining closure: `docs/research/asset-authoring-and-workbench-evolution.md`;
-- historical future-feature sequence and rebase questions: `docs/research/feature-roadmap-reconstruction.md`.
-
-## Related authority
-
-- `docs/specs/project-thesis.md`
-- `docs/architecture/agentic-ui-direction.md`
-- `docs/specs/approved-asset-and-deterministic-promotion-contract.md`
-- `docs/engineering/platform-verification.md`
+- [Pivot and decision surfaces](game-led-engine-pivot-2026-12-10.md)
+- [Zombie survival game concept](zombie-survival-game-concept-2026-12-11.md)
+- [Farm-Punk game concept](farm-punk-game-concept-2026-12-11.md)
+- [Simulation time, fidelity and projection](simulation-time-and-fidelity-2026-12-20.md)
+- [Historical game vision](game-product-vision-and-scope.md) and [simulation](simulation-and-settlement-evolution.md)
+- [Historical feature roadmap](feature-roadmap-reconstruction.md)
+- [Asset bench integration and shared gameplay](asset-bench-integration-2026-12-19.md)
+- [Items and the AI-first gameplay vocabulary](items-and-gameplay-vocabulary-2026-12-20.md)
+- [Capability-oriented gameplay composition](capability-oriented-gameplay-composition-2026-12-20.md)
+- [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md)
+- [Activities, interactions and semantic commands](activities-and-semantic-commands-2026-12-20.md)
+- [sprite animation and synchronization](sprite-animation-and-synchronization-2026-12-20.md)
+- [Extended 2D rendering and appearance composition](extended-2d-appearance-2026-12-19.md)
+- [Metric scene and voxel terrain](metric-scene-and-terrain-2026-12-19.md)
+- [Physical scene instances and extended-2D interactions](physical-scene-instances-2026-12-19.md)
+- [UI research](agent-oriented-ui-research-context.md), [asset workbench](asset-authoring-and-workbench-evolution.md)
+- [Renderer](runtime-rendering-and-distribution-evolution.md) and [validation](validation-and-human-review-lessons.md)
 
 ## Freshness
 
-Last verified against repository authority: 2026-12-10.
+Last updated: 2026-12-24. Owner-directed reset recorded; implementation status and technical choices require separate verification. Revalidate when games or core/renderer/UI/workbench/validation directions are decided.
 
-Revalidate after M049, M053/M054, a platform-epoch switch, or any explicit roadmap reset.
+Current technical direction and delivered greenfield baseline: [discussion tracker](technical-architecture-discussions.md), [engineering](../greenfield/engineering.md), [multimedia](../greenfield/multimedia.md). Earlier renderer/workbench alternatives are historical; no approved milestone sequence follows from this research.
