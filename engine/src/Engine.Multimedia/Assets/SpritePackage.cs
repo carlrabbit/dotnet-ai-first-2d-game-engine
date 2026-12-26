@@ -484,7 +484,7 @@ public sealed class SpritePackage
         return new SpriteImage(x, y, color, depth) { Recolor = recolor };
     }
 
-    private static RgbaImage ReadImage(string root, string relative, int width, int height, ref long sourceBytes)
+    internal static RgbaImage ReadImage(string root, string relative, int width, int height, ref long sourceBytes)
     {
         // Manifest-relative forward-slash paths only; nothing may leave the package directory.
         if (Path.IsPathRooted(relative) || relative.Contains('\\', StringComparison.Ordinal)

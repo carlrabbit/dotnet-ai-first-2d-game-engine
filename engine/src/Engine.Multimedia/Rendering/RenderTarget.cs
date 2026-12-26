@@ -8,6 +8,8 @@ public sealed class RenderTarget : IDisposable
     private readonly GraphicsDevice _device;
     private IntPtr _color;
     private IntPtr _depth;
+    private IntPtr _opaque;
+    private IntPtr _layer;
 
     internal RenderTarget(GraphicsDevice device, int width, int height)
     {
@@ -39,6 +41,40 @@ public sealed class RenderTarget : IDisposable
 
     internal IntPtr Depth => _depth;
 
+    /// <summary>Where the opaque pass draws in a frame with effects; zero until one was rendered.</summary>
+    internal IntPtr Opaque => _opaque;
+
+    /// <summary>Premultiplied linear effect accumulation; zero until a frame with effects.</summary>
+    internal IntPtr Layer => _layer;
+
+    internal bool IsDisposed => _color == IntPtr.Zero;
+
+    /// <summary>
+    /// Bytes of the two extra attachments, allocated by the first frame with visible effects and
+    /// kept for reuse until the target is disposed; zero before.
+    /// </summary>
+    public long TransparencyBytes => _layer == IntPtr.Zero ? 0 : (long)Width * Height * (4 + 8);
+
+    internal void EnsureTransparency()
+    {
+        if (_layer != IntPtr.Zero)
+        {
+            return;
+        }
+
+        const SDL.GPUTextureUsageFlags Usage = SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler;
+        try
+        {
+            _opaque = CreateTexture(SDL.GPUTextureFormat.R8G8B8A8Unorm, Usage);
+            _layer = CreateTexture(SDL.GPUTextureFormat.R16G16B16A16Float, Usage);
+        }
+        catch
+        {
+            _device.Release(ref _opaque, SDL.ReleaseGPUTexture);
+            throw;
+        }
+    }
+
     private IntPtr CreateTexture(SDL.GPUTextureFormat format, SDL.GPUTextureUsageFlags usage)
     {
         var info = new SDL.GPUTextureCreateInfo
@@ -58,5 +94,7 @@ public sealed class RenderTarget : IDisposable
     {
         _device.Release(ref _color, SDL.ReleaseGPUTexture);
         _device.Release(ref _depth, SDL.ReleaseGPUTexture);
+        _device.Release(ref _opaque, SDL.ReleaseGPUTexture);
+        _device.Release(ref _layer, SDL.ReleaseGPUTexture);
     }
 }

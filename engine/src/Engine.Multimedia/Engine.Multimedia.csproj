@@ -19,7 +19,10 @@
              Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" PropertyName="_ShaderCompilerPath" />
     </MSBuild>
-    <Exec Command="dotnet &quot;$(_ShaderCompilerPath)&quot; &quot;$(MSBuildProjectDirectory)/Shaders/sprite.hlsl&quot; &quot;$(IntermediateOutputPath)shaders&quot;" />
+    <ItemGroup>
+      <_ShaderProgram Include="sprite;effect;composite" />
+    </ItemGroup>
+    <Exec Command="dotnet &quot;$(_ShaderCompilerPath)&quot; &quot;$(MSBuildProjectDirectory)/Shaders/%(_ShaderProgram.Identity).hlsl&quot; &quot;$(IntermediateOutputPath)shaders&quot;" />
     <ItemGroup>
       <_ShaderBytecode Include="$(IntermediateOutputPath)shaders/*.dxil;$(IntermediateOutputPath)shaders/*.spv" />
       <EmbeddedResource Include="@(_ShaderBytecode)" LogicalName="shaders/%(_ShaderBytecode.Filename)%(_ShaderBytecode.Extension)"
