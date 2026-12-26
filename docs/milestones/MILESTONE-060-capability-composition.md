@@ -1,7 +1,7 @@
 # Milestone — Capability composition
 
 **ID:** M060
-**State:** ready
+**State:** implemented, awaiting planner review
 **Type:** feature
 
 ## Implementation responsibility
@@ -52,4 +52,4 @@ In scope: typed definitions, semantic composition, dependency validation, dynami
 - Feasibility: repository APIs and pinned guide checked by planner; Windows SDK/tool execution documented by accepted M058 evidence, not independently probed. Baseline executor GPT-5.6 Luna per existing planning profile; routine entry restore/build and project selection, report actual blocker if unavailable, no unauthorized provisioning. No human review or additional release qualification required for headless examples.
 
 ## Completion note
-Pending implementation and planner acceptance.
+Implemented 2026-12-26; all eight obligations complete in `.execution/M060.md`, planner acceptance pending. Operative contract: [capability composition](../greenfield/capability-composition.md). `Engine.Simulation` is unchanged. Release build of `engine/Engine.slnx`: 0 warnings, 0 errors. Tests: `Engine.Simulation.Tests` 150/150, `Engine.Gameplay.Tests` 22/22. Both short BenchmarkDotNet cases 0 B/op; direct warmed temporal workload 1,352 B in total over 5,000 advancements with stable queue capacity. Multimedia, native, sustained-coordinator, Linux and NativeAOT validation not run (unaffected or out of scope).
