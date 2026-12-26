@@ -1,7 +1,7 @@
 # Milestone — Semantic time and temporal execution
 
 **ID:** M058
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -141,3 +141,7 @@ F01–F03 resolved; the findings above that they supersede are 1 (scaling eviden
 | `-- temporal --seconds 60`, repeated because dispatch changed | serial 0 B, parallel 288 B; no collections |
 
 Measurements are in the [temporal contract](../greenfield/temporal-execution.md#measurements). Not run, as the correction allows or as before: the full benchmark matrix, repeated suite runs, multimedia tests, M056 benchmarks, Linux, NativeAOT, controlled timing qualification. AC-08 is met against the revised requirement. Planner review pending; not merged.
+
+## Final planner acceptance — 2026-12-26
+
+Corrected revision 873bacc accepted; all nine obligations complete. F01–F03 resolved. Revised validation satisfied: 150/150 simulation tests, five short BDN cases 0 B/op, stable storage scaling and sustained 0/288 B total. No allocation exception. No further implementation iteration required. Planner reviewed evidence without independent execution.
