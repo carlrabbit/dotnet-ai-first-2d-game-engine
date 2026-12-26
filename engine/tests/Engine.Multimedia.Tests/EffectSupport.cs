@@ -203,7 +203,7 @@ internal sealed class EffectStage : IDisposable
             var origin = Camera.WorldToScreen(instance.Position, Target.Width, Target.Height);
             for (var layer = 0; layer < instance.Package.Layers.Count; layer++)
             {
-                var sprite = instance.Package.Sprite(instance.Frame, instance.Orientation, 0, layer);
+                var sprite = instance.Package.Sprite(instance.Frame, instance.Orientation, instance.Direction ?? 0, layer);
                 for (var y = 0; y < Target.Height; y++)
                 {
                     for (var x = 0; x < Target.Width; x++)

@@ -6,12 +6,12 @@ Operative contract for `engine/` multimedia, delivered by [M054](../milestones/M
 
 | Path under `engine/` | Content |
 |---|---|
-| `src/Engine.Multimedia` | Library: package import, timelines, appearance composition, transparent effects, camera, preparation, GPU renderer, input, audio. |
+| `src/Engine.Multimedia` | Library: package and baked-effect import, timelines, appearance composition, transparent effects, camera, preparation, GPU renderer, input, audio. |
 | `src/Engine.ShaderCompiler` | Build-time HLSL to DXIL and SPIR-V with SDL_shadercross. Not referenced at runtime. |
 | `src/Engine.Viewer` | Internal host: capture, window, smokes. Not a supported product CLI. |
 | `tests/Engine.Multimedia.Tests` | TUnit tests and committed fixture packages. |
 | `benchmarks/Engine.Benchmarks` | BenchmarkDotNet CPU benchmarks and frame measurement on a real device. |
-| `dependencies/sprite-bench.json` | Pinned producer URL, revision and package schema. |
+| `dependencies/sprite-bench.json` | Pinned producer URL, revision, package schema and baked effect schema. |
 
 ## Commands
 
@@ -31,6 +31,8 @@ dotnet run -c Release --project benchmarks/Engine.Benchmarks -- --filter '*Chara
 dotnet run -c Release --project benchmarks/Engine.Benchmarks -- gpu --backend vulkan --out ../artifacts/greenfield/m055/gpu-vulkan.json
 dotnet run -c Release --project src/Engine.Viewer -- capture --scene rain --out ../artifacts/greenfield/m057/rain --frames 45
 dotnet run -c Release --project src/Engine.Viewer -- window --scene rain
+dotnet run -c Release --project src/Engine.Viewer -- capture --scene smoke --out ../artifacts/greenfield/m057/smoke --frames 75
+dotnet run -c Release --project src/Engine.Viewer -- window --scene smoke
 dotnet run -c Release --project src/Engine.Viewer -- present-check --backend vulkan --out ../artifacts/greenfield/m057/present-vulkan.json
 dotnet run -c Release --project benchmarks/Engine.Benchmarks -- gpu-effects --backend vulkan --out ../artifacts/greenfield/m057/gpu-effects-vulkan.json
 dotnet run -c Release --project benchmarks/Engine.Benchmarks -- --filter '*EffectBenchmarks*' --artifacts ../artifacts/greenfield/m057/benchmarkdotnet
@@ -159,9 +161,17 @@ Each nonempty class is one instanced draw, plus one composite draw when effects 
 
 `SpriteRenderer.Resources` reports atlas, effect texture and retained instance, effect and palette buffer bytes; each buffer has an upload transfer buffer of the same size. Effect instances are 64 bytes; buffers grow to powers of two and are not shrunk. `RenderTarget.TransparencyBytes` is 12 bytes per pixel, allocated by the first frame with visible effects and kept until the target is disposed. `FramePreparer.EffectCapacity` is the retained CPU capacity. `FrameStats` adds `Effects`, `EffectQuads` and `EffectBytes`.
 
-### Producer boundary
+### Baked producer effects
 
-No producer format for baked effects exists yet ([sprite bench #38](https://github.com/carlrabbit/ai-sprite-asset-bench/issues/38)); the engine defines no manifest for it. A later importer converts the producer's published output into `EffectVisual.Create` arguments. The rain streak and splash in the viewer (`RainEffects`) and the test visuals are synthetic.
+`BakedEffectPackage.Load(directory)` reads the producer's offline package, `schemaVersion` 1 and kind `baked_particle_effect` ([producer contract at the pinned revision](https://github.com/carlrabbit/ai-sprite-asset-bench/blob/fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3/docs/PARTICLES.md#baked-effect-production-m0027)), into an ordinary `EffectVisual`. It is import only: no particle data, emitter or evaluator, and nothing of the producer at runtime. The producer's resource packages (`particle_visual`, `particle_effect`) are not read.
+
+- Checked: orthographic projection, units, sRGB, linear source-over and straight alpha; the resolved profile; one sequence for every orientation and view; frame indexes, times and durations; `once` or `loop`; `playSeconds` equal to the summed durations; integer offsets and canvas sizes; 8-bit RGBA images of the stated size under package-relative paths. Failures use the importer's `asset.*` codes.
+- `Views` index `EffectInstance.Direction` and `Orientations` index `EffectInstance.Orientation`; with `Direction` unset the view matching the camera azimuth is chosen. The camera must have the baked `pixelsPerUnit` and elevation.
+- Time zero is the producer's `fromSeconds`, and frame boundaries are the running sum of the produced (APNG-rounded) durations. A loop wraps at `playSeconds`. A one-shot keeps its last frame's hold through one closing timeline entry with the same image, so `Visual.FrameCount` is `SourceFrameCount` + 1 and it has played once its age reaches `Visual.Timeline.DurationSeconds`. The game decides to remove or restart it.
+- Images keep their straight alpha and the union canvas of their sequence. An empty frame keeps its time and draws nothing.
+- `Context` (subject, animation, pose, duration) is provenance for registration. The engine does not evaluate it: a game that composes an effect baked against a subject (the producer's moving steam valve, for example) matches pose, time, orientation and origin itself. The bake hides particles behind that subject only as it was evaluated; there is no arbitrary depth interleaving.
+
+The committed example is the producer's smoke plume with its `review` profile (two views, two orientations, 66 frames, 5.4833 s once). The viewer's `smoke` scene places it behind, in front of and beside an opaque figure baked at the same 100 px per unit and elevation 20 (`SmokeStacks`). The rain streak and splash (`RainEffects`) and the mathematical test visuals remain synthetic.
 
 ## Input
 
@@ -191,13 +201,17 @@ The engine owns every `Sound` and `AudioTrack` it creates. Dispose them when no 
 
 All but the M054 profiles and `production/swatch.ts` are the producer's own reference sources and profiles. `provenance.json` records producer revision, tool versions and every command. `regenerate.ps1` needs git, Bun and Blockbench (it opens the editor). Each run clones the pinned revision into its own new temporary directory and removes only that; `-Checkout <path>` clones from a local repository, which is only read. Regeneration at the M055 pin reproduced the six M054 packages' color and depth bytes; cross-host byte identity is not promised. Changing the pin is an explicit edit of `dependencies/sprite-bench.json` followed by regeneration and tests.
 
+`tests/fixtures/effects` holds the baked smoke plume and its opaque companion sprite (the producer's `visitor` under `production/effect-profiles.ts`), about 0.5 MB, with their own `provenance.json`: revision, tool versions, selected profiles, commands, and file counts, manifest hashes and content digests. `production/regenerate-effects.ps1` regenerates both with the same tools and isolation as above; `-Checkout` works likewise.
+
+The pin moved to `fd6d39d` for baked effects. `packages/provenance.json` still records `e6aa0e994b4fd7b61f200fc6ac11a19c75992e5d`, where those packages were produced; regeneration of all 23 into a scratch directory at the new pin was byte-identical to them.
+
 ## Performance measurement coverage
 
 Follow [performance engineering](performance.md) for new or changed hot paths. M054 CPU benchmarks use BenchmarkDotNet MemoryDiagnoser for sprite preparation (overhead 100/2,000 and oblique 100/1,000 instances) and package loading. Preparation setup is outside the measured operation. The GPU measurement uses 60 warm-up and 300 measured frames and reports median, P95 and maximum preparation, submission and submit-to-fence timings, plus texture and instance-data volume. It waits for completion each frame; this is isolated device evidence, not normal asynchronous game-loop latency. Instance bytes are not managed allocations. The M054 GPU measurement does not report managed allocations per frame, GC collections or pauses, or P99 latency. Extend allocation and resource evidence, including sustained-loop allocation measurements where consequential, when next changing renderer hot paths; define workload-specific budgets in that delivery. On the shared development machine, timing and GC frequency/pause measurements are diagnostic only; controlled timing qualification is separately planned. Texture and instance-data sizes remain useful deterministic workload metrics. Existing M054 results remain historical evidence.
 
 ## Limitations
 
-Windows x64 only; Linux and NativeAOT are unqualified. No GPU timestamps (completion is timed by fence). Static residency: every frame of every loaded package, including every variant, is uploaded at construction, one mip level, no streaming or culling. All layers of an instance share one transform. Blending exists only for flat effects: no transparent sprite-package materials, additive or other blend modes, particle simulation, rigs or IK, lighting, game UI or gamepad input. At most 64 compatibility sets per definition and 65535 materials per atlas. Audibility of device playback is not measured. Symbolic links inside a package directory are not rejected. The one-shot `SpritePreparer.Prepare` allocates more than it did in M054.
+Windows x64 only; Linux and NativeAOT are unqualified. No GPU timestamps (completion is timed by fence). Static residency: every frame of every loaded package, including every variant, is uploaded at construction, one mip level, no streaming or culling. All layers of an instance share one transform. Blending exists only for flat effects: no transparent sprite-package materials, additive or other blend modes, particle simulation, rigs or IK, lighting, game UI or gamepad input. At most 64 compatibility sets per definition and 65535 materials per atlas. Audibility of device playback is not measured. A baked effect uploads every view, orientation and frame: the smoke example takes 32 MiB of effect texture (two 2048² pages) from under 0.5 MB of PNG. Symbolic links inside a package directory are not rejected. The one-shot `SpritePreparer.Prepare` allocates more than it did in M054.
 
 Registered comparisons with a producer combined render are exact only on a common lattice and encoding; fractional placement, rotation and resampling are not claimed to match. Coincident surfaces in different partitions resolve by the tie rank.
 

@@ -12,8 +12,8 @@ using SDL3;
 const string Usage = """
     usage: Engine.Viewer <command> [options]
       info                                       loaded versions and GPU device
-      capture --scene overhead|oblique|rain --out DIR [--frames N]    offscreen, no window
-      window  --scene overhead|oblique|rain [--frames N] [--out DIR]  interactive window
+      capture --scene overhead|oblique|rain|smoke --out DIR [--frames N]    offscreen, no window
+      window  --scene overhead|oblique|rain|smoke [--frames N] [--out DIR]  interactive window
       present-check [--out FILE]                 on-screen color of a mixed frame
       input-smoke --out FILE                     native window-message input check
       audio-smoke [--out FILE]                   default playback device check
@@ -109,7 +109,8 @@ int Render(bool interactive)
 
     using var device = GraphicsDevice.Create(backend);
     var rain = scene.Rain;
-    using var renderer = new SpriteRenderer(device, scene.Packages, new RendererOptions { Effects = rain?.Visuals ?? [] });
+    var smoke = scene.Smoke;
+    using var renderer = new SpriteRenderer(device, scene.Packages, new RendererOptions { Effects = rain?.Visuals ?? smoke?.Visuals ?? [] });
     var frame = new FramePreparer(renderer.Atlas, renderer.Effects);
     var simulated = 0.0;
     using var target = renderer.CreateTarget(width, height);
@@ -168,7 +169,7 @@ int Render(bool interactive)
         var animation = interactive ? (int)(clock.Elapsed.TotalSeconds * 8) % scene.Frames : rendered % scene.Frames;
         var clear = new Vector4(0.08f, 0.09f, 0.11f, 1);
         FrameStats stats;
-        if (rain is null)
+        if (rain is null && smoke is null)
         {
             stats = renderer.Render(target, scene.Instances(animation), camera, clear, window);
         }
@@ -176,7 +177,7 @@ int Render(bool interactive)
         {
             // The game advances its own effects: 30 steps per captured frame second.
             var now = interactive ? clock.Elapsed.TotalSeconds : (rendered + 1) / 30.0;
-            rain.Update(DemoScenes.RainDrops, now, (float)Math.Min(0.1, now - simulated));
+            rain?.Update(DemoScenes.RainDrops, now, (float)Math.Min(0.1, now - simulated));
             simulated = now;
             frame.Begin(camera, target.Width, target.Height);
             foreach (var instance in scene.Instances(animation))
@@ -184,7 +185,8 @@ int Render(bool interactive)
                 frame.Add(instance);
             }
 
-            rain.Submit(frame, DemoScenes.RainDrops, now);
+            rain?.Submit(frame, DemoScenes.RainDrops, now);
+            smoke?.Submit(frame, now);
             frame.Complete();
             stats = renderer.Render(target, frame, clear, window);
         }
@@ -208,6 +210,7 @@ int Render(bool interactive)
             frames = rendered,
             presented,
             atlas = new { renderer.Atlas.PageSize, renderer.Atlas.PageCount, renderer.Atlas.ImageCount, renderer.Atlas.TextureBytes },
+            effectAtlas = renderer.Effects is { } atlas ? new { atlas.PageSize, atlas.PageCount, atlas.ImageCount, atlas.TextureBytes } : null,
             gpu = device.Diagnostics,
         },
         output is null ? null : Path.Combine(output, "capture.json"));

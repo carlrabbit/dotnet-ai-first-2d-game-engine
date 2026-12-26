@@ -1,7 +1,8 @@
 {
   "name": "ai-sprite-asset-bench",
   "url": "https://github.com/carlrabbit/ai-sprite-asset-bench.git",
-  "revision": "e6aa0e994b4fd7b61f200fc6ac11a19c75992e5d",
+  "revision": "fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3",
   "packageSchemaVersion": 3,
+  "bakedEffectSchemaVersion": 1,
   "role": "authoring-time only; runtime, tests and benchmarks consume committed packages"
 }

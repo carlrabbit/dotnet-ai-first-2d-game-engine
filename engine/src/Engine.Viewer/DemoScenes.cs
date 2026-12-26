@@ -1,5 +1,6 @@
 using System.Numerics;
 using Engine.Multimedia.Assets;
+using Engine.Multimedia.Effects;
 using Engine.Multimedia.Rendering;
 
 namespace Engine.Viewer;
@@ -14,6 +15,9 @@ public sealed record DemoScene(
 {
     /// <summary>Game-owned effects of the scene; null for an opaque-only scene.</summary>
     public RainEffects? Rain { get; init; }
+
+    /// <summary>Game-placed baked effects of the scene; null otherwise.</summary>
+    public SmokeStacks? Smoke { get; init; }
 }
 
 public static class DemoScenes
@@ -44,13 +48,27 @@ public static class DemoScenes
         "overhead" => Overhead(packages),
         "oblique" => Oblique(packages),
         "rain" => Oblique(packages) with { Name = "rain", Rain = new RainEffects(RainDrops, 315, 35, 32) },
-        _ => throw new ArgumentException($"unknown scene '{name}' (overhead, oblique, rain)", nameof(name)),
+        "smoke" => Smoke(packages),
+        _ => throw new ArgumentException($"unknown scene '{name}' (overhead, oblique, rain, smoke)", nameof(name)),
     };
 
     public const int RainDrops = 700;
 
     /// <summary>Height in meters of the meadow column under a ground position.</summary>
     public static float MeadowHeight(float x, float z) => 0.5f * (HeightMap[(int)z][(int)x] - '0' + 1);
+
+    /// <summary>The baked producer effect beside an opaque sprite of the same scale and elevation.</summary>
+    private static DemoScene Smoke(string root)
+    {
+        // The effect fixtures sit beside the packages: the baked effect and its companion sprite.
+        var effects = Path.Combine(root, "..", "effects");
+        var figure = SpritePackage.Load(Path.Combine(effects, "smoke_stage"));
+        var camera = new Camera(35, 20, 100) { Target = new Vector3(0.25f, 1.1f, -0.1f) };
+        return new DemoScene("smoke", camera, [figure], _ => [new SpriteInstance("figure", figure, Vector3.Zero)], 1)
+        {
+            Smoke = new SmokeStacks(BakedEffectPackage.Load(Path.Combine(effects, "smoke_baked")), camera),
+        };
+    }
 
     private static DemoScene Overhead(string root)
     {
