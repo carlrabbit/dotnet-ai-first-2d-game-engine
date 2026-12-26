@@ -37,6 +37,10 @@ internal sealed class Journal<T>(Store<T> store) : Journal
 
     public override Store Store => store;
 
+    public int Count => _entries.Count;
+
+    public int KeyAt(int index) => _entries[index].Key;
+
     public void BeginDeferred()
     {
         if (_deferred.Length == 0)
@@ -84,6 +88,8 @@ internal sealed class Journal<T>(Store<T> store) : Journal
     public override string? Prepare(Frame frame, ref int changes)
     {
         var observed = store.Observers.Length != 0;
+        var index = store.Index;
+        index?.BeginPlan();
         foreach (ref var entry in CollectionsMarshal.AsSpan(_entries))
         {
             var slot = store.SlotOf(entry.Key);
@@ -100,6 +106,15 @@ internal sealed class Journal<T>(Store<T> store) : Journal
             if (present && store.Violation(in store.ValueRef(slot)) is { } reason)
             {
                 return $"{store.Name}: {reason}";
+            }
+
+            if (index is not null)
+            {
+                T value = present ? store.ValueRef(slot) : default;
+                if (index.Plan(entry.Key, present, in value) is { } refused)
+                {
+                    return $"{store.Name}: {refused}";
+                }
             }
 
             changes++;
@@ -126,6 +141,7 @@ internal sealed class Journal<T>(Store<T> store) : Journal
             }
         }
 
+        index?.Reserve();
         return null;
     }
 
@@ -133,9 +149,17 @@ internal sealed class Journal<T>(Store<T> store) : Journal
     {
         foreach (ref var entry in CollectionsMarshal.AsSpan(_entries))
         {
-            if (entry.Changed)
+            if (!entry.Changed)
             {
-                store.RevisionRef(entry.Key)++;
+                continue;
+            }
+
+            store.RevisionRef(entry.Key)++;
+            if (store.Index is { } index)
+            {
+                var slot = store.SlotOf(entry.Key);
+                T value = slot < 0 ? default : store.ValueRef(slot);
+                index.Apply(entry.Key, slot >= 0, in value);
             }
         }
     }

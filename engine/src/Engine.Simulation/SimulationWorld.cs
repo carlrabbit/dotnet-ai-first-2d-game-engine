@@ -61,6 +61,17 @@ public sealed class SimulationWorld
     public ComponentStore<T> RegisterComponent<T>(string name)
         where T : unmanaged => Register(name, id => new ComponentStore<T>(this, id, name));
 
+    /// <summary>
+    /// The store of physical bodies, with its derived spatial index. Every write path, including generic
+    /// component access, keeps the index consistent at commit and refuses bodies that cannot be placed.
+    /// </summary>
+    public ComponentStore<SpatialBody> RegisterSpatial(string name, PhysicalCatalog catalog, int cellSizeCentimetres = 400)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellSizeCentimetres);
+        return Register(name, id => new ComponentStore<SpatialBody>(this, id, name) { Index = new SpatialIndex(catalog, cellSizeCentimetres) });
+    }
+
     public DenseStore<TAddress, T> RegisterStore<TAddress, T>(string name, AddressLayout<TAddress> layout, T initial = default)
         where TAddress : unmanaged
         where T : unmanaged

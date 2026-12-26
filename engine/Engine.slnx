@@ -3,11 +3,13 @@
     <Project Path="src/Engine.Multimedia/Engine.Multimedia.csproj" />
     <Project Path="src/Engine.ShaderCompiler/Engine.ShaderCompiler.csproj" />
     <Project Path="src/Engine.Simulation/Engine.Simulation.csproj" />
+    <Project Path="src/Engine.Simulation.Producer/Engine.Simulation.Producer.csproj" />
     <Project Path="src/Engine.Viewer/Engine.Viewer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Engine.Multimedia.Tests/Engine.Multimedia.Tests.csproj" />
     <Project Path="tests/Engine.Simulation.Tests/Engine.Simulation.Tests.csproj" />
+    <Project Path="tests/Engine.Viewer.Tests/Engine.Viewer.Tests.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Engine.Benchmarks/Engine.Benchmarks.csproj" />

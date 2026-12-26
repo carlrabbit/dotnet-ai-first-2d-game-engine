@@ -412,7 +412,7 @@ public sealed class ExecutionTests
         Type[] scopes =
         [
             typeof(SimContext), typeof(ComponentReader<>), typeof(ComponentWriter<>), typeof(DenseReader<,>),
-            typeof(DenseWriter<,>), typeof(EntityEnumerator<>),
+            typeof(DenseWriter<,>), typeof(EntityEnumerator<>), typeof(SpatialReader),
         ];
         await Assert.That(scopes.All(t => t.IsByRefLike)).IsTrue();
         var publicScopes = typeof(SimContext).Assembly.GetExportedTypes()

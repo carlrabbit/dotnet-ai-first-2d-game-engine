@@ -10,6 +10,6 @@
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Engine.Simulation/Engine.Simulation.csproj" />
+    <ProjectReference Include="../../src/Engine.Simulation.Producer/Engine.Simulation.Producer.csproj" />
   </ItemGroup>
 </Project>
