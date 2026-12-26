@@ -98,3 +98,21 @@ export const yard_iso = production({
   })),
   ...sampling,
 });
+
+/** The top view with a sprite-lattice map beside the ground map, for the mixed-map import. */
+export const yard_mixed = production({
+  key: "yard_mixed",
+  elevation: 90,
+  views: [{ name: "top", azimuth: 0 }],
+  ...sampling,
+  spatial: {
+    maps: [
+      ...sampling.spatial.maps,
+      {
+        name: "outline",
+        space: "sprite" as const,
+        select: [{ component: "" }],
+      },
+    ],
+  },
+});

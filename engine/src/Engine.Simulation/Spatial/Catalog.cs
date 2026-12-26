@@ -29,7 +29,7 @@ public sealed class GroundMask
         Width = width;
         Height = height;
         _bits = bits;
-        Stride = (width + 63) / 64;
+        Stride = StrideOf(width);
         int minColumn = width, minRow = height, maxColumn = -1, maxRow = -1;
         for (var row = 0; row < height; row++)
         {
@@ -64,7 +64,7 @@ public sealed class GroundMask
     /// <summary>Occupied cells.</summary>
     public int Count { get; }
 
-    public long ByteSize => _bits.Length * sizeof(ulong);
+    public long ByteSize => _bits.LongLength * sizeof(ulong);
 
     internal double CellCentimeters { get; }
 
@@ -86,15 +86,16 @@ public sealed class GroundMask
             throw new ArgumentOutOfRangeException(nameof(cellSizeMeters), "Cell size must be within 0.1 mm and 10 km.");
         }
 
-        if (width < 0 || height < 0 || (long)width * height > MaxCells)
+        // An empty map is 0 x 0: a single zero side would leave the other unbounded by the cell limit.
+        if (width < 0 || height < 0 || (width == 0) != (height == 0) || (long)width * height > MaxCells)
         {
-            throw new ArgumentOutOfRangeException(nameof(width), $"A map holds 0 to {MaxCells} cells.");
+            throw new ArgumentOutOfRangeException(nameof(width), $"A map is 0 x 0 or has positive sides and at most {MaxCells} cells.");
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs((long)offsetX), MaxCells);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs((long)offsetZ), MaxCells);
-        var stride = (width + 63) / 64;
-        var bits = new ulong[stride * height];
+        var stride = StrideOf(width);
+        var bits = new ulong[(long)stride * height];
         for (var row = 0; row < height; row++)
         {
             for (var column = 0; column < width; column++)
@@ -116,6 +117,8 @@ public sealed class GroundMask
         var width = rows.Length == 0 ? 0 : rows.Max(r => r.Length);
         return Create(cellSizeMeters, offsetX, offsetZ, width, rows.Length, (x, z) => x < rows[z].Length && rows[z][x] == '#');
     }
+
+    private static int StrideOf(int width) => (int)(((long)width + 63) / 64);
 
     public bool IsSet(int column, int row) =>
         (uint)column < (uint)Width && (uint)row < (uint)Height &&

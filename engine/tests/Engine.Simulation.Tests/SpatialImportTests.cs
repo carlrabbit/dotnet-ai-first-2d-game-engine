@@ -181,6 +181,103 @@ public sealed class SpatialImportTests
         await Assert.That(() => ProducerPackage.Load(copy.Directory)).Throws<SimulationException>();
     }
 
+    /// <summary>
+    /// A produced package with a ground map and a sprite map of the same barricade. The producer lists them
+    /// apart; only the ground map is physical, and it equals the one of the ground-only package.
+    /// </summary>
+    [Test]
+    public async Task APackageWithSpriteMapsImportsOnlyItsGroundMaps()
+    {
+        var directory = Path.Combine(Fixtures, "barricade_mixed");
+        var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "manifest.json")))!;
+        await Assert.That(manifest["visual"]!["maps"]![0]!["name"]!.GetValue<string>()).IsEqualTo("outline");
+        await Assert.That(manifest["visual"]!["maps"]![0]!["entries"]![0]!["cells"]!.GetValue<int>()).IsGreaterThan(0);
+        var selection = new SampleSelection("s", 0, [new RoleSelection("solid", "solid")]);
+
+        var package = ProducerPackage.Load(directory);
+        var mixed = package.State(selection).Geometry[0].Mask!;
+        var groundOnly = ProducerPackage.Load(Path.Combine(Fixtures, "barricade_top")).State(selection).Geometry[0].Mask!;
+
+        await Assert.That(package.MapNames).IsEquivalentTo(["solid"]);
+        await Assert.That((mixed.CellSizeMeters, mixed.OffsetX, mixed.OffsetZ, mixed.Width, mixed.Height, mixed.Count))
+            .IsEqualTo((groundOnly.CellSizeMeters, groundOnly.OffsetX, groundOnly.OffsetZ, groundOnly.Width, groundOnly.Height, groundOnly.Count));
+        await Assert.That(() => package.State(new SampleSelection("s", 0, [new RoleSelection("solid", "outline")]))).Throws<SimulationException>();
+    }
+
+    [Test]
+    [Arguments(0.0, 0.0)]
+    [Arguments(0.0, 2.0)]
+    [Arguments(0.0, 1.000001)]
+    [Arguments(0.6, 0.6)]
+    public async Task AnOrientationThatIsNotAUnitQuaternionIsRefused(double y, double w)
+    {
+        using var copy = new Copy("barricade_top");
+        copy.Edit(manifest => manifest["orientations"]![0]!["orientation"] = new JsonArray(0, y, 0, w));
+
+        await Assert.That(() => ProducerPackage.Load(copy.Directory)).Throws<SimulationException>();
+    }
+
+    [Test]
+    public async Task ProducerRoundingKeepsAnOrientationValid()
+    {
+        using var copy = new Copy("barricade_top");
+        copy.Edit(manifest => manifest["orientations"]![0]!["orientation"] = new JsonArray(0, 0, 0, 0.999999999));
+
+        var state = ProducerPackage.Load(copy.Directory).State(new SampleSelection("s", 0, [new RoleSelection("solid", "solid")]));
+
+        await Assert.That(state.BakedYawDegrees).IsEqualTo(0f);
+    }
+
+    [Test]
+    [Arguments(float.NaN)]
+    [Arguments(float.PositiveInfinity)]
+    [Arguments(float.NegativeInfinity)]
+    public async Task ANonFiniteBakedYawIsRefused(float yaw)
+    {
+        var package = ProducerPackage.Load(Path.Combine(Fixtures, "shell_survey"));
+
+        foreach (var orientation in new[] { 0, 1 })
+        {
+            var selection = new SampleSelection("s", 1, Roles) { OrientationIndex = orientation, BakedYawDegrees = yaw };
+            await Assert.That(() => package.State(selection)).Throws<SimulationException>();
+        }
+    }
+
+    [Test]
+    [Arguments(0, 1)]
+    [Arguments(1, 0)]
+    [Arguments(0, int.MaxValue)]
+    [Arguments(int.MaxValue, 0)]
+    [Arguments(int.MaxValue, 1)]
+    [Arguments(65536, 65536)]
+    [Arguments(GroundMask.MaxCells + 1, 1)]
+    [Arguments(-1, -1)]
+    public async Task InvalidMapDimensionsAreRefused(int width, int height)
+    {
+        await Assert.That(() => GroundMask.Create(1, 0, 0, width, height, static (_, _) => true)).Throws<ArgumentOutOfRangeException>();
+
+        using var copy = new Copy("barricade_top");
+        copy.Edit(manifest =>
+        {
+            var entry = manifest["spatial"]!["maps"]![0]!["entries"]![0]!;
+            entry["width"] = width;
+            entry["height"] = height;
+        });
+        await Assert.That(() => ProducerPackage.Load(copy.Directory)).Throws<SimulationException>();
+    }
+
+    [Test]
+    public async Task TheSmallestAndWidestMapsAreAccepted()
+    {
+        var empty = GroundMask.Create(1, 0, 0, 0, 0, static (_, _) => true);
+        var widest = GroundMask.Create(1, 0, 0, GroundMask.MaxCells, 1, static (column, _) => column == GroundMask.MaxCells - 1);
+
+        await Assert.That((empty.Count, empty.ByteSize)).IsEqualTo((0, 0L));
+        await Assert.That((widest.Count, widest.ByteSize)).IsEqualTo((1, (long)GroundMask.MaxCells / 8));
+        await Assert.That(widest.IsSet(GroundMask.MaxCells - 1, 0)).IsTrue();
+        await Assert.That(() => GroundMask.FromRows(1, 0, 0, "", "")).Throws<ArgumentOutOfRangeException>();
+    }
+
     private static SimulationWorld Survey(PhysicalState state, out PhysicalCatalog catalog, out ComponentStore<SpatialBody> bodies)
     {
         var roles = state.Geometry.Select(g => g.Role).ToArray();

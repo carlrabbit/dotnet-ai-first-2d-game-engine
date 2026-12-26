@@ -54,6 +54,13 @@
       "files": 18,
       "bytes": 35671.0,
       "manifestSha256": "eb780471c14ec2c87c03e7431d7d471c4a6385c835de7f92242b2846c3d3fe14"
+    },
+    {
+      "package": "barricade_mixed",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset barricade --profile yard_mixed --out .tmp/m059/barricade_mixed",
+      "files": 5,
+      "bytes": 3485,
+      "manifestSha256": "c2033f2f48882151c3ddfc919058a9100a211d756ffb70b6ba2cbc2b3ff49141"
     }
   ]
 }

@@ -2,7 +2,7 @@
 .SYNOPSIS
   Regenerates the committed M059 physical fixtures with the pinned producer.
 .DESCRIPTION
-  Needs git, Bun and, for the four yard packages, Blockbench. The shell survey is the producer's own
+  Needs git, Bun and, for the yard packages, Blockbench. The shell survey is the producer's own
   source and is computed without an editor. Every invocation clones the pinned revision into its own
   new temporary directory, produces there and removes only that directory. -Checkout names a local
   repository to clone from instead of the pinned URL; it is only read. -SurveyOnly skips Blockbench.
@@ -27,6 +27,7 @@ if (-not $SurveyOnly) {
             $fixtures["$($asset)_$($profile.Substring(5))"] = @('--source', "$local/physical.ts", '--asset', $asset, '--profile', $profile)
         }
     }
+    $fixtures['barricade_mixed'] = @('--source', "$local/physical.ts", '--asset', 'barricade', '--profile', 'yard_mixed')
 }
 
 New-Item -ItemType Directory -Force $Output | Out-Null

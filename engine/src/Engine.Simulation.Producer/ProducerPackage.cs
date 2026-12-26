@@ -30,6 +30,9 @@ public sealed class ProducerPackage
 {
     public const int SchemaVersion = 3;
 
+    /// <summary>The producer rounds quaternion components to 1e-9, which moves the squared norm by at most 2e-9.</summary>
+    private const double NormTolerance = 1e-8;
+
     private readonly Dictionary<(int Time, int Orientation), Sample> _samples = [];
     private readonly Dictionary<string, Dictionary<(int Time, int Orientation), GroundMask>> _maps = new(StringComparer.Ordinal);
     private readonly Dictionary<int, (double X, double Y, double Z, double W)> _orientations = [];
@@ -66,6 +69,11 @@ public sealed class ProducerPackage
     public PhysicalState State(SampleSelection selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
+        if (!float.IsFinite(selection.BakedYawDegrees))
+        {
+            throw Invalid("the declared baked yaw must be finite");
+        }
+
         var key = (selection.TimeIndex, selection.OrientationIndex);
         if (!_samples.TryGetValue(key, out var sample))
         {
@@ -121,6 +129,11 @@ public sealed class ProducerPackage
         foreach (var orientation in manifest.GetProperty("orientations").EnumerateArray())
         {
             var q = Numbers(orientation.GetProperty("orientation"), 4);
+            if (!(Math.Abs((q[0] * q[0]) + (q[1] * q[1]) + (q[2] * q[2]) + (q[3] * q[3]) - 1) <= NormTolerance))
+            {
+                throw Invalid("an orientation is not a unit quaternion");
+            }
+
             if (!_orientations.TryAdd(orientation.GetProperty("index").GetInt32(), (q[0], q[1], q[2], q[3])))
             {
                 throw Invalid("an orientation index is used twice");
@@ -191,6 +204,8 @@ public sealed class ProducerPackage
             }
         }
 
+        // spatial.maps holds only ground maps. The producer lists sprite-lattice maps under visual.maps,
+        // which is not physical and is not read.
         foreach (var map in spatial.GetProperty("maps").EnumerateArray())
         {
             var name = map.GetProperty("name").GetString() ?? string.Empty;
@@ -238,7 +253,7 @@ public sealed class ProducerPackage
         var height = entry.GetProperty("height").GetInt32();
         var cells = entry.GetProperty("cells").GetInt32();
         var path = entry.GetProperty("path");
-        if (offset.Length != 2 || width < 0 || height < 0 || cells < 0 || (long)width * height > GroundMask.MaxCells)
+        if (offset.Length != 2 || width < 0 || height < 0 || (width == 0) != (height == 0) || cells < 0 || (long)width * height > GroundMask.MaxCells)
         {
             throw Invalid($"map '{map}': offset, dimensions or cell count are out of range");
         }

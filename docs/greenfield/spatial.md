@@ -41,7 +41,7 @@ A world-positioned entity has one `SpatialBody`: position, yaw, `PhysicalDefinit
 
 A `PhysicalCatalog` holds immutable definitions shared by every body. It declares a set of game-defined **roles** (for example `solid`). A definition has named **states** (open, closed); each state has game-authored category bits, bounds, and for *every* role either a `GroundMask` with an elevation interval or `RoleGeometry.Empty`. Missing geometry is an error, never silently solid or free.
 
-A `GroundMask` is packed bits: cell (column, row) starts at `(OffsetX + column, OffsetZ + row)` cells from the origin, columns toward +X, rows toward +Z, at most 2^24 cells. With its elevation interval it is a conservative prism, not evidence of 3D shape or clearance.
+A `GroundMask` is packed bits: cell (column, row) starts at `(OffsetX + column, OffsetZ + row)` cells from the origin, columns toward +X, rows toward +Z, at most 2^24 cells. An empty map is exactly 0 x 0; a map with one zero side is refused. With its elevation interval it is a conservative prism, not evidence of 3D shape or clearance.
 
 `PhysicalState.BakedYawDegrees` is the heading the geometry was produced at. A body's yaw applies relative to it, so a pre-rotated sample is not rotated twice.
 
@@ -104,7 +104,9 @@ A sparse uniform X/Z grid (4 m cells by default) over a hash table and a pooled 
 
 `ProducerPackage.Load(directory).State(selection)` reads a schema 3 package at the pin in `dependencies/sprite-bench.json`. The selection names the state, categories, spatial time and orientation index, baked yaw, and for each role a map name (or none, declaring it empty) with an optional elevation interval; the default interval is the sample's height bounds. A sample, single asset or composition, is one rigid definition; per-instance ownership is not inferred from composition maps.
 
-Schema, meters, `+x`/`+z` map axes, references, finite ordered bounds, offsets and dimensions, safe relative paths, 8-bit RGBA PNG headers, binary pixels and cell counts are validated; the declared baked yaw must equal the orientation's rotation. Failures are `SimulationException` with code `spatial.import`. Nothing is inferred from visual pixels and no texture is loaded. The runtime has no producer dependency.
+Only `spatial.maps` is read. At the pinned revision it holds the ground maps; the producer lists sprite-lattice maps under `visual.maps`, so a package with both imports its ground maps and the sprite maps are ignored.
+
+Schema, meters, unit orientation quaternions (squared norm within 1e-8 of 1; the producer rounds components to 1e-9), a finite declared baked yaw, `+x`/`+z` map axes, references, finite ordered bounds, offsets and dimensions, safe relative paths, 8-bit RGBA PNG headers, binary pixels and cell counts are validated; the declared baked yaw must equal the orientation's rotation. Failures are `SimulationException` with code `spatial.import`. Nothing is inferred from visual pixels and no texture is loaded. The runtime has no producer dependency.
 
 ## Rendering
 
@@ -112,7 +114,7 @@ Schema, meters, `+x`/`+z` map axes, references, finite ordered bounds, offsets a
 
 ## Fixtures
 
-`tests/fixtures/spatial` (about 130 KB) holds the producer's own `shell_survey` (maps only, used headlessly) and top and eight-direction packages of an asymmetric barricade and a gate, closed and open, authored in `production/physical.ts` so that each has matching visuals and ground maps. `provenance.json` records revision, tool versions, commands and manifest hashes. `regenerate-physical.ps1` needs git, Bun and Blockbench; `-SurveyOnly` skips Blockbench and `-Checkout` clones from a local repository, which is only read. Regeneration on the recording host reproduced all 73 files byte for byte; cross-host identity is not promised.
+`tests/fixtures/spatial` (about 130 KB) holds the producer's own `shell_survey` (maps only, used headlessly) and top and eight-direction packages of an asymmetric barricade and a gate, closed and open, authored in `production/physical.ts` so that each has matching visuals and ground maps, plus `barricade_mixed`, the barricade with a sprite map beside its ground map. `provenance.json` records revision, tool versions, commands and manifest hashes. `regenerate-physical.ps1` needs git, Bun and Blockbench; `-SurveyOnly` skips Blockbench and `-Checkout` clones from a local repository, which is only read. Regeneration on the recording host reproduced the 73 files then committed byte for byte; cross-host identity is not promised. `barricade_mixed` was added later by one run of the recorded command, with its provenance entry appended by hand.
 
 ## Measurements
 
@@ -144,4 +146,4 @@ Candidate counts follow local density, not population. The setup times are singl
 
 ## Limitations
 
-Windows x64 only; Linux and NativeAOT are unqualified. No terrain, pathfinding, perception, movement controllers, continuous collision, physics, support propagation, parent/child transforms, picking, persistence or streaming. Geometry is 2D occupancy with one elevation interval per role. The index is a single-level grid without geographic locking: any writer of a spatial store excludes its queries. The importer does not reject symbolic links inside a package directory, and validates but does not use per-instance root transforms.
+Windows x64 only; Linux and NativeAOT are unqualified. No terrain, pathfinding, perception, movement controllers, continuous collision, physics, support propagation, parent/child transforms, picking, persistence or streaming. Geometry is 2D occupancy with one elevation interval per role. The index is a single-level grid without geographic locking: any writer of a spatial store excludes its queries. The importer does not reject symbolic links inside a package directory, and validates but does not use per-instance root transforms (their quaternions are not checked for unit length).
