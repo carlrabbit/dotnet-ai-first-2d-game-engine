@@ -53,3 +53,16 @@ In scope: typed definitions, semantic composition, dependency validation, dynami
 
 ## Completion note
 Implemented 2026-12-26; all eight obligations complete in `.execution/M060.md`, planner acceptance pending. Operative contract: [capability composition](../greenfield/capability-composition.md). `Engine.Simulation` is unchanged. Release build of `engine/Engine.slnx`: 0 warnings, 0 errors. Tests: `Engine.Simulation.Tests` 150/150, `Engine.Gameplay.Tests` 22/22. Both short BenchmarkDotNet cases 0 B/op; direct warmed temporal workload 1,352 B in total over 5,000 advancements with stable queue capacity. Multimedia, native, sustained-coordinator, Linux and NativeAOT validation not run (unaffected or out of scope).
+
+
+## Planner correction amendment — 2026-12-26
+
+Review baseline: e933a21a7926e536ba36eb62ff226f972729e981. Acceptance pending F01–F03. Existing obligation IDs remain unchanged.
+
+- **F01 (AC-03/04/05):** Make ReferenceGame.SpawnMachine and SpawnTorch atomic using the existing context scope, including entity creation, all components and attachment. Explicitly propagate attachment rejection; return the entity only after successful outer commit. Invalid initial quantities or attachment rejection must leave no live entity or component residue. Add focused regression evidence for failed creation and successful creation. No new factory framework.
+- **F02 (AC-05/06):** Separate structural illumination applicability (valid equipped flashlight with compatible battery, independent of charge and switch state) from current illumination. Register both actual read-only operations with accurate descriptions. Cover equipped off, empty, lit, absent and stale item cases.
+- **F03 (AC-06):** Reject applicability/query registrations with declared write, structural or unrestricted exclusive access using existing AccessSet metadata. Allow read-only and no-access queries. Add focused malformed registration tests; no new execution mechanism.
+
+AC-01/02 and existing performance evidence accepted. Preserve accepted behavior and illustrative policies. No dependency-cycle framework, reverse equipment index or generalized lifecycle mechanism. Update operative documentation and ledger to reflect corrections.
+
+**Correction validation:** focused regressions followed by one affected gameplay Release suite and combined Release build. Reuse accepted simulation suite and allocation evidence if core and measured paths remain unchanged; no benchmark reruns, sustained runs or multimedia checks. Report any consequential deviation before expanding validation. Planner acceptance remains required; do not merge.
