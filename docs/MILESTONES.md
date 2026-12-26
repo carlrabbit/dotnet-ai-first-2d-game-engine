@@ -17,7 +17,8 @@ This document indexes planned and completed implementation milestones.
 | ID | Document | State |
 |---|---|---|
 | M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
-| M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete | 
+| M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete |
+| M056 | [Simulation Core: State Authority, Mutation and Execution Coordination](milestones/MILESTONE-056-simulation-core-state-and-execution.md) | Complete |
 | M057 | [Transparent Sprite and Effect Rendering](milestones/MILESTONE-057-transparent-sprite-effects.md) | Ready |
 
 ## Current milestone documents

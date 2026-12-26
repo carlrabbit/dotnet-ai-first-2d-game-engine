@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless authoritative simulation core. No SDL, multimedia or legacy references. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Engine.Simulation.Tests" />
+  </ItemGroup>
+</Project>
