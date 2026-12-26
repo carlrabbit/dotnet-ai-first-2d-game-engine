@@ -1,7 +1,7 @@
 # Milestone — Transparent Sprite and Effect Rendering
 
 **ID:** M057
-**State:** draft
+**State:** ready
 **Type:** feature
 
 ## Implementation responsibility
