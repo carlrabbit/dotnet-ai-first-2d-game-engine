@@ -1,7 +1,7 @@
 # Milestone — Physical Scene Foundation
 
 **ID:** M059
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -41,3 +41,5 @@ Owner approved direction 2026-12-26. Research context: physical-scene-instances-
 ## Delivery acceptance — 2026-12-26
 
 Planner accepts all eight obligations at `bc74fe895c5aa5664898dc5ebee2f9b8b759485c`. See [execution ledger](../../.execution/M059.md) and [operative physical scene contract](../greenfield/spatial.md). F01 mixed-map premise disproved by genuine producer fixture; F02 orientation and F03 dimensions corrected; 212/212 headless tests reported. Earlier native and allocation evidence retained. Closure pending reconciliation with merged M060 and combined validation; do not mark complete prematurely.
+
+Planner closure 2026-12-26: reconciliation with M060 accepted at 08d71bff7b0be6b1ba2e01bec2dc6a4b455f1f33; combined Release build clean, simulation 212/212 and gameplay 32/32, benchmark entry points passed. All obligations closed.
