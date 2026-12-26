@@ -376,12 +376,18 @@ public sealed class SimulationWorld
         }
     }
 
+    /// <summary>
+    /// Marks the flow for one execution. This is the only recurring allocation of an admitted execution: a
+    /// marker that reaches tasks started by the body needs its own immutable execution context, and its own
+    /// token so that a task that outlives the execution is not mistaken for one of a later execution.
+    /// </summary>
     private Inside Enter(bool isCallback)
     {
+        var outside = ExecutionContext.Capture(); // Null while the caller suppresses flow.
         var previous = _inside.Value;
         var token = new ExecutionToken(isCallback);
         _inside.Value = token;
-        return new Inside(_inside, token, previous);
+        return new Inside(_inside, token, previous, outside, ExecutionContext.Capture());
     }
 
     private Frame Rent()
@@ -402,12 +408,28 @@ public sealed class SimulationWorld
     }
 
     /// <summary>Marks the current flow as inside the world until disposed.</summary>
-    private readonly struct Inside(AsyncLocal<ExecutionToken?> flow, ExecutionToken token, ExecutionToken? previous) : IDisposable
+    private readonly struct Inside(
+        AsyncLocal<ExecutionToken?> flow,
+        ExecutionToken token,
+        ExecutionToken? previous,
+        ExecutionContext? outside,
+        ExecutionContext? marked) : IDisposable
     {
         public void Dispose()
         {
             token.End();
-            flow.Value = previous;
+
+            // Returning to the caller's context object allocates nothing, whereas writing the previous value
+            // builds another context when the caller has ambient values of its own. Writing is still needed
+            // when the body changed an ambient value, so that the change stays visible to the caller.
+            if (outside is not null && ReferenceEquals(ExecutionContext.Capture(), marked))
+            {
+                ExecutionContext.Restore(outside);
+            }
+            else
+            {
+                flow.Value = previous;
+            }
         }
     }
 }

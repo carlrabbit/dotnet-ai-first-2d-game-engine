@@ -81,5 +81,7 @@ Findings from measurement, fixed during delivery: field comparison enumerated an
 
 Planner correction pass, 2026-12-26, against reviewed revision `a596422`: a caught address, enumeration or missing-store failure now aborts its atomic scope (F01); claims, field descriptors, filter collections and batch nodes are read-only (F02); code run by administrative operations is refused the world instead of deadlocking (F03); public entity counts and key bounds show committed state only (F04); subscription key ranges apply to lifecycle records (F05). 75/75 simulation test cases, ten consecutive runs; 27 fail against the reviewed revision. Allocation per benchmark op and per sustained tick unchanged.
 
+Allocation correction, 2026-12-26, against `d7ac8fd`: the only recurring allocation of unobserved execution is reentrancy marking, 96 B per admitted execution or batch node. The zero target is not met: every allocation-free alternative examined weakens refusal of reentrancy from tasks or isolation between executions. Cost for callers with ambient `AsyncLocal` values fell from 184-216 B to 112-128 B. A quantified exception or a narrower contract awaits planner decision; see [the contract document](../greenfield/simulation.md). 87/87 simulation test cases.
+
 Integration note: M055 (PR 33) is concurrent. Both add a row to the greenfield milestone table, and both touch the subsystem list in `docs/greenfield/engineering.md`; keep both entries when merging.
 
