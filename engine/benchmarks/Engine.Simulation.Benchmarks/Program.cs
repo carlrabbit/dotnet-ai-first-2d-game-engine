@@ -1,13 +1,30 @@
+using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Running;
 using Engine.Simulation.Benchmarks;
 
 // Headless entry points:
 //   --filter '*'                              BenchmarkDotNet suites
 //   sustained [--seconds N] [--out file.json] repeated tick batches with latency and GC evidence
+//   temporal [--seconds N] [--out file.json]  repeated mixed temporal advancement with retention evidence
+//   temporal-scaling [--out file.json]        temporal allocation and retention at 1k/10k/100k pending
+//   representative --filter '*Temporal*' --job short   one BenchmarkDotNet case per temporal shape
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
 }
 
-var summaries = BenchmarkSwitcher.FromAssembly(typeof(Sustained).Assembly).Run(args);
+if (args.Length > 0 && args[0] == "temporal")
+{
+    return TemporalSustained.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "temporal-scaling")
+{
+    return TemporalScaling.Run(args[1..]);
+}
+
+var representative = args.Length > 0 && args[0] == "representative";
+var summaries = BenchmarkSwitcher.FromAssembly(typeof(Sustained).Assembly).Run(
+    representative ? args[1..] : args,
+    representative ? DefaultConfig.Instance.AddFilter(TemporalRepresentative.Filter) : null);
 return summaries.Any(s => s.HasCriticalValidationErrors || s.Reports.Any(r => !r.Success)) ? 1 : 0;

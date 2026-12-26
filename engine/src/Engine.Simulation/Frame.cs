@@ -24,6 +24,12 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
 
     public bool InAtomic { get; private set; }
 
+    /// <summary>The request this execution was dispatched for; default otherwise.</summary>
+    public RequestHandle Request { get; set; }
+
+    /// <summary>Carries the handle of a schedule that formed its own commit out of the scope.</summary>
+    public RequestHandle LastScheduled { get; set; }
+
     /// <summary>Set for batch execution: admission queues this instead of signalling a waiting thread.</summary>
     public IThreadPoolWorkItem? Work { get; set; }
 
@@ -165,6 +171,19 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         }
 
         return (Journal<T>)(_journals[store.Id] ??= store.CreateJournal());
+    }
+
+    public RequestJournal<TArgs> RequestJournalFor<TArgs>(RequestQueue<TArgs> queue)
+        where TArgs : unmanaged
+    {
+        if (queue.Id >= _journals.Length)
+        {
+            Array.Resize(ref _journals, queue.Id + 8);
+        }
+
+        var journal = (RequestJournal<TArgs>)(_journals[queue.Id] ??= queue.CreateJournal());
+        Activate(journal);
+        return journal;
     }
 
     public EntityId CreateEntity()
@@ -362,12 +381,14 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         Access = AccessSet.None;
         Work = null;
         Origin = string.Empty;
+        Request = default;
+        LastScheduled = default;
     }
 
     private static WriteStatus Immediate(CommitResult result) =>
         result.Status == CommitStatus.Committed ? WriteStatus.Committed : WriteStatus.Rejected;
 
-    private void CheckStructure(Store store, StoreAccess access)
+    public void CheckStructure(Store store, StoreAccess access)
     {
         if (!access.Structure)
         {

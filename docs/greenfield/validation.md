@@ -26,3 +26,7 @@ Use existing project selection, TUnit filters and direct commands where sufficie
 The planner identifies material failure modes and discriminating verification, including necessary real boundaries, prerequisites and intended retention where consequential. The implementer owns test design and execution, may create temporary diagnostics, and should promote only durable useful assertions. Consolidate or replace tests when equivalent relevant guarantees and real boundaries remain covered; remove obsolete tests when the protected behavior is intentionally retired. Never delete or weaken a failing test merely to obtain a pass. Explain consequential coverage changes and report executed checks, outcomes and unavailable prerequisites truthfully.
 
 Existing explicit ready milestone obligations remain effective until reconciled by the planner. Completed milestones remain historical evidence. Apply this policy to new work and focused review of existing coverage; no blanket legacy migration or test rewrite is authorized.
+
+## Proportionate regression execution
+
+After focused correction checks, ordinarily run the affected durable suite once. Repeat specific concurrency-sensitive or unstable tests only for an identified risk, with a stated purpose; do not routinely repeat entire suites. Reuse valid prior evidence for unchanged paths and avoid unrelated subsystem qualification. This governs execution effort, not removal of useful durable coverage; existing ready obligations remain binding unless explicitly amended.

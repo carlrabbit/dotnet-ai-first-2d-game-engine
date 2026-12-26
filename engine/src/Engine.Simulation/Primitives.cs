@@ -23,9 +23,24 @@ public readonly record struct EntityId
     public override string ToString() => IsNone ? "entity:none" : $"entity:{Index}.{Generation}";
 }
 
-/// <summary>Semantic simulation time supplied by the caller. Unrelated to wall time.</summary>
+/// <summary>
+/// Semantic simulation time, unrelated to wall time. In a coordinated world (see
+/// <see cref="SimulationCoordinator"/>) a tick is one microsecond since the world origin; in a standalone world
+/// the caller supplies stamps and owns their meaning. Arithmetic is checked.
+/// </summary>
 public readonly record struct SimulationInstant(long Ticks) : IComparable<SimulationInstant>
 {
+    public static SimulationInstant Zero => default;
+
+    public static SimulationInstant operator +(SimulationInstant instant, SimulationDuration duration) =>
+        new(checked(instant.Ticks + duration.Microseconds));
+
+    public static SimulationInstant operator -(SimulationInstant instant, SimulationDuration duration) =>
+        new(checked(instant.Ticks - duration.Microseconds));
+
+    public static SimulationDuration operator -(SimulationInstant later, SimulationInstant earlier) =>
+        new(checked(later.Ticks - earlier.Ticks));
+
     public int CompareTo(SimulationInstant other) => Ticks.CompareTo(other.Ticks);
 
     public static bool operator <(SimulationInstant left, SimulationInstant right) => left.Ticks < right.Ticks;
@@ -35,6 +50,37 @@ public readonly record struct SimulationInstant(long Ticks) : IComparable<Simula
     public static bool operator <=(SimulationInstant left, SimulationInstant right) => left.Ticks <= right.Ticks;
 
     public static bool operator >=(SimulationInstant left, SimulationInstant right) => left.Ticks >= right.Ticks;
+}
+
+/// <summary>A span of semantic time in whole microseconds. Arithmetic is checked; units are always explicit.</summary>
+public readonly record struct SimulationDuration(long Microseconds) : IComparable<SimulationDuration>
+{
+    public static SimulationDuration Zero => default;
+
+    public static SimulationDuration FromMicroseconds(long microseconds) => new(microseconds);
+
+    public static SimulationDuration FromMilliseconds(long milliseconds) => new(checked(milliseconds * 1_000));
+
+    public static SimulationDuration FromSeconds(long seconds) => new(checked(seconds * 1_000_000));
+
+    public static SimulationDuration operator +(SimulationDuration left, SimulationDuration right) =>
+        new(checked(left.Microseconds + right.Microseconds));
+
+    public static SimulationDuration operator -(SimulationDuration left, SimulationDuration right) =>
+        new(checked(left.Microseconds - right.Microseconds));
+
+    public static SimulationDuration operator *(SimulationDuration duration, long factor) =>
+        new(checked(duration.Microseconds * factor));
+
+    public int CompareTo(SimulationDuration other) => Microseconds.CompareTo(other.Microseconds);
+
+    public static bool operator <(SimulationDuration left, SimulationDuration right) => left.Microseconds < right.Microseconds;
+
+    public static bool operator >(SimulationDuration left, SimulationDuration right) => left.Microseconds > right.Microseconds;
+
+    public static bool operator <=(SimulationDuration left, SimulationDuration right) => left.Microseconds <= right.Microseconds;
+
+    public static bool operator >=(SimulationDuration left, SimulationDuration right) => left.Microseconds >= right.Microseconds;
 }
 
 /// <summary>When and on whose behalf an execution request runs.</summary>

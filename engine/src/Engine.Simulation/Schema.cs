@@ -92,7 +92,8 @@ internal static class ValueSchema<T>
     private static bool IsLeaf(Type type) =>
         (type.IsPrimitive && type != typeof(IntPtr) && type != typeof(UIntPtr)) || type.IsEnum ||
         type == typeof(decimal) || type == typeof(Guid) || type == typeof(Int128) || type == typeof(UInt128) ||
-        type == typeof(Half) || type == typeof(EntityId) || type == typeof(SimulationInstant);
+        type == typeof(Half) || type == typeof(EntityId) || type == typeof(SimulationInstant) ||
+        type == typeof(SimulationDuration) || type == typeof(RequestHandle);
 
     private static void Describe(Type type, List<FieldInfo> path, string prefix, List<FieldLayout> result)
     {
