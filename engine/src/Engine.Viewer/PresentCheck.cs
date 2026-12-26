@@ -61,7 +61,7 @@ public static partial class PresentCheck
         var screen = Capture(window.NativeHandle, out var width, out var height);
         var samples = new List<object>();
         passed = presented;
-        foreach (var (name, x, y) in new[] { ("blended", 0.125, 0.5), ("opaque", 0.75, 0.5), ("above", 0.125, 0.1) })
+        foreach (var (name, x, y) in new[] { ("blended", 0.125, 0.5), ("clear-beside", 0.75, 0.5), ("clear-above", 0.125, 0.1) })
         {
             var expected = offscreen[(int)(x * Size), (int)(y * Size)];
             var at = (((int)(y * height) * width) + (int)(x * width)) * 4;
