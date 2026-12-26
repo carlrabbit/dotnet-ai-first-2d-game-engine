@@ -1,7 +1,7 @@
 # Milestone — Capability composition
 
 **ID:** M060
-**State:** corrections F01–F03 implemented, awaiting planner final review
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -69,3 +69,6 @@ AC-01/02 and existing performance evidence accepted. Preserve accepted behavior 
 
 ### Correction completion note — 2026-12-26
 F01–F03 addressed; planner acceptance pending. F01: the reviewed baseline was already atomic, because `Setup` runs its body in one atomic scope; the new creation regressions passed against its creation logic. Attachment rejection is now propagated explicitly. `SpawnMachine` gained an optional recipe so that a refused attachment can be exercised. F02: `light.illumination-applicable` is structural and `light.illuminating` is the current state. F03: applicability and query registrations declaring write, structure or exclusive access are refused. `Engine.Simulation` and measured paths are unchanged, so the accepted simulation suite and allocation evidence are reused. Combined Release build: 0 warnings, 0 errors. `Engine.Gameplay.Tests`: 32/32. No benchmarks, sustained or multimedia runs.
+
+## Final planner acceptance — 2026-12-26
+All eight obligations accepted at b5d48228df2f060b1dc21bee816c61f77f3fc02b. F01–F03 closed; baseline setup was already atomic. Corrected Release build 0 warnings/errors, gameplay 32/32; prior simulation 150/150 and allocation evidence accepted without rerun. No allocation exception or outstanding blocker. Operative capability composition contract synchronized by implementer and reviewed by planner. Source-based review; no independent execution. Historical pending notes above superseded. Authorized for merge.
