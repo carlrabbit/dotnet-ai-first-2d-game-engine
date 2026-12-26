@@ -1,7 +1,7 @@
 # Milestone — Simulation Core: State Authority, Mutation and Execution Coordination
 
 **ID:** M056
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -63,4 +63,21 @@ Configured baseline GPT-5.6 Luna; Windows 11 implementation machine with Git/.NE
 
 ## Documentation and other obligations
 Deliver docs/greenfield/simulation.md with actual authority, lifecycle, access and atomicity semantics, observer and concurrency contracts, authoring examples, exact build/test/benchmark commands, measured limitations. Link from greenfield engineering and applicable architecture/spec indexes; preserve unrelated entries. Update milestone completion and ledger truthfully. Research is planning context only; this contract is self-contained when ready. Planning basis: docs/research/technical-architecture-discussions.md and core-state-mutation-and-observability-2026-12-20.md. Git-native handoff, no ZIP.
+
+## Completion note
+Implementation complete 2026-12-26 on `claude/M056-simulation-core-state-and-execution`, awaiting planner review; see the [ledger](../../.execution/M056.md). Operative contract, commands, limitations and measurements: [simulation core](../greenfield/simulation.md).
+
+Verification on Windows 11, .NET SDK 10.0.404: `dotnet build -c Release Engine.slnx` 0 warnings, 0 errors; 46/46 simulation tests, repeated ten times without failure during hardening; seven deliberately introduced engine defects each made at least one test fail (the no-overtaking rule only after a test was added for it); documented authoring examples compiled and run. Multimedia tests were not rerun (no multimedia source changed). Linux and NativeAOT unqualified.
+
+Choices and deviations from the recommended design:
+- The context and views are `ref struct`s, so escape is a compile error rather than a runtime check.
+- Values are restricted to `unmanaged` types; managed references, strings included, cannot be stored.
+- Atomic scopes write through with an undo journal under the retained claims instead of staging an overlay.
+- Observation is caller-owned retention; optional callbacks run after release on a publishing thread. No external event library and no source generator: field layouts come from reflection once per type.
+- Bulk `Update` over an observed store delivers evidence and applies values in chunks of 256.
+- No save points: a rejected nested scope rejects the whole scope.
+
+Findings from measurement, fixed during delivery: field comparison enumerated an interface and allocated about 44 B per changed entity (4.5 MB per sustained tick, 1.7 GB/s); observing one subject built records for every write (17x slower); dense observation took the subscription lock per entity and built records for unselected fields (55 ms to 13-21 ms p50-p95 per tick). The trade benchmark workload drifted into its overdraft invariant in long unobserved runs; its verification caught it, and the workload was corrected and rerun.
+
+Integration note: M055 (PR 33) is concurrent. Both add a row to the greenfield milestone table, and both touch the subsystem list in `docs/greenfield/engineering.md`; keep both entries when merging.
 

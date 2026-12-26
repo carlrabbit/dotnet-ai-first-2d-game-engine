@@ -15,3 +15,4 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 ## Subsystem contracts
 
 - [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054).
+- [Simulation core](simulation.md): state authority, access, atomicity, observation and execution contracts, commands, measured limits (M056).

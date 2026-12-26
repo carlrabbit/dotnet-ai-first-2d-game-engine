@@ -1,0 +1,483 @@
+using System.Runtime.InteropServices;
+
+namespace Engine.Simulation;
+
+/// <summary>Marks the async flow that is inside an execution, including tasks it starts.</summary>
+internal sealed class ExecutionToken(bool isCallback)
+{
+    private volatile bool _ended;
+
+    public bool IsCallback => isCallback && !_ended;
+
+    public bool Ended => _ended;
+
+    public void End() => _ended = true;
+}
+
+/// <summary>Per execution state, pooled by the world so that sustained execution reuses its buffers.</summary>
+internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposable
+{
+    private readonly ManualResetEventSlim _granted = new(false);
+    private readonly List<Journal> _touched = [];
+    private readonly List<(bool Created, EntityId Id)> _lifecycle = [];
+    private readonly HashSet<EntityId> _createdHere = [];
+    private EntityId _lastCreated;
+    private Journal?[] _journals = [];
+    private string? _nestedRejection;
+    private bool _poisoned;
+
+    public SimulationWorld World { get; } = world;
+
+    public AccessSet Access { get; private set; } = AccessSet.None;
+
+    public ExecutionStamp Stamp { get; private set; }
+
+    public string Origin { get; private set; } = string.Empty;
+
+    public bool InAtomic { get; private set; }
+
+    /// <summary>Set for batch execution: admission queues this instead of signalling a waiting thread.</summary>
+    public IThreadPoolWorkItem? Work { get; set; }
+
+    public List<MutationRecord> Pending { get; } = [];
+
+    public List<MutationSubscription> Matched { get; } = [];
+
+    public List<MutationSubscription> Notify { get; } = [];
+
+    public void Begin(AccessSet access, string origin, ExecutionStamp stamp)
+    {
+        Access = access;
+        Origin = origin;
+        Stamp = stamp;
+    }
+
+    public void Granted()
+    {
+        if (Work is { } work)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(work, preferLocal: false);
+        }
+        else
+        {
+            _granted.Set();
+        }
+    }
+
+    public void WaitForGrant()
+    {
+        _granted.Wait();
+        _granted.Reset();
+    }
+
+    public void Dispose() => _granted.Dispose();
+
+    public SimulationException Fail(string code, string message)
+    {
+        // A scope that saw a failed access must not be committable, even if the body catches the exception.
+        _poisoned |= InAtomic;
+        return new SimulationException(code, message);
+    }
+
+    public SimulationException Missing(Store store, EntityId id) =>
+        World.Entities.IsAlive(id)
+            ? Fail("component.missing", $"{id} has no '{store.Name}'.")
+            : Fail("entity.stale", $"{id} is not alive.");
+
+    public StoreAccess Claimed(Store store, bool write)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        if (!ReferenceEquals(store.World, World))
+        {
+            throw Fail("world.mismatch", $"Store '{store.Name}' belongs to another world.");
+        }
+
+        if (Access.IsExclusive)
+        {
+            return store.Unrestricted;
+        }
+
+        var access = Access.Find(store);
+        if (access is null || (write ? access.Written : access.Readable).Length == 0)
+        {
+            throw Fail("access.undeclared", $"'{Origin}' did not declare {(write ? "write" : "read")} access to '{store.Name}'.");
+        }
+
+        return access;
+    }
+
+    public void CheckKey(Store store, KeyRange[] ranges, int key, string mode)
+    {
+        if (!StoreAccess.Contains(ranges, key))
+        {
+            throw Fail("access.undeclared", $"'{Origin}' did not declare {mode} access to '{store.Name}' key {key}.");
+        }
+    }
+
+    /// <summary>The buffer of an immediate bulk pass. Not part of any atomic scope.</summary>
+    public Journal<T> ChunkFor<T>(Store<T> store)
+        where T : unmanaged
+    {
+        var journal = Pooled(store);
+        journal.BeginDeferred();
+        Pending.Clear();
+        return journal;
+    }
+
+    public Journal<T> JournalFor<T>(Store<T> store)
+        where T : unmanaged
+    {
+        var journal = Pooled(store);
+        Activate(journal);
+        return journal;
+    }
+
+    private Journal<T> Pooled<T>(Store<T> store)
+        where T : unmanaged
+    {
+        if (store.Id >= _journals.Length)
+        {
+            Array.Resize(ref _journals, store.Id + 8);
+        }
+
+        return (Journal<T>)(_journals[store.Id] ??= store.CreateJournal());
+    }
+
+    public EntityId CreateEntity()
+    {
+        RequireExclusive("create an entity");
+        if (!InAtomic)
+        {
+            Atomic(this, static (_, frame) =>
+            {
+                frame._lastCreated = frame.CreateEntity();
+                return Decision.Commit;
+            });
+            return _lastCreated;
+        }
+
+        _lifecycle.EnsureCapacity(_lifecycle.Count + 1);
+        var id = World.Entities.Create();
+        _lifecycle.Add((true, id));
+        _createdHere.Add(id);
+        return id;
+    }
+
+    public bool DestroyEntity(EntityId id)
+    {
+        RequireExclusive("destroy an entity");
+        if (!World.Entities.IsAlive(id))
+        {
+            return false;
+        }
+
+        if (!InAtomic)
+        {
+            Atomic((this, id), static (_, s) =>
+            {
+                s.Item1.DestroyEntity(s.id);
+                return Decision.Commit;
+            });
+            return true;
+        }
+
+        foreach (var store in World.ComponentStores)
+        {
+            store.RemoveFor(this, id);
+        }
+
+        _lifecycle.EnsureCapacity(_lifecycle.Count + 1);
+        World.Entities.Destroy(id.Index);
+        _lifecycle.Add((false, id));
+        return true;
+    }
+
+    public WriteStatus Add<T>(ComponentStore<T> store, StoreAccess access, EntityId id, in T value)
+        where T : unmanaged
+    {
+        CheckStructure(store, access);
+        if (!World.Entities.IsAlive(id))
+        {
+            throw Fail("entity.stale", $"{id} is not alive.");
+        }
+
+        if (store.SlotOf(id.Index) >= 0)
+        {
+            throw Fail("component.exists", $"{id} already has '{store.Name}'.");
+        }
+
+        if (!InAtomic)
+        {
+            return Immediate(Atomic((this, store, access, id, value), static (_, s) =>
+            {
+                s.Item1.Add(s.store, s.access, s.id, in s.value);
+                return Decision.Commit;
+            }));
+        }
+
+        store.Reserve(id.Index);
+        JournalFor<T>(store).Touch(id.Index);
+        store.InsertRaw(id.Index, id, in value);
+        return WriteStatus.Staged;
+    }
+
+    public WriteStatus Remove<T>(ComponentStore<T> store, StoreAccess access, EntityId id)
+        where T : unmanaged
+    {
+        CheckStructure(store, access);
+        if (store.SlotOf(id) < 0)
+        {
+            return World.Entities.IsAlive(id) ? WriteStatus.NoChange : throw Fail("entity.stale", $"{id} is not alive.");
+        }
+
+        if (!InAtomic)
+        {
+            return Immediate(Atomic((this, store, access, id), static (_, s) =>
+            {
+                s.Item1.Remove(s.store, s.access, s.id);
+                return Decision.Commit;
+            }));
+        }
+
+        JournalFor<T>(store).Touch(id.Index);
+        store.RemoveRaw(id.Index);
+        return WriteStatus.Staged;
+    }
+
+    public CommitResult Atomic<TArgs>(TArgs args, AtomicBody<TArgs> body)
+    {
+        if (InAtomic)
+        {
+            var nested = false;
+            try
+            {
+                var inner = body(new SimContext(this), args);
+                nested = true;
+                if (inner.RejectionReason is { } refused)
+                {
+                    _nestedRejection ??= refused;
+                    return new CommitResult(CommitStatus.Rejected, 0, refused);
+                }
+
+                return new CommitResult(CommitStatus.Staged, 0, null);
+            }
+            finally
+            {
+                _poisoned |= !nested;
+            }
+        }
+
+        InAtomic = true;
+        var settled = false;
+        try
+        {
+            var decision = body(new SimContext(this), args);
+            var reason = decision.RejectionReason ?? _nestedRejection ?? (_poisoned ? "scope.aborted: a step inside the scope failed" : null);
+            var result = reason is null ? Commit() : new CommitResult(CommitStatus.Rejected, 0, reason);
+            if (result.Status != CommitStatus.Committed)
+            {
+                if (result.Status == CommitStatus.Rejected)
+                {
+                    Rollback();
+                }
+
+                Settle();
+                settled = true;
+                World.PublishOutcome(this, result.Status == CommitStatus.Rejected ? MutationKind.Rejected : MutationKind.NoChange, result.Reason);
+            }
+
+            return result;
+        }
+        catch (Exception exception) when (!settled)
+        {
+            Rollback();
+            Settle();
+            settled = true;
+            World.PublishOutcome(this, MutationKind.Aborted, exception.Message);
+            throw;
+        }
+        finally
+        {
+            if (!settled)
+            {
+                Settle();
+            }
+        }
+    }
+
+    /// <summary>Selects the store's subscriptions that can want this address; false when none can.</summary>
+    public bool Match(Store store, int key, EntityId subject)
+    {
+        Matched.Clear();
+        foreach (var observer in store.Observers)
+        {
+            if (observer.Filter.MaySelect(this, key, subject))
+            {
+                Matched.Add(observer);
+            }
+        }
+
+        return Matched.Count != 0;
+    }
+
+    public void MatchAll(MutationSubscription[] observers)
+    {
+        Matched.Clear();
+        foreach (var observer in observers)
+        {
+            Matched.Add(observer);
+        }
+    }
+
+    /// <summary>Returns the frame to a reusable state.</summary>
+    public void Reset()
+    {
+        Pending.Clear();
+        Matched.Clear();
+        Notify.Clear();
+        Access = AccessSet.None;
+        Work = null;
+        Origin = string.Empty;
+    }
+
+    private static WriteStatus Immediate(CommitResult result) =>
+        result.Status == CommitStatus.Committed ? WriteStatus.Committed : WriteStatus.Rejected;
+
+    private void CheckStructure(Store store, StoreAccess access)
+    {
+        if (!access.Structure)
+        {
+            throw Fail("access.structure", $"'{Origin}' did not declare structure access to '{store.Name}'.");
+        }
+    }
+
+    private void RequireExclusive(string what)
+    {
+        if (!Access.IsExclusive)
+        {
+            throw Fail("access.exclusive", $"'{Origin}' needs exclusive access to {what}.");
+        }
+    }
+
+    private void Activate(Journal journal)
+    {
+        if (!journal.Active)
+        {
+            _touched.Add(journal);
+            journal.Active = true;
+        }
+    }
+
+    /// <summary>
+    /// Everything that can fail (validation, evidence, capacity) happens before delivery seals the commit.
+    /// What follows only increments revisions.
+    /// </summary>
+    private CommitResult Commit()
+    {
+        Pending.Clear();
+        var changes = 0;
+        var lifecycle = CollectionsMarshal.AsSpan(_lifecycle);
+        var observedLifecycle = World.LifecycleObservers.Length != 0;
+        foreach (var (created, id) in lifecycle)
+        {
+            if (created && World.Entities.IsAlive(id))
+            {
+                changes++;
+                if (observedLifecycle)
+                {
+                    Pending.Add(new MutationRecord(this, MutationKind.EntityCreated, null, id.Index, id, id.Generation));
+                }
+            }
+        }
+
+        foreach (var journal in _touched)
+        {
+            if (journal.Prepare(this, ref changes) is { } reason)
+            {
+                return new CommitResult(CommitStatus.Rejected, 0, reason);
+            }
+        }
+
+        foreach (var (created, id) in lifecycle)
+        {
+            // An entity created and destroyed by the same scope never existed outside it.
+            if (!created && !_createdHere.Contains(id))
+            {
+                changes++;
+                if (observedLifecycle)
+                {
+                    Pending.Add(new MutationRecord(this, MutationKind.EntityDestroyed, null, id.Index, id, id.Generation));
+                }
+            }
+        }
+
+        if (changes == 0)
+        {
+            return new CommitResult(CommitStatus.NoChange, 0, null);
+        }
+
+        Matched.Clear();
+        foreach (var journal in _touched)
+        {
+            AddDistinct(journal.Store.Observers);
+        }
+
+        AddDistinct(World.LifecycleObservers);
+        var commitId = World.Deliver(this);
+        foreach (var journal in _touched)
+        {
+            journal.Publish();
+        }
+
+        return new CommitResult(CommitStatus.Committed, commitId, null);
+    }
+
+    private void AddDistinct(MutationSubscription[] observers)
+    {
+        foreach (var observer in observers)
+        {
+            if (!Matched.Contains(observer))
+            {
+                Matched.Add(observer);
+            }
+        }
+    }
+
+    private void Rollback()
+    {
+        foreach (var journal in _touched)
+        {
+            journal.Rollback();
+        }
+
+        for (var i = _lifecycle.Count - 1; i >= 0; i--)
+        {
+            var (created, id) = _lifecycle[i];
+            if (created)
+            {
+                World.Entities.UndoCreate(id.Index);
+            }
+            else
+            {
+                World.Entities.UndoDestroy(id);
+            }
+        }
+    }
+
+    private void Settle()
+    {
+        foreach (var journal in _touched)
+        {
+            journal.Clear();
+            journal.Active = false;
+        }
+
+        _touched.Clear();
+        _lifecycle.Clear();
+        _createdHere.Clear();
+        Pending.Clear();
+        _nestedRejection = null;
+        _poisoned = false;
+        InAtomic = false;
+    }
+}
