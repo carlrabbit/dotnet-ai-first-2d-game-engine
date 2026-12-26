@@ -54,6 +54,9 @@ public sealed class SpritePackage
     public const int SchemaVersion = 3;
     private const string ManifestFile = "manifest.json";
     private readonly SpriteImage[] _sprites;
+    private readonly PackageLayer[] _layers;
+    private readonly PackageDirection[] _directions;
+    private readonly int _orientationCount;
 
     private SpritePackage(
         string name,
@@ -66,8 +69,12 @@ public sealed class SpritePackage
     {
         Name = name;
         Profile = profile;
-        Directions = directions;
-        Layers = layers;
+        _directions = [.. directions];
+        _layers = [.. layers];
+        _orientationCount = metadata.Orientations.Count;
+        Directions = Array.AsReadOnly(_directions);
+        Layers = Array.AsReadOnly(_layers);
+        Sprites = Array.AsReadOnly(sprites);
         IsComposition = metadata.IsComposition;
         Timeline = metadata.Timeline;
         Orientations = metadata.Orientations;
@@ -87,7 +94,7 @@ public sealed class SpritePackage
 
     public int FrameCount => Timeline.FrameCount;
 
-    public int OrientationCount => Orientations.Count;
+    public int OrientationCount => _orientationCount;
 
     /// <summary>
     /// True for a produced composition: its instances are already placed and its frame times are
@@ -110,15 +117,22 @@ public sealed class SpritePackage
     public long DecodedBytes => _sprites.Sum(s => (long)(s.Color?.Pixels.Length ?? 0) + (s.Depth?.Pixels.Length ?? 0) + (s.Recolor?.Pixels.Length ?? 0));
 
     /// <summary>Entries in frame, orientation, direction, layer order.</summary>
-    public IReadOnlyList<SpriteImage> Sprites => _sprites;
+    public IReadOnlyList<SpriteImage> Sprites { get; }
+
+    /// <summary>The same entries without the read-only wrapper, for per-quad preparation.</summary>
+    internal SpriteImage[] Images => _sprites;
+
+    internal PackageLayer[] LayerArray => _layers;
+
+    internal PackageDirection[] DirectionArray => _directions;
 
     public int IndexOf(int frame, int orientation, int direction, int layer)
     {
         Require(frame, FrameCount, "frame");
         Require(orientation, OrientationCount, "orientation");
-        Require(direction, Directions.Count, "direction");
-        Require(layer, Layers.Count, "layer");
-        return (((((frame * OrientationCount) + orientation) * Directions.Count) + direction) * Layers.Count) + layer;
+        Require(direction, _directions.Length, "direction");
+        Require(layer, _layers.Length, "layer");
+        return (((((frame * _orientationCount) + orientation) * _directions.Length) + direction) * _layers.Length) + layer;
     }
 
     public SpriteImage Sprite(int frame, int orientation, int direction, int layer) =>
@@ -126,9 +140,9 @@ public sealed class SpritePackage
 
     public int LayerIndex(string id)
     {
-        for (var i = 0; i < Layers.Count; i++)
+        for (var i = 0; i < _layers.Length; i++)
         {
-            if (Layers[i].Id == id)
+            if (_layers[i].Id == id)
             {
                 return i;
             }
@@ -187,8 +201,8 @@ public sealed class SpritePackage
         {
             Ambient = profileElement.GetProperty("ambient").GetSingle(),
             LightingSpace = Text(profileElement, "lightingSpace", "asset.profile.values"),
-            Lights = [.. profileElement.GetProperty("lights").EnumerateArray().Select(l => new PackageLight(
-                Vector(l, "direction", "asset.profile.values"), l.GetProperty("intensity").GetSingle()))],
+            Lights = Array.AsReadOnly(profileElement.GetProperty("lights").EnumerateArray().Select(l => new PackageLight(
+                Vector(l, "direction", "asset.profile.values"), l.GetProperty("intensity").GetSingle())).ToArray()),
         };
         if (!float.IsFinite(profile.PixelsPerUnit) || profile.PixelsPerUnit <= 0
             || !float.IsFinite(profile.ElevationDegrees) || MathF.Abs(profile.ElevationDegrees) > 90
@@ -260,7 +274,8 @@ public sealed class SpritePackage
             sprites[at] = ReadSprite(root, entry, materials.Count, ref sourceBytes);
         }
 
-        var metadata = new Metadata(kind == "composition", timeline, orientations, instances, materials);
+        var metadata = new Metadata(
+            kind == "composition", timeline, orientations.AsReadOnly(), instances.AsReadOnly(), materials.AsReadOnly());
         return new SpritePackage(name, profile, directions, layers, metadata, sprites!, sourceBytes);
     }
 
@@ -291,7 +306,7 @@ public sealed class SpritePackage
                 s.GetProperty("loop").GetBoolean(),
                 Vector(s, "position", Code),
                 Vector(s, "rotationDegrees", Code))).ToList();
-            result.Add(new PackageInstance(id, sets, clip, sync));
+            result.Add(new PackageInstance(id, sets.AsReadOnly(), clip, sync.AsReadOnly()));
         }
 
         return result.Count > 0 && result.Select(i => i.Id).Distinct(StringComparer.Ordinal).Count() == result.Count

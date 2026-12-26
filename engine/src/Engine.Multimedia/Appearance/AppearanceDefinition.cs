@@ -45,7 +45,7 @@ public sealed class AppearanceDefinition
         _motions = motions;
         _cells = cells;
         _classes = classes;
-        Packages = packages;
+        Packages = Array.AsReadOnly(packages);
     }
 
     public string Name { get; }
@@ -53,7 +53,7 @@ public sealed class AppearanceDefinition
     /// <summary>Every package the definition can show, for atlas residency.</summary>
     public IReadOnlyList<SpritePackage> Packages { get; }
 
-    public IReadOnlyList<string> Motions => _motions;
+    public IReadOnlyList<string> Motions => Array.AsReadOnly(_motions);
 
     public int ComponentCount => _components.Length;
 
@@ -68,6 +68,11 @@ public sealed class AppearanceDefinition
     public static AppearanceDefinition Prepare(string name, IReadOnlyList<AppearanceComponent> components)
     {
         ArgumentNullException.ThrowIfNull(components);
+
+        // The definition owns its data: nothing the caller changes afterwards reaches it.
+        components = components
+            .Select(c => c with { Variants = c.Variants.Select(v => v with { Clips = v.Clips.ToArray() }).ToArray() })
+            .ToArray();
         static MultimediaException Bad(string why) => new("appearance.definition", why);
         if (components.Count == 0 || components.Select(c => c.Name).Distinct(StringComparer.Ordinal).Count() != components.Count)
         {
@@ -89,7 +94,6 @@ public sealed class AppearanceDefinition
             .Distinct(StringComparer.Ordinal).ToArray();
         var sets = new List<string>();
         var classes = new List<MotionClass>();
-        var byKey = new Dictionary<string, int>(StringComparer.Ordinal);
         var packages = new List<SpritePackage>();
         var cells = components.Select(component =>
         {
@@ -105,11 +109,10 @@ public sealed class AppearanceDefinition
                     }
 
                     var conventions = Conventions(package);
-                    var key = string.Join('\n', conventions.Select(c => c.Value));
-                    if (!byKey.TryGetValue(key, out var index))
+                    var index = classes.FindIndex(known => Same(known.Conventions, conventions));
+                    if (index < 0)
                     {
                         index = classes.Count;
-                        byKey.Add(key, index);
                         classes.Add(new MotionClass(package.Timeline, conventions, Memberships(package)));
                     }
 
@@ -139,7 +142,7 @@ public sealed class AppearanceDefinition
 
             return row;
         }).ToArray();
-        return new AppearanceDefinition(name, [.. components], motions, cells, classes, [.. packages]);
+        return new AppearanceDefinition(name, [.. components], motions, cells, classes, packages.ToArray());
     }
 
     /// <summary>
@@ -256,7 +259,7 @@ public sealed class AppearanceDefinition
     {
         var left = _classes[_cells[first][(selection[first] * _motions.Length) + motion].Class].Conventions;
         var right = _classes[_cells[second][(selection[second] * _motions.Length) + motion].Class].Conventions;
-        var fields = left.Zip(right).Where(p => p.First.Value != p.Second.Value).Select(p => p.First.Field).ToList();
+        var fields = left.Zip(right).Where(p => !p.First.Value.SequenceEqual(p.Second.Value)).Select(p => p.First.Field).ToList();
         var code = fields.Contains(ClipField) ? "appearance.compatibility.motion" : "appearance.compatibility.conventions";
         return new MultimediaException(
             code,
@@ -316,30 +319,70 @@ public sealed class AppearanceDefinition
 
     private const string ClipField = "clip identity";
 
-    private static (string Field, string Value)[] Conventions(SpritePackage package)
+    /// <summary>
+    /// Published metadata as token sequences. Every variable-length list is preceded by its count and
+    /// values keep their type, so different metadata can never produce equal sequences.
+    /// </summary>
+    private static (string Field, object?[] Value)[] Conventions(SpritePackage package)
     {
-        static string N(double value) => value.ToString("R", CultureInfo.InvariantCulture);
-        static string V(Vector3 v) => $"{N(v.X)},{N(v.Y)},{N(v.Z)}";
+        static object?[] List<T>(IEnumerable<T> items, Func<T, object?[]> tokens)
+        {
+            var all = items.ToList();
+            return [all.Count, .. all.SelectMany(tokens)];
+        }
+
+        static object?[] V(Vector3 v) => [v.X, v.Y, v.Z];
         var profile = package.Profile;
         var timeline = package.Timeline;
+
+        // Each instance keeps its clip together with its memberships; identical instances count once.
+        var instances = package.Instances
+            .Select(i => (object?[])
+            [
+                i.Clip?.AnimationId,
+                i.Clip?.StartSeconds,
+                .. List(
+                    i.Sync.OrderBy(s => s.SetId, StringComparer.Ordinal).ThenBy(s => s.Role, StringComparer.Ordinal).ThenBy(s => s.StartSeconds),
+                    s => [s.SetId, s.Role, s.StartSeconds, s.DurationSeconds, s.Loop, .. V(s.Position), .. V(s.RotationDegrees)]),
+            ])
+            .ToList();
+        instances.Sort(CompareTokens);
+        var distinct = instances.Where((tokens, i) => i == 0 || !tokens.SequenceEqual(instances[i - 1]));
         return
         [
-            ("pixel scale", N(profile.PixelsPerUnit)),
-            ("elevation", N(profile.ElevationDegrees)),
-            ("depth encoding", $"{N(profile.DepthMin)}..{N(profile.DepthMax)}"),
-            ("lighting", $"{N(profile.Ambient)} {profile.LightingSpace} {string.Join(';', profile.Lights.Select(l => $"{V(l.Direction)}*{N(l.Intensity)}"))}"),
-            ("views", string.Join(';', package.Directions.Select(d => $"{d.Name}={N(d.AzimuthDegrees)}"))),
-            ("orientations", string.Join(';', package.Orientations.Select(o => $"{o.Name}={V(o.RotationDegrees)}"))),
-            ("registration (asset or composition)", package.IsComposition ? "composition" : "asset"),
-            (ClipField, string.Join(';', package.Instances.Select(i => i.Clip is { } c ? $"{c.AnimationId}@{N(c.StartSeconds)}" : "none")
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))),
-            ("timing", $"{(timeline.IsStatic ? "static" : N(timeline.DurationSeconds))} {timeline.Loop} {string.Join(';', timeline.FrameTimes.Select(N))}"),
-            ("events", string.Join(';', timeline.Events.Select(e => $"{N(e.TimeSeconds)} {e.Name} {e.Payload}"))),
-            ("interaction synchronization", string.Join(';', package.Instances.SelectMany(i => i.Sync)
-                .Select(s => $"{s.SetId}/{s.Role} {N(s.StartSeconds)} {N(s.DurationSeconds)} {s.Loop} {V(s.Position)} {V(s.RotationDegrees)}")
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))),
+            ("pixel scale", [profile.PixelsPerUnit]),
+            ("elevation", [profile.ElevationDegrees]),
+            ("depth encoding", [profile.DepthMin, profile.DepthMax]),
+            ("lighting", [profile.Ambient, profile.LightingSpace, .. List(profile.Lights, l => [.. V(l.Direction), l.Intensity])]),
+            ("views", List(package.Directions, d => [d.Name, d.AzimuthDegrees])),
+            ("orientations", List(package.Orientations, o => [o.Name, .. V(o.RotationDegrees)])),
+            ("registration (asset or composition)", [package.IsComposition]),
+            (ClipField, List(distinct, tokens => [tokens.Length, .. tokens])),
+            ("timing", [timeline.IsStatic, timeline.DurationSeconds, timeline.Loop, .. List(timeline.FrameTimes, t => [t])]),
+            ("events", List(timeline.Events, e => [e.TimeSeconds, e.Name, e.Payload])),
         ];
     }
+
+    private static int CompareTokens(object?[] left, object?[] right)
+    {
+        for (var i = 0; i < Math.Min(left.Length, right.Length); i++)
+        {
+            var order = (left[i], right[i]) switch
+            {
+                (string a, string b) => string.CompareOrdinal(a, b),
+                var (a, b) => Comparer<object>.Default.Compare(a, b),
+            };
+            if (order != 0)
+            {
+                return order;
+            }
+        }
+
+        return left.Length.CompareTo(right.Length);
+    }
+
+    private static bool Same((string Field, object?[] Value)[] left, (string Field, object?[] Value)[] right) =>
+        left.Zip(right).All(p => p.First.Value.SequenceEqual(p.Second.Value));
 
     private static Membership[] Memberships(SpritePackage package) =>
     [
@@ -409,7 +452,7 @@ public sealed class AppearanceDefinition
 
     private readonly record struct Cell(SpritePackage? Package, int Class, ulong Sets);
 
-    internal sealed record MotionClass(SpriteTimeline Timeline, (string Field, string Value)[] Conventions, Membership[] Memberships);
+    internal sealed record MotionClass(SpriteTimeline Timeline, (string Field, object?[] Value)[] Conventions, Membership[] Memberships);
 
     /// <summary>One interaction membership, mapped to this package's own time and placement.</summary>
     internal readonly record struct Membership(

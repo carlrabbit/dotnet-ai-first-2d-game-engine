@@ -15,6 +15,7 @@ public sealed class CharacterWorkload
 {
     private const string Pull = "cupboard.pull.v1";
     private readonly MaterialHandle[] _materials = [];
+    private readonly SharedTimeline[] _timelines = [.. Enumerable.Range(0, 31).Select(i => new SharedTimeline(-i * 0.07))];
 
     private CharacterWorkload(string kind, Camera camera, SpritePackage[] packages, AppearanceInstance[] characters)
     {
@@ -175,7 +176,7 @@ public sealed class CharacterWorkload
         {
             var character = Characters[i];
             var anchor = new Vector3(0, 0, i / 2 * 0.1f);
-            character.TryJoin(0, Pull, i % 2 == 0 ? "actor" : "object", anchor, now - ((i / 2 % 31) * 0.07), now);
+            character.TryJoin(0, Pull, i % 2 == 0 ? "actor" : "object", anchor, _timelines[i / 2 % _timelines.Length], now);
         }
     }
 }

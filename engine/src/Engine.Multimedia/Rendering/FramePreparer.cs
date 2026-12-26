@@ -7,6 +7,8 @@ namespace Engine.Multimedia.Rendering;
 /// Reusable CPU frame preparation: compatibility checks, transforms, depth mapping and draw order.
 /// <c>Begin</c>, any number of <c>Add</c> calls, then <c>Complete</c>. Buffers are kept between
 /// frames, so a warmed preparer with enough capacity allocates nothing. Not thread safe.
+/// A rejected submission invalidates the whole frame: further <c>Add</c> calls,
+/// <c>Complete</c> and every result throw <c>scene.frame.rejected</c> until the next <c>Begin</c>.
 /// </summary>
 public sealed class FramePreparer
 {
@@ -26,6 +28,7 @@ public sealed class FramePreparer
     private int _width;
     private int _height;
     private bool _complete;
+    private bool _rejected;
 
     public FramePreparer(AtlasLayout atlas)
     {
@@ -59,7 +62,7 @@ public sealed class FramePreparer
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Completed()._count);
             var key = _keys[index];
             ref var submission = ref _submissions[key.Submission];
-            var layer = submission.Package.Layers[key.Layer];
+            var layer = submission.Package.LayerArray[key.Layer];
             return new PreparedSprite(submission.Id, layer.Id, layer.Priority, _quads[index]);
         }
     }
@@ -85,11 +88,31 @@ public sealed class FramePreparer
         _far = float.PositiveInfinity;
         _near = float.NegativeInfinity;
         _complete = false;
+        _rejected = false;
     }
 
     public void Add(SpriteInstance instance)
     {
-        ArgumentNullException.ThrowIfNull(instance);
+        try
+        {
+            ArgumentNullException.ThrowIfNull(instance);
+            Submit(instance);
+        }
+        catch
+        {
+            Reject();
+            throw;
+        }
+    }
+
+    internal void Reject()
+    {
+        _rejected = true;
+        _complete = false;
+    }
+
+    private void Submit(SpriteInstance instance)
+    {
         Claim(instance.Id);
         AddPart(new Submission
         {
@@ -109,6 +132,7 @@ public sealed class FramePreparer
     /// <summary>Reserves an instance id; the parts of one composed instance share it.</summary>
     internal void Claim(string id)
     {
+        ThrowIfRejected();
         if (_camera is null || _complete)
         {
             throw new MultimediaException("scene.frame.state", "Add needs Begin and must precede Complete");
@@ -137,6 +161,7 @@ public sealed class FramePreparer
 
     public void Complete()
     {
+        ThrowIfRejected();
         if (_camera is null || _complete)
         {
             throw new MultimediaException("scene.frame.state", "Complete needs Begin");
@@ -163,7 +188,7 @@ public sealed class FramePreparer
             var depthBase = (camera.DepthOf(submission.Position) + (submission.Scale * package.Profile.DepthMin) - Interval.Far) / span;
             var depthStep = submission.Scale * (package.Profile.DepthMax - package.Profile.DepthMin) / 65535f / span;
             var paletteOffset = submission.Palette * stride;
-            var layers = package.Layers;
+            var layers = package.LayerArray;
             var filtered = submission.Layers is not null;
             if (filtered)
             {
@@ -171,8 +196,8 @@ public sealed class FramePreparer
             }
 
             var first = package.IndexOf(submission.Frame, submission.Orientation, direction, 0);
-            EnsureQuads(_count + layers.Count);
-            for (var layer = 0; layer < layers.Count; layer++)
+            EnsureQuads(_count + layers.Length);
+            for (var layer = 0; layer < layers.Length; layer++)
             {
                 if (filtered && !_selected[layer])
                 {
@@ -180,7 +205,7 @@ public sealed class FramePreparer
                 }
 
                 var index = first + layer;
-                var sprite = package.Sprites[index];
+                var sprite = package.Images[index];
                 if (sprite.Color is null)
                 {
                     continue;
@@ -210,8 +235,19 @@ public sealed class FramePreparer
         _complete = true;
     }
 
-    private FramePreparer Completed() =>
-        _complete ? this : throw new MultimediaException("scene.frame.state", "the frame has not been completed");
+    private FramePreparer Completed()
+    {
+        ThrowIfRejected();
+        return _complete ? this : throw new MultimediaException("scene.frame.state", "the frame has not been completed");
+    }
+
+    private void ThrowIfRejected()
+    {
+        if (_rejected)
+        {
+            throw new MultimediaException("scene.frame.rejected", "a submission to this frame was rejected; Begin a new frame");
+        }
+    }
 
     private void EnsureQuads(int count)
     {
@@ -280,7 +316,7 @@ public sealed class FramePreparer
             throw new MultimediaException("scene.incompatible.yaw", $"'{submission.Id}': yaw needs an exact top-down view; oblique facing selects a produced view");
         }
 
-        if (submission.Direction is { } direction && (direction < 0 || direction >= package.Directions.Count))
+        if (submission.Direction is { } direction && (direction < 0 || direction >= package.DirectionArray.Length))
         {
             throw new MultimediaException("asset.selection.range", $"'{submission.Id}': direction {direction} does not exist");
         }
@@ -302,8 +338,8 @@ public sealed class FramePreparer
 
     private static int MatchingDirection(in Submission submission, Camera camera)
     {
-        var directions = submission.Package.Directions;
-        for (var i = 0; i < directions.Count; i++)
+        var directions = submission.Package.DirectionArray;
+        for (var i = 0; i < directions.Length; i++)
         {
             var difference = MathF.IEEERemainder(directions[i].AzimuthDegrees - camera.AzimuthDegrees, 360);
             if (MathF.Abs(difference) <= AngleTolerance)

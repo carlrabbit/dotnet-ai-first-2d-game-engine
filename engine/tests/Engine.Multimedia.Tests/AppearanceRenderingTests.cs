@@ -199,8 +199,9 @@ public sealed class AppearanceRenderingTests
         using var stage = new Stage(
             new Camera(90, 0, 50) { Target = new Vector3(0, 0.8f, 0.4f) }, 256, 192,
             [Packages.Get("cupboard_actor"), Packages.Get("cupboard_cabinet"), Packages.Get("cupboard_together")]);
-        await Assert.That(actor.TryJoin(0, Pull, "actor", Vector3.Zero, 0, 0)).IsTrue();
-        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, 0, 0)).IsTrue();
+        var shared = new SharedTimeline(0);
+        await Assert.That(actor.TryJoin(0, Pull, "actor", Vector3.Zero, shared, 0)).IsTrue();
+        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, shared, 0)).IsTrue();
 
         var sequence = new List<RgbaImage>();
         foreach (var time in new[] { 0, 0.75, 1.25, 2.4 })

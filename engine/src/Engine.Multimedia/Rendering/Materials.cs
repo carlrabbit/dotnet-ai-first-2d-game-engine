@@ -23,7 +23,7 @@ public sealed class MaterialTable
         }
     }
 
-    public IReadOnlyList<string> Identities => _identities;
+    public IReadOnlyList<string> Identities => Array.AsReadOnly(_identities);
 
     public int Count => _identities.Length;
 

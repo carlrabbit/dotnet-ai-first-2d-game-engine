@@ -189,6 +189,136 @@ public sealed class SelectionTests
     }
 
     [Test]
+    public async Task ThePreparedDefinitionOwnsItsData()
+    {
+        var clips = new List<AppearanceClip> { new(Swing, Packages.Get("layer_clothing")) };
+        var variants = new List<AppearanceVariant> { new("green", clips) };
+        var components = new List<AppearanceComponent>
+        {
+            One("body", "plain", Packages.Get("layer_body")),
+            new("clothing", variants),
+        };
+        var definition = AppearanceDefinition.Prepare("owned", components);
+        var before = definition.SelectVariants(7);
+
+        clips.Clear();
+        variants.Insert(0, Variant("intruder", Packages.Get("layer_equipment")));
+        components.Clear();
+
+        await Assert.That((definition.ComponentCount, definition.VariantCount(1), definition.VariantIndex(1, "green"))).IsEqualTo((2, 1, 0));
+        await Assert.That(definition.SelectVariants(7)).IsEquivalentTo(before);
+        await Assert.That(Spawn(definition, "c").Variant(1)).IsEqualTo(0);
+
+        var package = Packages.Get("cupboard_cabinet");
+        foreach (var exposed in new object[]
+        {
+            definition.Packages, definition.Motions, package.Timeline.Events, package.Timeline.FrameTimes,
+            package.Timeline.FrameDurations, package.Instances, package.Instances[0].Sync, package.Instances[0].CompatibilitySets,
+            package.Layers, package.Directions, package.Orientations, package.Sprites, package.Materials, package.Profile.Lights,
+        })
+        {
+            await Assert.That(exposed is Array).IsFalse();
+            await Assert.That(exposed is System.Collections.IList { IsReadOnly: false }).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task DistinctMetadataNeverComparesEqual()
+    {
+        static JsonObject Event(string name, string? payload) =>
+            new() { ["instanceId"] = "body", ["timeSeconds"] = 0, ["name"] = name, ["payload"] = payload };
+
+        async Task Differ(string field, Action<JsonObject> left, Action<JsonObject> right)
+        {
+            var definition = AppearanceDefinition.Prepare("pair",
+            [
+                One("body", "l", Packages.Edited("layer_body", left)),
+                One("clothing", "r", Packages.Edited("layer_body", right)),
+            ]);
+            var error = Assert.Throws<MultimediaException>(() => Spawn(definition, "x"));
+            await Assert.That(error.Message).Contains(field);
+        }
+
+        // Each pair reads the same once its parts are joined by spaces, slashes or semicolons.
+        await Differ("events", m => m["events"] = new JsonArray(Event("a b", "")), m => m["events"] = new JsonArray(Event("a", "b ")));
+        await Differ("events", m => m["events"] = new JsonArray(Event("a", null)), m => m["events"] = new JsonArray(Event("a", "")));
+        await Differ("events", m => m["events"] = new JsonArray(Event("a ;0 b", null)), m => m["events"] = new JsonArray(Event("a", null), Event("b", null)));
+
+        static void Member(JsonObject m, string set, string role) => m["instances"]![0]!["sync"] = new JsonArray(new JsonObject
+        {
+            ["setId"] = set, ["role"] = role, ["startSeconds"] = 0, ["durationSeconds"] = 1, ["loop"] = false,
+            ["position"] = new JsonArray(0, 0, 0), ["rotationDegrees"] = new JsonArray(0, 0, 0),
+        });
+        await Differ("clip identity", m => Member(m, "x/y", "z"), m => Member(m, "x", "y/z"));
+    }
+
+    [Test]
+    public async Task ComposedParticipantsKeepClipAndMembershipTogether()
+    {
+        SpritePackage Composed(double first, double second) => Packages.Edited("cupboard_together", m =>
+        {
+            foreach (var (instance, start) in m["instances"]!.AsArray().Zip([first, second]))
+            {
+                instance!["sync"] = new JsonArray(new JsonObject
+                {
+                    ["setId"] = "s", ["role"] = "r", ["startSeconds"] = start, ["durationSeconds"] = 1, ["loop"] = false,
+                    ["position"] = new JsonArray(0, 0, 0), ["rotationDegrees"] = new JsonArray(0, 0, 0),
+                });
+            }
+        });
+
+        // The same clips and the same memberships, attached to each other the other way round.
+        var definition = AppearanceDefinition.Prepare("swapped",
+            [One("a", "a", Composed(0, 0.5), "clip"), One("b", "b", Composed(0.5, 0), "clip")]);
+
+        await Assert.That(Assert.Throws<MultimediaException>(() => Spawn(definition, "x")).Code).IsEqualTo("appearance.compatibility.motion");
+    }
+
+    [Test]
+    public async Task ARejectedSubmissionInvalidatesTheFrameUntilTheNextBegin()
+    {
+        var definition = Adult();
+        var atlas = AtlasLayout.Pack(definition.Packages);
+        var frame = new FramePreparer(atlas);
+        var camera = new Camera(35, 25, 80);
+        var good = Spawn(definition, "good", 0, 0, 0, 0);
+        var bad = Spawn(definition, "bad", 0, 0, 0, 0);
+        bad.Direction = 99;
+
+        List<string> Draw()
+        {
+            frame.Begin(camera, 256, 256);
+            good.AddTo(frame, 0);
+            frame.Complete();
+            return [.. Enumerable.Range(0, frame.QuadCount).Select(i => frame[i].LayerId)];
+        }
+
+        var expected = Draw();
+
+        foreach (var (fail, code) in new (Action, string)[]
+        {
+            (() => bad.AddTo(frame, 0), "asset.selection.range"),
+            (() => good.AddTo(frame, 0), "scene.instance.duplicate"),
+            (() => good.AddTo(frame, double.NaN), "playback.position"),
+            (() => frame.Add(new SpriteInstance("s", Packages.Get("layer_body"), Vector3.Zero) { Scale = 0 }), "scene.scale"),
+        })
+        {
+            frame.Begin(camera, 256, 256);
+            good.AddTo(frame, 0);
+            await Assert.That(Code(fail)).IsEqualTo(code);
+            await Assert.That(Code(() => Spawn(definition, "next").AddTo(frame, 0))).IsEqualTo("scene.frame.rejected");
+            await Assert.That(Code(frame.Complete)).IsEqualTo("scene.frame.rejected");
+            await Assert.That(Code(() => _ = frame.Quads.Length)).IsEqualTo("scene.frame.rejected");
+            await Assert.That(Draw()).IsEquivalentTo(expected);
+        }
+
+        // A late submission to a completed frame invalidates it too.
+        await Assert.That(Code(() => bad.AddTo(frame, 0))).IsEqualTo("scene.frame.state");
+        await Assert.That(Code(() => _ = frame.QuadCount)).IsEqualTo("scene.frame.rejected");
+        await Assert.That(Draw()).IsEquivalentTo(expected);
+    }
+
+    [Test]
     public async Task ReplacementAndVisibilityKeepThePhase()
     {
         var definition = Adult();
@@ -212,6 +342,7 @@ public sealed class SelectionTests
         frame.Begin(new Camera(35, 25, 80), 256, 256);
         character.AddTo(frame, 0);
         await Assert.That(Code(() => character.AddTo(frame, 0))).IsEqualTo("scene.instance.duplicate");
+        await Assert.That(Code(frame.Complete)).IsEqualTo("scene.frame.rejected");
     }
 }
 
@@ -224,8 +355,9 @@ public sealed class SynchronizationTests
     {
         var actor = Spawn(Single("cupboard_actor"), "actor");
         var cabinet = Spawn(Single("cupboard_cabinet"), "cabinet");
-        await Assert.That(actor.TryJoin(0, Pull, "actor", Vector3.Zero, sharedStart: 100, now: 100)).IsTrue();
-        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, sharedStart: 100, now: 100)).IsTrue();
+        var shared = new SharedTimeline(100);
+        await Assert.That(actor.TryJoin(0, Pull, "actor", Vector3.Zero, shared, now: 100)).IsTrue();
+        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, shared, now: 100)).IsTrue();
 
         await Assert.That(actor.Position).IsEqualTo(new Vector3(-0.46f, 0, 0.16f));
         await Assert.That(cabinet.Position).IsEqualTo(new Vector3(0, 0, 0.72f));
@@ -239,9 +371,121 @@ public sealed class SynchronizationTests
         await Assert.That(actor.FrameAt(109)).IsEqualTo(actor.Timeline.FrameCount - 1);
 
         var rattle = Spawn(Single("cupboard_rattle"), "rattle");
-        await Assert.That(rattle.TryJoin(0, Pull, "background", Vector3.Zero, 0, 0)).IsTrue();
+        await Assert.That(rattle.TryJoin(0, Pull, "background", Vector3.Zero, new SharedTimeline(0), 0)).IsTrue();
         await Assert.That(rattle.FrameAt(0.1)).IsEqualTo(0);
         await Assert.That(rattle.FrameAt(1.55)).IsEqualTo(rattle.FrameAt(0.55));
+    }
+
+    [Test]
+    public async Task SharedTimelineChangesKeepOffsetParticipantsTogether()
+    {
+        // The cabinet samples at 10 fps from 0.75 s, the actor at 16 fps from 0 s.
+        var actor = Spawn(Single("cupboard_actor"), "actor");
+        var cabinet = Spawn(Single("cupboard_cabinet"), "cabinet");
+        var shared = new SharedTimeline(10, rate: 0.5);
+        await Assert.That(actor.TryJoin(0, Pull, "actor", Vector3.Zero, shared, 10)).IsTrue();
+        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, shared, 10)).IsTrue();
+
+        async Task Expect(double now, double time)
+        {
+            await Assert.That(shared.TimeAt(now)).IsEqualTo(time).Within(1e-9);
+            await Assert.That(actor.PositionAt(now)).IsEqualTo(time).Within(1e-9);
+            await Assert.That(cabinet.PositionAt(now)).IsEqualTo(time - 0.75).Within(1e-9);
+        }
+
+        await Expect(12, 1);
+        shared.SetRate(12, 2);
+        await Expect(12.5, 2);
+        shared.Pause(12.5);
+        await Assert.That((actor.IsPaused, cabinet.IsPaused)).IsEqualTo((true, true));
+        await Expect(50, 2);
+        shared.Resume(50);
+        await Expect(50.25, 2.5);
+        shared.Seek(50.25, 1.1);
+        await Expect(50.25, 1.1);
+        await Assert.That((actor.FrameAt(50.25), cabinet.FrameAt(50.25))).IsEqualTo((17, 3));
+        await Assert.That(cabinet.Rate).IsEqualTo(2);
+
+        // A participant that joins late takes the same shared time.
+        var late = Spawn(Single("cupboard_cabinet"), "late");
+        await Assert.That(late.TryJoin(0, Pull, "object", Vector3.Zero, shared, 50.25)).IsTrue();
+        await Assert.That(late.PositionAt(50.5)).IsEqualTo(cabinet.PositionAt(50.5));
+    }
+
+    [Test]
+    public async Task AParticipantCannotBeControlledOnItsOwnUntilItLeaves()
+    {
+        var cabinet = Spawn(Single("cupboard_cabinet"), "cabinet");
+        var shared = new SharedTimeline(0);
+        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, shared, 0)).IsTrue();
+
+        foreach (var control in new Action[]
+        {
+            () => cabinet.Pause(1), () => cabinet.Resume(1), () => cabinet.Seek(1, 0),
+            () => cabinet.SetRate(1, 2), () => cabinet.SetProgress(0.5),
+        })
+        {
+            await Assert.That(Assert.Throws<MultimediaException>(control).Code).IsEqualTo("sync.controlled");
+        }
+
+        await Assert.That(cabinet.PositionAt(1)).IsEqualTo(0.25);
+
+        cabinet.Play(0, now: 1);
+        await Assert.That(cabinet.IsSynchronized).IsFalse();
+        cabinet.Pause(1.5);
+        shared.Seek(2, 2);
+        await Assert.That(cabinet.PositionAt(3)).IsEqualTo(0.5);
+    }
+
+    [Test]
+    public async Task SharedSeeksDoNotReplayEvents()
+    {
+        var timed = Packages.Edited("cupboard_cabinet", m => m["events"] = new JsonArray(
+            new JsonObject { ["instanceId"] = "cabinet", ["timeSeconds"] = 0, ["name"] = "start", ["payload"] = null },
+            new JsonObject { ["instanceId"] = "cabinet", ["timeSeconds"] = 0.4, ["name"] = "middle", ["payload"] = null }));
+        var cabinet = Spawn(AppearanceDefinition.Prepare("c", [One("c", "c", timed, "clip")]), "c");
+        var shared = new SharedTimeline(0);
+        await Assert.That(cabinet.TryJoin(0, Pull, "object", Vector3.Zero, shared, 0)).IsTrue();
+        List<string> Events(double now)
+        {
+            var names = new List<string>();
+            foreach (var e in cabinet.EventsSince(now))
+            {
+                names.Add(e.Name);
+            }
+
+            return names;
+        }
+
+        await Assert.That(Events(0.5)).IsEmpty();
+        await Assert.That(Events(0.8)).IsEquivalentTo(new[] { "start" });
+
+        // Past "middle" (shared 1.15) by seeking: it is skipped.
+        shared.Seek(0.8, 1.3);
+        await Assert.That(Events(0.9)).IsEmpty();
+
+        // Back before the participant's start: its events come again as time passes them.
+        shared.Seek(1, 0.5);
+        await Assert.That(Events(1.3)).IsEquivalentTo(new[] { "start" });
+        await Assert.That(Events(1.7)).IsEquivalentTo(new[] { "middle" });
+    }
+
+    [Test]
+    public async Task AReplacementThatChangesTheMembershipIsRejected()
+    {
+        var later = Packages.Edited("cupboard_cabinet", m => m["instances"]![0]!["sync"]![0]!["startSeconds"] = 0.5);
+        var definition = AppearanceDefinition.Prepare("doors",
+        [
+            new AppearanceComponent("door", [Variant("authored", Packages.Get("cupboard_cabinet"), "clip"), Variant("later", later, "clip")]),
+        ]);
+        var door = Spawn(definition, "d");
+        await Assert.That(door.TryJoin(0, Pull, "object", Vector3.Zero, new SharedTimeline(0), 0)).IsTrue();
+
+        await Assert.That(Assert.Throws<MultimediaException>(() => door.SetVariant(0, 1)).Code).IsEqualTo("sync.membership.changed");
+        await Assert.That((door.Variant(0), door.PositionAt(1))).IsEqualTo((0, 0.25));
+        door.Play(0, 1);
+        door.SetVariant(0, 1);
+        await Assert.That(door.Variant(0)).IsEqualTo(1);
     }
 
     [Test]
@@ -250,8 +494,8 @@ public sealed class SynchronizationTests
         var wave = Spawn(Single("cupboard_wave"), "w");
         wave.Position = new Vector3(3, 0, 0);
 
-        await Assert.That(wave.TryJoin(0, Pull, "actor", Vector3.Zero, 0, 0)).IsFalse();
-        await Assert.That(wave.TryJoin(0, "greeting.wave.v1", "object", Vector3.Zero, 0, 0)).IsFalse();
+        await Assert.That(wave.TryJoin(0, Pull, "actor", Vector3.Zero, new SharedTimeline(0), 0)).IsFalse();
+        await Assert.That(wave.TryJoin(0, "greeting.wave.v1", "object", Vector3.Zero, new SharedTimeline(0), 0)).IsFalse();
         await Assert.That(wave.Position).IsEqualTo(new Vector3(3, 0, 0));
         await Assert.That(wave.FrameAt(0.55)).IsEqualTo(5);
     }
@@ -279,7 +523,7 @@ public sealed class SynchronizationTests
         var scene = Spawn(AppearanceDefinition.Prepare("s", [One("s", "s", composed, "clip")]), "s");
         var anchor = new Vector3(1, 0, 2);
 
-        await Assert.That(scene.TryJoin(0, Pull, "cabinet", anchor, 0, 0)).IsTrue();
+        await Assert.That(scene.TryJoin(0, Pull, "cabinet", anchor, new SharedTimeline(0), 0)).IsTrue();
         await Assert.That(scene.Position).IsEqualTo(anchor);
         await Assert.That(scene.Orientation).IsEqualTo(0);
         await Assert.That(scene.PositionAt(1.25)).IsEqualTo(1.25);
@@ -291,7 +535,7 @@ public sealed class SynchronizationTests
         var turned = Packages.Edited("cupboard_cabinet", m => m["instances"]![0]!["sync"]![0]!["rotationDegrees"] = new JsonArray(0, 90, 0));
         var cabinet = Spawn(AppearanceDefinition.Prepare("c", [One("c", "c", turned, "clip")]), "c");
 
-        var error = Assert.Throws<MultimediaException>(() => cabinet.TryJoin(0, Pull, "object", Vector3.Zero, 0, 0));
+        var error = Assert.Throws<MultimediaException>(() => cabinet.TryJoin(0, Pull, "object", Vector3.Zero, new SharedTimeline(0), 0));
         await Assert.That(error.Code).IsEqualTo("sync.orientation.unavailable");
     }
 }
@@ -317,6 +561,7 @@ public sealed class AllocationTests
         var cabinet = Spawn(Single("cupboard_cabinet"), "cabinet");
         var frame = new FramePreparer(atlas);
         var camera = new Camera(35, 25, 80);
+        var shared = new SharedTimeline(0);
         var events = 0;
 
         void Step(int i)
@@ -328,7 +573,8 @@ public sealed class AllocationTests
             character.SetVisible(0, i % 5 != 0);
             character.SetRate(now, 1 + (i % 2));
             palettes.Set(palette, fabric, (byte)i, 20, 30);
-            cabinet.TryJoin(0, "cupboard.pull.v1", "object", Vector3.Zero, 0, now);
+            shared.SetRate(now, 1 + (i % 3));
+            cabinet.TryJoin(0, "cupboard.pull.v1", "object", Vector3.Zero, shared, now);
             frame.Begin(camera, 640, 480, palettes);
             foreach (var c in characters)
             {

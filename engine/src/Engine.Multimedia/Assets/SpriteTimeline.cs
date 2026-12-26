@@ -28,6 +28,9 @@ public sealed class SpriteTimeline
         IsStatic = duration is null;
         DurationSeconds = duration ?? 0;
         Loop = loop;
+        FrameTimes = Array.AsReadOnly(times);
+        FrameDurations = Array.AsReadOnly(durations);
+        Events = Array.AsReadOnly(events);
     }
 
     public bool IsStatic { get; }
@@ -38,13 +41,13 @@ public sealed class SpriteTimeline
 
     public int FrameCount => _times.Length;
 
-    public IReadOnlyList<double> FrameTimes => _times;
+    public IReadOnlyList<double> FrameTimes { get; }
 
     /// <summary>Authored hold of each frame; zero for the terminal sample and for a static package.</summary>
-    public IReadOnlyList<double> FrameDurations => _durations;
+    public IReadOnlyList<double> FrameDurations { get; }
 
     /// <summary>Events in time order (authored order among equal times).</summary>
-    public IReadOnlyList<TimelineEvent> Events => _events;
+    public IReadOnlyList<TimelineEvent> Events { get; }
 
     /// <summary>
     /// Frame at a clip position. Before zero the first frame holds. A looping clip wraps, so its

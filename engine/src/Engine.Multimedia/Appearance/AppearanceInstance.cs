@@ -14,6 +14,11 @@ public sealed class AppearanceInstance
     private readonly int[] _variants;
     private readonly bool[] _hidden;
     private Playback _playback;
+    private SharedTimeline? _shared;
+    private string _setId = string.Empty;
+    private string _role = string.Empty;
+    private double _offset;
+    private int _seeks;
     private int _class;
     private double _eventPosition = SpriteTimeline.BeforeStart;
     private double? _progress;
@@ -55,9 +60,12 @@ public sealed class AppearanceInstance
 
     public SpriteTimeline Timeline => Definition.Class(_class).Timeline;
 
-    public bool IsPaused => _playback.IsPaused;
+    /// <summary>True from a successful <see cref="TryJoin"/> until the next <see cref="Play"/>.</summary>
+    public bool IsSynchronized => _shared is not null;
 
-    public double Rate => _playback.Rate;
+    public bool IsPaused => _shared?.IsPaused ?? _playback.IsPaused;
+
+    public double Rate => _shared?.Rate ?? _playback.Rate;
 
     public int Variant(int component) => _variants[component];
 
@@ -72,14 +80,18 @@ public sealed class AppearanceInstance
             throw new MultimediaException("appearance.unknown", $"'{Definition.Name}' has no component index {component}");
         }
 
-        _class = Definition.Validate(_variants, Motion, component, variant);
+        var next = Definition.Validate(_variants, Motion, component, variant);
+        KeepMembership(next);
+        _class = next;
         _variants[component] = variant;
     }
 
     /// <summary>Replaces the whole selection atomically, keeping the current phase.</summary>
     public void SetVariants(ReadOnlySpan<int> variants)
     {
-        _class = Definition.Validate(variants, Motion);
+        var next = Definition.Validate(variants, Motion);
+        KeepMembership(next);
+        _class = next;
         variants.CopyTo(_variants);
     }
 
@@ -91,6 +103,7 @@ public sealed class AppearanceInstance
     /// <summary>
     /// Starts a motion at a clip position on the presentation clock. Events at time zero are
     /// reported when starting at zero; a later start position does not replay earlier events.
+    /// A synchronized participant leaves its shared timeline.
     /// </summary>
     public void Play(int motion, double now, double position = 0, double rate = 1)
     {
@@ -101,17 +114,26 @@ public sealed class AppearanceInstance
             throw new MultimediaException("playback.position", "a start position must not be negative");
         }
 
-        (_class, Motion, _playback, _progress) = (next, motion, playback, null);
+        (_class, Motion, _playback, _progress, _shared) = (next, motion, playback, null, null);
         _eventPosition = position == 0 ? SpriteTimeline.BeforeStart : position;
     }
 
-    public void Pause(double now) => _playback.Pause(now);
+    public void Pause(double now)
+    {
+        Independent();
+        _playback.Pause(now);
+    }
 
-    public void Resume(double now) => _playback.Resume(now);
+    public void Resume(double now)
+    {
+        Independent();
+        _playback.Resume(now);
+    }
 
     /// <summary>Moves to a clip position. Events passed over, or at the target, are not replayed.</summary>
     public void Seek(double now, double position)
     {
+        Independent();
         if (!(position >= 0))
         {
             throw new MultimediaException("playback.position", "a seek position must not be negative");
@@ -122,18 +144,25 @@ public sealed class AppearanceInstance
         _progress = null;
     }
 
-    public void SetRate(double now, double rate) => _playback.SetRate(now, rate);
+    public void SetRate(double now, double rate)
+    {
+        Independent();
+        _playback.SetRate(now, rate);
+    }
 
     /// <summary>Samples by normalized progress instead of the clock until the next Play or Seek.</summary>
     public void SetProgress(double progress)
     {
+        Independent();
         _progress = double.IsFinite(progress)
             ? Math.Clamp(progress, 0, 1)
             : throw new MultimediaException("playback.position", "progress must be finite");
     }
 
     public double PositionAt(double now) =>
-        _progress is { } progress ? progress * Timeline.DurationSeconds : _playback.PositionAt(now);
+        _shared is { } shared ? shared.TimeAt(now) + _offset
+        : _progress is { } progress ? progress * Timeline.DurationSeconds
+        : _playback.PositionAt(now);
 
     public int FrameAt(double now) => Timeline.FrameAt(PositionAt(now));
 
@@ -144,8 +173,18 @@ public sealed class AppearanceInstance
     /// </summary>
     public SpriteTimeline.EventRange EventsSince(double now)
     {
-        var current = _playback.PositionAt(now);
-        if (_progress is not null || current <= _eventPosition)
+        if (_progress is not null)
+        {
+            return default;
+        }
+
+        if (_shared is { } shared && shared.Seeks != _seeks)
+        {
+            (_seeks, _eventPosition) = (shared.Seeks, shared.SeekTime + _offset);
+        }
+
+        var current = PositionAt(now);
+        if (current <= _eventPosition)
         {
             return default;
         }
@@ -156,38 +195,23 @@ public sealed class AppearanceInstance
     }
 
     /// <summary>
-    /// Joins an authored interaction: shared time is <c>now - sharedStart</c> and
-    /// <paramref name="anchor"/> is the origin of the shared frame. A standalone participant is
+    /// Joins an authored interaction on a shared timeline: the clip position is shared time minus
+    /// the authored start offset, and <paramref name="anchor"/> is the origin of the shared frame.
+    /// While joined, playback is controlled through the timeline only; the instance's own pause,
+    /// resume, seek, rate and progress members throw <c>sync.controlled</c>. A standalone participant is
     /// placed at its authored position in its produced orientation; a composed package is already
     /// placed and only takes the anchor. Returns false, changing nothing, when the selection has no
     /// such membership: play concurrently or show a static target instead.
     /// </summary>
-    public bool TryJoin(int motion, string setId, string role, Vector3 anchor, double sharedStart, double now, double rate = 1)
+    public bool TryJoin(int motion, string setId, string role, Vector3 anchor, SharedTimeline timeline, double now)
     {
+        ArgumentNullException.ThrowIfNull(timeline);
         var next = Definition.Validate(_variants, motion);
-        var memberships = Definition.Class(next).Memberships;
-        var found = -1;
-        for (var i = 0; i < memberships.Length; i++)
-        {
-            if (memberships[i].SetId != setId || memberships[i].Role != role)
-            {
-                continue;
-            }
-
-            if (found >= 0 && Math.Abs(memberships[found].Offset - memberships[i].Offset) > 1e-9)
-            {
-                throw new MultimediaException("sync.composed.inconsistent", $"'{Id}': role '{role}' of '{setId}' has two different timelines");
-            }
-
-            found = i;
-        }
-
-        if (found < 0)
+        if (Find(next, setId, role) is not { } membership)
         {
             return false;
         }
 
-        var membership = memberships[found];
         if (!membership.Composed && membership.Orientation < 0)
         {
             throw new MultimediaException(
@@ -195,9 +219,9 @@ public sealed class AppearanceInstance
                 $"'{Id}': the profile produced no orientation for the authored rotation {membership.Rotation} of '{role}'");
         }
 
-        var playback = Playback.Start(sharedStart, membership.Offset, rate);
-        var position = playback.PositionAt(now);
-        (_class, Motion, _playback, _progress) = (next, motion, playback, null);
+        var position = timeline.TimeAt(now) + membership.Offset;
+        (_class, Motion, _shared, _progress) = (next, motion, timeline, null);
+        (_setId, _role, _offset, _seeks) = (setId, role, membership.Offset, timeline.Seeks);
 
         // Joining late does not replay what already happened on the shared timeline.
         _eventPosition = position <= 0 ? SpriteTimeline.BeforeStart : position;
@@ -215,10 +239,72 @@ public sealed class AppearanceInstance
         return true;
     }
 
-    /// <summary>Submits the visible components, sampled at <paramref name="now"/>, to a frame.</summary>
+    private AppearanceDefinition.Membership? Find(int motionClass, string setId, string role)
+    {
+        AppearanceDefinition.Membership? found = null;
+        foreach (var membership in Definition.Class(motionClass).Memberships)
+        {
+            if (membership.SetId != setId || membership.Role != role)
+            {
+                continue;
+            }
+
+            if (found is { } first && Math.Abs(first.Offset - membership.Offset) > 1e-9)
+            {
+                throw new MultimediaException("sync.composed.inconsistent", $"'{Id}': role '{role}' of '{setId}' has two different timelines");
+            }
+
+            found = membership;
+        }
+
+        return found;
+    }
+
+    /// <summary>A replacement while joined must keep the same timeline and placement.</summary>
+    private void KeepMembership(int next)
+    {
+        if (_shared is null || next == _class)
+        {
+            return;
+        }
+
+        var current = Find(_class, _setId, _role)!.Value;
+        if (Find(next, _setId, _role) is not { } replacement || !replacement.Equals(current))
+        {
+            throw new MultimediaException(
+                "sync.membership.changed",
+                $"'{Id}': the replacement does not keep role '{_role}' of '{_setId}'; leave the interaction with Play first");
+        }
+    }
+
+    private void Independent()
+    {
+        if (_shared is not null)
+        {
+            throw new MultimediaException("sync.controlled", $"'{Id}' follows a shared timeline; control that timeline, or Play to leave it");
+        }
+    }
+
+    /// <summary>
+    /// Submits the visible components, sampled at <paramref name="now"/>, to a frame. A rejected
+    /// submission invalidates the frame until its next <c>Begin</c>.
+    /// </summary>
     public void AddTo(FramePreparer frame, double now)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        try
+        {
+            Submit(frame, now);
+        }
+        catch
+        {
+            frame.Reject();
+            throw;
+        }
+    }
+
+    private void Submit(FramePreparer frame, double now)
+    {
         var index = FrameAt(now);
         frame.Claim(Id);
         for (var c = 0; c < _variants.Length; c++)
