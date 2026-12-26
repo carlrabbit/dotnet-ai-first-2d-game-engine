@@ -85,4 +85,27 @@ Add operative temporal execution contract under docs/greenfield and link from si
 
 ## Completion note
 
-Pending implementation.
+Delivered for planner review 2026-12-26 on branch `claude/M058-semantic-time-and-temporal-execution` from approved revision `65f9a95`. Code revision `461f90e`. Operative contract: [temporal execution](../greenfield/temporal-execution.md). **AC-08 is incomplete:** see the first finding.
+
+**Validation** (Windows 11, .NET SDK 10.0.404, from `engine/`):
+
+| Check | Result |
+|---|---|
+| `dotnet build -c Release Engine.slnx` | 0 warnings, 0 errors |
+| `dotnet test --project tests/Engine.Simulation.Tests/Engine.Simulation.Tests.csproj -c Release` | 144/144, none skipped (92 before this milestone) |
+| Same suite repeated 15 times without rebuild | no failure |
+| `... -- temporal --seconds 60` | serial 0 B; parallel 288 B in total; no collections; heap and slot counts unchanged |
+| BenchmarkDotNet `--filter '*Temporal*'` | **stopped at the owner's direction after 13 of 25 cases; not recorded** |
+
+Not run: multimedia tests (no multimedia file changed), the M056 benchmarks and its sustained workload, Linux, NativeAOT, controlled timing or GC qualification.
+
+**Findings and limitations for review**
+
+1. **Scaling evidence is missing.** The required `MemoryDiagnoser` matrix at 1k/10k/100k pending did not complete and is not claimed. The 13 cases finished before the stop (cancel/reschedule, concurrent, mixed) showed no recurring allocation, at most 32 B in total in one case; periodic-only and schedule/execute did not finish. This partial log is not acceptance evidence. Allocation is otherwise shown by tests at 64 pending and the sustained run at 10,000.
+2. Recurring periodic work does not run through `ExecutionBatch`. A batch runs all its nodes, while the due set changes per instant and periodic and requested work of one group must be able to overlap. Both use reusable dispatch slots over the same admission gate, frame pool and thread pool. `ExecutionBatch` changed only to share the admitted work interface.
+3. Deterministic order among conflicting items rests on the admission gate's first-come rule and in-order submission. No dependency graph was added.
+4. The work budget is checked between groups, which are never split (the documented overshoot option of R07).
+5. Every selected item starts, so R04's restoration of unstarted selected work has no case; work of later groups stays pending.
+6. Predecessors must exist when a source is registered, which excludes cycles by construction.
+7. Memory keeps high water marks: the largest group sizes selection buffers, and at most `max(16, 4 * processors)` items are admitted or queued at once, so a free item can wait behind earlier conflicting ones.
+8. Changes to M056 types: `MutationKind` gained six values and `MutationRecord` a `Request` property, so an unrestricted filter now also selects request records; `AccessSet` accepts `Structure` on a request queue; the M056 test listing public `ref struct`s includes the two request views.
