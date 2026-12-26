@@ -1,7 +1,7 @@
 # Milestone — Semantic time and temporal execution
 
 **ID:** M058
-**State:** draft
+**State:** ready
 **Type:** feature
 
 ## Implementation responsibility
@@ -78,6 +78,10 @@ Use real public C# integration boundaries, TUnit and existing simulation suite. 
 ## Documentation and other obligations
 
 Add operative temporal execution contract under docs/greenfield and link from simulation/engineering and architecture/spec indexes as appropriate. Record time units, API examples, access and atomicity, ordering, cancellation/fault/advance semantics, performance evidence and limitations. Update milestone index and ledger; preserve concurrent M057 work during consolidation. No ZIP or package transport.
+
+## Planner readiness decision
+
+2026-12-26: R01–R07 resolved in the reviewed contract. Nine acceptance IDs match the seeded pending ledger. Source integration and existing Windows headless verification route reviewed; no new dependencies or unresolved product-intent decisions. Implementation experiments remain authorized within the simplified architecture. Ready for disconnected execution; no implementation or verification results claimed.
 
 ## Completion note
 
