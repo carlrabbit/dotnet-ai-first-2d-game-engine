@@ -9,7 +9,10 @@ public enum AccessMode
     /// <summary>Read and write values of existing members in a key range.</summary>
     Write,
 
-    /// <summary>Add and remove members of a component store. Always covers the whole store.</summary>
+    /// <summary>
+    /// Add and remove members of a component store, or schedule, cancel and reschedule requests of a request
+    /// queue. Always covers the whole store.
+    /// </summary>
     Structure,
 }
 
@@ -80,7 +83,12 @@ public sealed class AccessSet
                 throw new SimulationException("world.mismatch", "One access set cannot span two worlds.");
             }
 
-            if (claim.Mode == AccessMode.Structure && !claim.Store.HasMembership)
+            if (!claim.Store.AllowsKeyRanges && claim.Keys != KeyRange.All)
+            {
+                throw new SimulationException("access.keys", $"Store '{claim.Store.Name}' is claimed as a whole.");
+            }
+
+            if (claim.Mode == AccessMode.Structure && !claim.Store.AllowsStructure)
             {
                 throw new SimulationException("access.structure", $"Store '{claim.Store.Name}' has fixed addresses.");
             }

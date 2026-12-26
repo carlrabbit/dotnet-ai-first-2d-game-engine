@@ -13,6 +13,11 @@ public sealed class SimulationWorld
 {
     private const string SetupOrigin = "setup";
 
+    // Which clock authority the world has: decided once, by whichever comes first.
+    private const int Undecided = 0;
+    private const int Standalone = 1;
+    private const int Coordinated = 2;
+
     private static int _worlds;
 
     /// <summary>
@@ -31,11 +36,15 @@ public sealed class SimulationWorld
     private int _subscriptionIds;
     private int _committedCount;
     private int _committedKeyBound;
+    private int _authority;
 
     public SimulationWorld()
     {
-        Entities = new EntityTable(Interlocked.Increment(ref _worlds));
+        Id = Interlocked.Increment(ref _worlds);
+        Entities = new EntityTable(Id);
     }
+
+    internal int Id { get; }
 
     /// <summary>Executions admitted and waiting right now. Diagnostic only.</summary>
     public (int Running, int Waiting) Admission => _gate.Counts;
@@ -70,10 +79,32 @@ public sealed class SimulationWorld
     }
 
     /// <summary>
+    /// Makes a coordinator the only clock authority of this world, for good. Configure it before gameplay:
+    /// afterwards <see cref="Execute"/>, <see cref="Setup"/> and <see cref="Run"/> of the world are refused
+    /// (<c>time.coordinated</c>) and the coordinator's counterparts run at its current instant.
+    /// </summary>
+    public SimulationCoordinator Coordinate()
+    {
+        Quiescent(() =>
+        {
+            var previous = Interlocked.CompareExchange(ref _authority, Coordinated, Undecided);
+            if (previous != Undecided)
+            {
+                throw previous == Coordinated
+                    ? new SimulationException("time.coordinated", "The world already has a coordinator.")
+                    : new SimulationException("time.started", "Gameplay already ran with caller supplied stamps.");
+            }
+        });
+        return new SimulationCoordinator(this);
+    }
+
+    /// <summary>
     /// Validated state construction, distinct from gameplay: exclusive, atomic, observable with origin
     /// <c>setup</c>. A store invariant violation rejects the whole arrangement and throws.
     /// </summary>
-    public TResult Setup<TResult>(SetupBody<TResult> body, ExecutionStamp stamp = default)
+    public TResult Setup<TResult>(SetupBody<TResult> body, ExecutionStamp stamp = default) => Setup(body, stamp, coordinated: false);
+
+    internal TResult Setup<TResult>(SetupBody<TResult> body, ExecutionStamp stamp, bool coordinated)
     {
         ArgumentNullException.ThrowIfNull(body);
         var result = default(TResult);
@@ -83,7 +114,18 @@ public sealed class SimulationWorld
                 result = construct(inner);
                 return Decision.Commit;
             }));
-        var commit = Execute(operation, body, stamp);
+        ThrowIfInside();
+        var frame = Admit(operation.Access, operation.Name, stamp);
+
+        // Checked under exclusive admission, which Coordinate also takes.
+        if (!coordinated && Volatile.Read(ref _authority) == Coordinated)
+        {
+            _gate.Release(frame);
+            Return(frame);
+            throw CoordinatedOnly();
+        }
+
+        var commit = RunAdmitted(frame, operation, body);
         return commit.Status == CommitStatus.Rejected
             ? throw new SimulationException("setup.rejected", commit.Reason!)
             : result!;
@@ -94,6 +136,12 @@ public sealed class SimulationWorld
     {
         ArgumentNullException.ThrowIfNull(operation);
         ThrowIfInside();
+        ClaimStandalone();
+        return ExecuteAt(operation, args, stamp);
+    }
+
+    internal TResult ExecuteAt<TArgs, TResult>(Operation<TArgs, TResult> operation, TArgs args, ExecutionStamp stamp)
+    {
         CheckWorld(operation.Access);
         return RunAdmitted(Admit(operation.Access, operation.Name, stamp), operation, args);
     }
@@ -103,6 +151,7 @@ public sealed class SimulationWorld
     {
         ArgumentNullException.ThrowIfNull(batch);
         ThrowIfInside();
+        ClaimStandalone();
         return batch.Run(this, stamp, mode);
     }
 
@@ -198,15 +247,15 @@ public sealed class SimulationWorld
         return frame;
     }
 
-    /// <summary>Requests admission for a batch node; its work item is queued when granted.</summary>
-    internal void Enqueue(BatchNode node, ExecutionStamp stamp)
+    /// <summary>Requests admission for queued work, which is put on the thread pool when granted.</summary>
+    internal void Enqueue(IAdmittedWork work, ExecutionStamp stamp)
     {
         var frame = Rent();
-        frame.Begin(node.Access, node.Name, stamp);
-        frame.Work = node;
+        frame.Begin(work.Access, work.Name, stamp);
+        frame.Work = work;
 
         // Published before the request: the work item may start as soon as admission is granted.
-        node.Frame = frame;
+        work.Frame = frame;
         if (_gate.Request(frame))
         {
             frame.Granted();
@@ -222,14 +271,41 @@ public sealed class SimulationWorld
         }
         finally
         {
-            // Claims are released before any observer code runs.
-            _gate.Release(frame);
-            foreach (var subscription in frame.Notify)
+            Complete(frame);
+        }
+    }
+
+    /// <summary>A request handler: the same boundary, plus the outcome of the request as evidence.</summary>
+    internal CommitResult RunRequest<TArgs>(Frame frame, Operation<TArgs, CommitResult> operation, TArgs args, Store queue, RequestHandle request)
+    {
+        try
+        {
+            using var boundary = Enter(isCallback: false);
+            frame.Request = request;
+            CommitResult result;
+            try
             {
-                subscription.Dispatch();
+                result = operation.Invoke(new SimContext(frame), args);
+            }
+            catch (Exception exception)
+            {
+                PublishRequestOutcome(frame, MutationKind.RequestFaulted, queue, request, 0, exception.Message);
+                throw;
             }
 
-            Return(frame);
+            var rejected = result.Status == CommitStatus.Rejected;
+            PublishRequestOutcome(
+                frame,
+                rejected ? MutationKind.RequestRejected : MutationKind.RequestCompleted,
+                queue,
+                request,
+                result.CommitId,
+                result.Reason);
+            return result;
+        }
+        finally
+        {
+            Complete(frame);
         }
     }
 
@@ -330,6 +406,34 @@ public sealed class SimulationWorld
         }
     }
 
+    private void PublishRequestOutcome(Frame frame, MutationKind kind, Store queue, RequestHandle request, long commitId, string? reason)
+    {
+        if (queue.Observers.Length == 0)
+        {
+            return;
+        }
+
+        var record = new MutationRecord(frame, kind, queue, request.Slot, default, 0, reason).Committed(commitId);
+        foreach (var subscription in queue.Observers)
+        {
+            if (!subscription.Filter.Matches(in record))
+            {
+                continue;
+            }
+
+            lock (subscription.Gate)
+            {
+                subscription.Reserve(1);
+                subscription.Append(in record);
+            }
+
+            if (subscription.HasCallback && !frame.Notify.Contains(subscription))
+            {
+                frame.Notify.Add(subscription);
+            }
+        }
+    }
+
     /// <summary>The commit boundary of entity metadata. Exclusive access only.</summary>
     internal void PublishEntities()
     {
@@ -338,7 +442,7 @@ public sealed class SimulationWorld
         Volatile.Write(ref _committedCount, Entities.Count);
     }
 
-    private TStore Register<TStore>(string name, Func<int, TStore> create)
+    internal TStore Register<TStore>(string name, Func<int, TStore> create)
         where TStore : Store
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -375,12 +479,35 @@ public sealed class SimulationWorld
         _outcomeObservers = [.. _subscriptions.Where(s => s.Filter.Outcomes)];
     }
 
-    private void ThrowIfInside()
+    internal void ThrowIfInside()
     {
         if (InnermostBoundary() is not null)
         {
             throw new SimulationException("operation.reentrant", "Operations and observers cannot schedule or administer the world. Compose with Invoke, or follow up after the boundary.");
         }
+    }
+
+    private static SimulationException CoordinatedOnly() =>
+        new("time.coordinated", "A coordinator owns the clock of this world; execute through it.");
+
+    private void ClaimStandalone()
+    {
+        if (Interlocked.CompareExchange(ref _authority, Standalone, Undecided) == Coordinated)
+        {
+            throw CoordinatedOnly();
+        }
+    }
+
+    private void Complete(Frame frame)
+    {
+        // Claims are released before any observer code runs.
+        _gate.Release(frame);
+        foreach (var subscription in frame.Notify)
+        {
+            subscription.Dispatch();
+        }
+
+        Return(frame);
     }
 
     /// <summary>Whether this thread's innermost boundary of this world is a callback; null outside this world.</summary>

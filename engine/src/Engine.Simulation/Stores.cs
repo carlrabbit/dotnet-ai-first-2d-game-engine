@@ -41,6 +41,15 @@ public abstract class Store
 
     internal abstract bool HasMembership { get; }
 
+    internal virtual bool AllowsStructure => HasMembership;
+
+    internal virtual bool AllowsKeyRanges => true;
+
+    /// <summary>Generation of a key for stores whose keys are generational; zero otherwise.</summary>
+    internal virtual uint GenerationAt(int key) => 0;
+
+    internal virtual RequestHandle HandleOf(int key, uint generation) => default;
+
     /// <summary>Replaced, never mutated, and only under exclusive access.</summary>
     internal MutationSubscription[] Observers { get; set; } = [];
 
@@ -87,7 +96,7 @@ public abstract class Store<T> : Store
         {
             for (var slot = 0; slot < ValueCount; slot++)
             {
-                if (!invariant(in Values[slot]))
+                if (IsOccupied(slot) && !invariant(in Values[slot]))
                 {
                     throw new SimulationException("invariant.violated", $"Store '{Name}' already violates '{reason}'.");
                 }
@@ -98,6 +107,8 @@ public abstract class Store<T> : Store
     }
 
     internal abstract int ValueCount { get; }
+
+    internal virtual bool IsOccupied(int slot) => true;
 
     internal abstract int SlotOf(int key);
 
@@ -257,9 +268,13 @@ public abstract class Store<T> : Store
                 continue;
             }
 
-            var old = kind == MutationKind.ComponentAdded ? default : FieldValue.Read(in before, field.Offset, field.Size);
-            var now = kind == MutationKind.ComponentRemoved ? default : FieldValue.Read(in after, field.Offset, field.Size);
-            if (kind == MutationKind.Changed && old.Low == now.Low && old.High == now.High)
+            var old = kind is MutationKind.ComponentAdded or MutationKind.RequestScheduled
+                ? default
+                : FieldValue.Read(in before, field.Offset, field.Size);
+            var now = kind is MutationKind.ComponentRemoved or MutationKind.RequestCancelled
+                ? default
+                : FieldValue.Read(in after, field.Offset, field.Size);
+            if (kind is MutationKind.Changed or MutationKind.RequestRescheduled && old.Low == now.Low && old.High == now.High)
             {
                 continue;
             }

@@ -52,6 +52,16 @@ public static class Operation
     }
 }
 
+/// <summary>Work that the world's admission gate queues on the thread pool once granted.</summary>
+internal interface IAdmittedWork : IThreadPoolWorkItem
+{
+    AccessSet Access { get; }
+
+    string Name { get; }
+
+    Frame? Frame { set; }
+}
+
 internal interface IAdmissionTicket
 {
     AccessSet Access { get; }
@@ -152,12 +162,15 @@ public enum NodeStatus
 
 public abstract class BatchNode : IThreadPoolWorkItem
 {
+    private readonly Admitted _admitted;
+
     private protected BatchNode(ExecutionBatch batch, int index, string name, AccessSet access)
     {
         Batch = batch;
         Index = index;
         Name = name;
         Access = access;
+        _admitted = new Admitted(this);
     }
 
     public string Name { get; }
@@ -180,9 +193,26 @@ public abstract class BatchNode : IThreadPoolWorkItem
 
     internal Frame? Frame { get; set; }
 
+    internal IAdmittedWork Work => _admitted;
+
     void IThreadPoolWorkItem.Execute() => Batch.Execute(this);
 
     internal abstract void Invoke(SimulationWorld world, Frame frame);
+
+    /// <summary>One per node, so that queuing a node allocates nothing.</summary>
+    private sealed class Admitted(BatchNode node) : IAdmittedWork
+    {
+        public AccessSet Access => node.Access;
+
+        public string Name => node.Name;
+
+        public Frame? Frame
+        {
+            set => node.Frame = value;
+        }
+
+        public void Execute() => node.Batch.Execute(node);
+    }
 }
 
 public sealed class BatchNode<TArgs, TResult> : BatchNode
@@ -404,7 +434,7 @@ public sealed class ExecutionBatch : IDisposable
         return false;
     }
 
-    private void Submit(BatchNode node) => _world!.Enqueue(node, _stamp);
+    private void Submit(BatchNode node) => _world!.Enqueue(node.Work, _stamp);
 
     private void Complete(BatchNode node)
     {

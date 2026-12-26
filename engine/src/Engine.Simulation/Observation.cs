@@ -21,6 +21,24 @@ public enum MutationKind
 
     /// <summary>Outcome record: an atomic scope was abandoned by an exception. No state changed.</summary>
     Aborted,
+
+    /// <summary>One field of a newly scheduled request.</summary>
+    RequestScheduled,
+
+    /// <summary>One changed field of a pending request.</summary>
+    RequestRescheduled,
+
+    /// <summary>One field of a request that was cancelled while pending.</summary>
+    RequestCancelled,
+
+    /// <summary>A dispatched request finished. The commit id is the one its handler returned.</summary>
+    RequestCompleted,
+
+    /// <summary>A dispatched request was refused by its handler and is consumed.</summary>
+    RequestRejected,
+
+    /// <summary>The handler of a dispatched request threw. The request is consumed and never retried.</summary>
+    RequestFaulted,
 }
 
 /// <summary>
@@ -32,6 +50,7 @@ public readonly struct MutationRecord
 {
     private readonly FieldValue _before;
     private readonly FieldValue _after;
+    private readonly uint _requestGeneration;
 
     internal MutationRecord(Frame frame, MutationKind kind, Store? store, int key, EntityId subject, long revision, string? reason = null)
     {
@@ -44,6 +63,7 @@ public readonly struct MutationRecord
         Correlation = frame.Stamp.Correlation;
         Origin = frame.Origin;
         Reason = reason;
+        _requestGeneration = store?.GenerationAt(key) ?? 0;
     }
 
     private MutationRecord(in MutationRecord source, FieldDescriptor field, FieldValue before, FieldValue after)
@@ -77,8 +97,11 @@ public readonly struct MutationRecord
     /// <summary>Null for entity lifecycle and outcome records.</summary>
     public Store? Store { get; }
 
-    /// <summary>Entity index, or cell index of a dense store.</summary>
+    /// <summary>Entity index, cell index of a dense store, or slot of a request queue.</summary>
     public int Key { get; }
+
+    /// <summary>The request a record of a request queue is about; default for every other record.</summary>
+    public RequestHandle Request => Store?.HandleOf(Key, _requestGeneration) ?? default;
 
     /// <summary>Default for dense stores and outcome records.</summary>
     public EntityId Subject { get; }
@@ -88,9 +111,11 @@ public readonly struct MutationRecord
 
     public string? Reason { get; }
 
-    public bool HasBefore => Field is not null && Kind is MutationKind.Changed or MutationKind.ComponentRemoved;
+    public bool HasBefore => Field is not null &&
+        Kind is MutationKind.Changed or MutationKind.ComponentRemoved or MutationKind.RequestRescheduled or MutationKind.RequestCancelled;
 
-    public bool HasAfter => Field is not null && Kind is MutationKind.Changed or MutationKind.ComponentAdded;
+    public bool HasAfter => Field is not null &&
+        Kind is MutationKind.Changed or MutationKind.ComponentAdded or MutationKind.RequestRescheduled or MutationKind.RequestScheduled;
 
     public TField Before<TField>()
         where TField : unmanaged => Typed<TField>(HasBefore, _before);
@@ -421,6 +446,11 @@ public static class MutationExport
                 writer.WriteNumber("key", record.Key);
             }
 
+            if (!record.Request.IsNone)
+            {
+                writer.WriteString("request", record.Request.ToString());
+            }
+
             if (!record.Subject.IsNone)
             {
                 writer.WriteString("subject", record.Subject.ToString());
@@ -477,6 +507,9 @@ public static class MutationExport
                 break;
             case SimulationInstant instant:
                 writer.WriteNumber(name, instant.Ticks);
+                break;
+            case SimulationDuration duration:
+                writer.WriteNumber(name, duration.Microseconds);
                 break;
             default:
                 writer.WriteString(name, Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture));
