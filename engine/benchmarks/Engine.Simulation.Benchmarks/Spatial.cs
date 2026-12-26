@@ -36,8 +36,10 @@ internal sealed class Settlement
             return ids;
         });
 
+        // Cached: a method group converted at each call would allocate a delegate and be charged to the engine.
+        AtomicBody<(int, int)> move = Move;
         Relocate = Operation.Define<(int, int), CommitResult>("relocate", AccessSet.Of(Access.Write(Bodies)), (context, args) =>
-            context.Atomic(args, Move));
+            context.Atomic(args, move));
         Set = Operation.Define<(int, int), WriteStatus>("set", AccessSet.Of(Access.Write(Bodies)), (context, args) =>
             context.Write(Bodies).Set(Ids[args.Item1], Body(args.Item1, args.Item2)));
         Query = Operation.Define<(int, SpatialResults), int>("query", AccessSet.Of(Access.Read(Bodies)), (context, args) =>

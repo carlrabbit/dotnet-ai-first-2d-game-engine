@@ -9,6 +9,7 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Multimedia subsystem](greenfield/multimedia.md): contracts for `engine/` work only.
 - [Simulation core](greenfield/simulation.md): authority, access, atomicity and observation contracts for `engine/` work only.
 - [Temporal execution](greenfield/temporal-execution.md): time, scheduling, ordering, advancement and fault contracts for `engine/` work only.
+- [Physical scene](greenfield/spatial.md): coordinates, geometry, spatial query, placement and import contracts for `engine/` work only.
 
 ## Current spec documents
 
