@@ -20,7 +20,7 @@ This document indexes planned and completed implementation milestones.
 | M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete |
 | M056 | [Simulation Core: State Authority, Mutation and Execution Coordination](milestones/MILESTONE-056-simulation-core-state-and-execution.md) | Complete |
 | M057 | [Transparent Sprite and Effect Rendering](milestones/MILESTONE-057-transparent-sprite-effects.md) | Complete |
-| M059 | [Physical Scene Foundation](milestones/MILESTONE-059-physical-scene-foundation.md) | Draft |
+| M059 | [Physical Scene Foundation](milestones/MILESTONE-059-physical-scene-foundation.md) | Ready |
 
 ## Current milestone documents
 
