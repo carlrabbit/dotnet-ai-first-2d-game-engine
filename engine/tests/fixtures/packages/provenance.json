@@ -1,6 +1,6 @@
 {
   "producer": "https://github.com/carlrabbit/ai-sprite-asset-bench.git",
-  "revision": "90d93d43195017224de750628af363cf1e5d159d",
+  "revision": "e6aa0e994b4fd7b61f200fc6ac11a19c75992e5d",
   "schema": 3,
   "bun": "1.4.5",
   "blockbench": "5.2.4.0",
@@ -8,27 +8,95 @@
   "invocations": [
     {
       "package": "humanoid_overhead",
-      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset worker --source .tmp/m054/profiles.ts --profile m054_overhead --animation humanoid_reach --out .tmp/m054/humanoid_overhead"
+      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset worker --animation humanoid_reach --profile-source .tmp/m055/profiles.ts --profile m054_overhead --out .tmp/m055/humanoid_overhead"
     },
     {
       "package": "humanoid_oblique",
-      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset visitor --source .tmp/m054/profiles.ts --profile m054_oblique --out .tmp/m054/humanoid_oblique"
+      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset visitor --profile-source .tmp/m055/profiles.ts --profile m054_oblique --out .tmp/m055/humanoid_oblique"
     },
     {
       "package": "escarpment_modules",
-      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/rock/escarpment.ts --asset escarpment_modules --source .tmp/m054/profiles.ts --profile m054_oblique --out .tmp/m054/escarpment_modules"
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/rock/escarpment.ts --asset escarpment_modules --profile-source .tmp/m055/profiles.ts --profile m054_oblique --out .tmp/m055/escarpment_modules"
     },
     {
       "package": "escarpment_combined",
-      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/rock/escarpment.ts --asset escarpment_combined --source .tmp/m054/profiles.ts --profile m054_oblique --out .tmp/m054/escarpment_combined"
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/rock/escarpment.ts --asset escarpment_combined --profile-source .tmp/m055/profiles.ts --profile m054_oblique --out .tmp/m055/escarpment_combined"
     },
     {
       "package": "meadow_columns_top",
-      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/grid/meadow.ts --asset meadow_columns --source .tmp/m054/profiles.ts --profile m054_terrain_overhead --out .tmp/m054/meadow_columns_top"
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/grid/meadow.ts --asset meadow_columns --profile-source .tmp/m055/profiles.ts --profile m054_terrain_overhead --out .tmp/m055/meadow_columns_top"
     },
     {
       "package": "meadow_combined_top",
-      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/grid/meadow.ts --asset meadow_combined --source .tmp/m054/profiles.ts --profile m054_terrain_overhead --out .tmp/m054/meadow_combined_top"
+      "command": "bun run asset -- produce --workspace . --source productions/terrain_reference/grid/meadow.ts --asset meadow_combined --profile-source .tmp/m055/profiles.ts --profile m054_terrain_overhead --out .tmp/m055/meadow_combined_top"
+    },
+    {
+      "package": "layer_body",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --asset body --animation swing --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_body"
+    },
+    {
+      "package": "layer_clothing",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --asset clothing --animation swing --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_clothing"
+    },
+    {
+      "package": "layer_clothing_dyed",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --asset clothing_dyed --animation swing --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_clothing_dyed"
+    },
+    {
+      "package": "layer_equipment",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --asset equipment --animation swing --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_equipment"
+    },
+    {
+      "package": "layer_combined",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --asset combined --animation swing --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_combined"
+    },
+    {
+      "package": "layer_body_still",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --asset body --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_body_still"
+    },
+    {
+      "package": "layer_march",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/modular.ts --composition march --profile-source productions/spatial_reference/profiles.ts --profile layered --out .tmp/m055/layer_march"
+    },
+    {
+      "package": "tint_detailed",
+      "command": "bun run asset -- produce --workspace . --source productions/appearance_reference/tinted.ts --composition tinted_march --profile tint_review --out .tmp/m055/tint_detailed"
+    },
+    {
+      "package": "tint_plain",
+      "command": "bun run asset -- produce --workspace . --source productions/appearance_reference/tinted.ts --composition plain_march --profile tint_review --out .tmp/m055/tint_plain"
+    },
+    {
+      "package": "tint_painted",
+      "command": "bun run asset -- produce --workspace . --source productions/appearance_reference/tinted.ts --composition painted_march --profile tint_review --out .tmp/m055/tint_painted"
+    },
+    {
+      "package": "tint_swatch",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m055/swatch.ts --asset swatch --profile-source productions/appearance_reference/tinted.ts --profile tint_review --out .tmp/m055/tint_swatch"
+    },
+    {
+      "package": "cupboard_actor",
+      "command": "bun run asset -- produce --workspace . --source productions/interaction_reference/cupboard.ts --asset worker --animation pull --profile actor_side --out .tmp/m055/cupboard_actor"
+    },
+    {
+      "package": "cupboard_cabinet",
+      "command": "bun run asset -- produce --workspace . --source productions/interaction_reference/cupboard.ts --asset cabinet --animation cabinet_door --profile object_side --out .tmp/m055/cupboard_cabinet"
+    },
+    {
+      "package": "cupboard_locker",
+      "command": "bun run asset -- produce --workspace . --source productions/interaction_reference/cupboard.ts --asset locker --animation locker_door --profile object_side --out .tmp/m055/cupboard_locker"
+    },
+    {
+      "package": "cupboard_rattle",
+      "command": "bun run asset -- produce --workspace . --source productions/interaction_reference/cupboard.ts --asset locker --animation locker_rattle --profile object_side --out .tmp/m055/cupboard_rattle"
+    },
+    {
+      "package": "cupboard_wave",
+      "command": "bun run asset -- produce --workspace . --source productions/interaction_reference/cupboard.ts --asset worker --animation wave --profile object_side --out .tmp/m055/cupboard_wave"
+    },
+    {
+      "package": "cupboard_together",
+      "command": "bun run asset -- produce --workspace . --source productions/interaction_reference/cupboard.ts --composition cupboard_interaction_oriented --profile actor_side --out .tmp/m055/cupboard_together"
     }
   ]
 }

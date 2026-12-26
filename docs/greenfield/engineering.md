@@ -14,4 +14,4 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 
 ## Subsystem contracts
 
-- [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054).
+- [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054, M055).

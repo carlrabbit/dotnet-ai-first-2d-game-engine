@@ -28,22 +28,23 @@ public sealed record SpriteInstance(string Id, SpritePackage Package, Vector3 Po
 
     /// <summary>Qualified layer ids to draw; null draws all layers.</summary>
     public IReadOnlyCollection<string>? Layers { get; init; }
+
+    /// <summary>Palette id of the frame's <see cref="PaletteSet"/>; zero draws materials as produced.</summary>
+    public int Palette { get; init; }
 }
 
 /// <summary>GPU layout of one quad; mirrors the Sprite struct in sprite.hlsl.</summary>
 [StructLayout(LayoutKind.Sequential)]
-public record struct GpuSprite(Vector4 Placement, Vector4 Basis, Vector4 Atlas, Vector4 Depth);
+public record struct GpuSprite(Vector4 Placement, Vector4 Basis, Vector4 Atlas, Vector4 Depth, Vector4 Recolor);
 
 public readonly record struct PreparedSprite(string InstanceId, string LayerId, int Priority, GpuSprite Gpu);
 
 /// <summary>The camera-relative depth interval mapped to the GPU's [0, 1]; larger is nearer.</summary>
 public readonly record struct DepthInterval(float Far, float Near);
 
-/// <summary>Pure CPU preparation: compatibility checks, transforms, depth mapping and draw order.</summary>
+/// <summary>One-shot preparation of a list; recurring frames reuse a <see cref="FramePreparer"/>.</summary>
 public static class SpritePreparer
 {
-    private const float AngleTolerance = 1e-3f;
-
     public static IReadOnlyList<PreparedSprite> Prepare(
         IReadOnlyList<SpriteInstance> instances,
         Camera camera,
@@ -53,132 +54,21 @@ public static class SpritePreparer
         out DepthInterval interval)
     {
         ArgumentNullException.ThrowIfNull(instances);
-        ArgumentNullException.ThrowIfNull(camera);
-        ArgumentNullException.ThrowIfNull(atlas);
-
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var far = float.PositiveInfinity;
-        var near = float.NegativeInfinity;
-        foreach (var instance in instances)
+        var frame = new FramePreparer(atlas);
+        frame.Begin(camera, viewportWidth, viewportHeight);
+        for (var i = 0; i < instances.Count; i++)
         {
-            if (!ids.Add(instance.Id))
-            {
-                throw new MultimediaException("scene.instance.duplicate", $"instance id '{instance.Id}' is used twice");
-            }
-
-            Validate(instance, camera);
-            var origin = camera.DepthOf(instance.Position);
-            far = MathF.Min(far, origin + (instance.Scale * instance.Package.Profile.DepthMin));
-            near = MathF.Max(near, origin + (instance.Scale * instance.Package.Profile.DepthMax));
+            frame.Add(instances[i]);
         }
 
-        // One unit of margin keeps the farthest sample strictly above the cleared depth.
-        interval = instances.Count == 0 ? new DepthInterval(-1, 1) : new DepthInterval(far - 1, near + 1);
-        var span = interval.Near - interval.Far;
-
-        var prepared = new List<PreparedSprite>();
-        foreach (var instance in instances)
+        frame.Complete();
+        interval = frame.Interval;
+        var prepared = new PreparedSprite[frame.QuadCount];
+        for (var i = 0; i < prepared.Length; i++)
         {
-            var package = instance.Package;
-            var direction = instance.Direction ?? MatchingDirection(instance, camera);
-            var screen = camera.WorldToScreen(instance.Position, viewportWidth, viewportHeight);
-            var (sin, cos) = Trig.Degrees(instance.YawDegrees);
-            var scale = camera.Zoom * instance.Scale;
-
-            // Positive yaw about +Y is counter-clockwise on a top-down screen (y points down).
-            var basis = new Vector4(cos * scale, -sin * scale, sin * scale, cos * scale);
-            var depthBase = (camera.DepthOf(instance.Position) + (instance.Scale * package.Profile.DepthMin) - interval.Far) / span;
-            var depthStep = instance.Scale * (package.Profile.DepthMax - package.Profile.DepthMin) / 65535f / span;
-
-            var selected = instance.Layers?.Select(package.LayerIndex).ToHashSet();
-            for (var layer = 0; layer < package.Layers.Count; layer++)
-            {
-                if (selected is not null && !selected.Contains(layer))
-                {
-                    continue;
-                }
-
-                var index = package.IndexOf(instance.Frame, instance.Orientation, direction, layer);
-                var sprite = package.Sprites[index];
-                if (sprite.Color is null)
-                {
-                    continue;
-                }
-
-                var slot = atlas.Slot(package, index);
-                prepared.Add(new PreparedSprite(
-                    instance.Id,
-                    package.Layers[layer].Id,
-                    package.Layers[layer].Priority,
-                    new GpuSprite(
-                        new Vector4(screen.X, screen.Y, sprite.OffsetX, sprite.OffsetY),
-                        basis,
-                        new Vector4(sprite.Color.Width, sprite.Color.Height, slot.X, slot.Y),
-                        new Vector4(slot.Page, depthBase, depthStep, 0))));
-            }
+            prepared[i] = frame[i];
         }
 
-        // The depth test keeps the first sample drawn when depths are equal, so draw order is the
-        // tie rank: higher layer priority, then ascending qualified layer id, then instance id.
-        prepared.Sort(static (a, b) =>
-        {
-            var order = b.Priority.CompareTo(a.Priority);
-            if (order == 0)
-            {
-                order = string.CompareOrdinal(a.LayerId, b.LayerId);
-            }
-
-            return order != 0 ? order : string.CompareOrdinal(a.InstanceId, b.InstanceId);
-        });
         return prepared;
-    }
-
-    private static void Validate(SpriteInstance instance, Camera camera)
-    {
-        var profile = instance.Package.Profile;
-        if (!float.IsFinite(instance.Scale) || instance.Scale <= 0)
-        {
-            throw new MultimediaException("scene.scale", $"'{instance.Id}': scale must be positive and uniform");
-        }
-
-        if (!float.IsFinite(instance.YawDegrees) || !float.IsFinite(instance.Position.LengthSquared()))
-        {
-            throw new MultimediaException("scene.transform", $"'{instance.Id}': transform must be finite");
-        }
-
-        if (MathF.Abs(profile.PixelsPerUnit - camera.PixelsPerUnit) > AngleTolerance)
-        {
-            throw new MultimediaException("scene.incompatible.scale", $"'{instance.Id}' was produced at {profile.PixelsPerUnit} px/unit, the camera uses {camera.PixelsPerUnit}");
-        }
-
-        if (MathF.Abs(profile.ElevationDegrees - camera.ElevationDegrees) > AngleTolerance)
-        {
-            throw new MultimediaException("scene.incompatible.elevation", $"'{instance.Id}' was produced at elevation {profile.ElevationDegrees}, the camera uses {camera.ElevationDegrees}");
-        }
-
-        if (instance.YawDegrees % 360 != 0 && MathF.Abs(camera.ElevationDegrees - 90) > AngleTolerance)
-        {
-            throw new MultimediaException("scene.incompatible.yaw", $"'{instance.Id}': yaw needs an exact top-down view; oblique facing selects a produced view");
-        }
-
-        if (instance.Direction is { } direction && (direction < 0 || direction >= instance.Package.Directions.Count))
-        {
-            throw new MultimediaException("asset.selection.range", $"'{instance.Id}': direction {direction} does not exist");
-        }
-    }
-
-    private static int MatchingDirection(SpriteInstance instance, Camera camera)
-    {
-        var directions = instance.Package.Directions;
-        for (var i = 0; i < directions.Count; i++)
-        {
-            var difference = MathF.IEEERemainder(directions[i].AzimuthDegrees - camera.AzimuthDegrees, 360);
-            if (MathF.Abs(difference) <= AngleTolerance)
-            {
-                return i;
-            }
-        }
-
-        throw new MultimediaException("scene.incompatible.view", $"'{instance.Id}' has no produced view for camera azimuth {camera.AzimuthDegrees}");
     }
 }

@@ -18,22 +18,58 @@ $pin = Get-Content (Join-Path $engine 'dependencies/sprite-bench.json') -Raw | C
 
 $source = if ($Checkout) { (Resolve-Path $Checkout).Path } else { $pin.url }
 
+# Sources are workspace-relative paths of the pinned producer. The two files authored here are
+# copied to $local inside the isolated checkout.
+$local = '.tmp/m055'
+$profiles = "$local/profiles.ts"
 $terrain = 'productions/terrain_reference'
 $humanoid = 'productions/motion_reference/humanoid.ts'
+$modular = 'productions/spatial_reference/modular.ts'
+$layeredProfiles = 'productions/spatial_reference/profiles.ts'
+$tinted = 'productions/appearance_reference/tinted.ts'
+$cupboard = 'productions/interaction_reference/cupboard.ts'
+
+function Fixture([string] $source, [string[]] $select, [string] $profile, [string] $profileSource) {
+    $arguments = @('--source', $source) + $select
+    if ($profileSource) { $arguments += @('--profile-source', $profileSource) }
+    , ($arguments + @('--profile', $profile))
+}
+function Clip([string] $asset, [string] $animation) { @('--asset', $asset, '--animation', $animation) }
+
 $fixtures = [ordered]@{
-    humanoid_overhead   = @($humanoid, 'worker', 'overhead', 'humanoid_reach')
-    humanoid_oblique    = @($humanoid, 'visitor', 'oblique', '')
-    escarpment_modules  = @("$terrain/rock/escarpment.ts", 'escarpment_modules', 'oblique', '')
-    escarpment_combined = @("$terrain/rock/escarpment.ts", 'escarpment_combined', 'oblique', '')
-    meadow_columns_top  = @("$terrain/grid/meadow.ts", 'meadow_columns', 'terrain_overhead', '')
-    meadow_combined_top = @("$terrain/grid/meadow.ts", 'meadow_combined', 'terrain_overhead', '')
+    humanoid_overhead   = Fixture $humanoid (Clip 'worker' 'humanoid_reach') 'm054_overhead' $profiles
+    humanoid_oblique    = Fixture $humanoid @('--asset', 'visitor') 'm054_oblique' $profiles
+    escarpment_modules  = Fixture "$terrain/rock/escarpment.ts" @('--asset', 'escarpment_modules') 'm054_oblique' $profiles
+    escarpment_combined = Fixture "$terrain/rock/escarpment.ts" @('--asset', 'escarpment_combined') 'm054_oblique' $profiles
+    meadow_columns_top  = Fixture "$terrain/grid/meadow.ts" @('--asset', 'meadow_columns') 'm054_terrain_overhead' $profiles
+    meadow_combined_top = Fixture "$terrain/grid/meadow.ts" @('--asset', 'meadow_combined') 'm054_terrain_overhead' $profiles
+    # Independently produced appearance layers of one clothed adult, and their combined reference.
+    layer_body          = Fixture $modular (Clip 'body' 'swing') 'layered' $layeredProfiles
+    layer_clothing      = Fixture $modular (Clip 'clothing' 'swing') 'layered' $layeredProfiles
+    layer_clothing_dyed = Fixture $modular (Clip 'clothing_dyed' 'swing') 'layered' $layeredProfiles
+    layer_equipment     = Fixture $modular (Clip 'equipment' 'swing') 'layered' $layeredProfiles
+    layer_combined      = Fixture $modular (Clip 'combined' 'swing') 'layered' $layeredProfiles
+    layer_body_still    = Fixture $modular @('--asset', 'body') 'layered' $layeredProfiles
+    layer_march         = Fixture $modular @('--composition', 'march') 'layered' $layeredProfiles
+    # Recolorable materials.
+    tint_detailed       = Fixture $tinted @('--composition', 'tinted_march') 'tint_review'
+    tint_plain          = Fixture $tinted @('--composition', 'plain_march') 'tint_review'
+    tint_painted        = Fixture $tinted @('--composition', 'painted_march') 'tint_review'
+    tint_swatch         = Fixture "$local/swatch.ts" @('--asset', 'swatch') 'tint_review' $tinted
+    # Authored interaction participants and the coordinated reference.
+    cupboard_actor      = Fixture $cupboard (Clip 'worker' 'pull') 'actor_side'
+    cupboard_cabinet    = Fixture $cupboard (Clip 'cabinet' 'cabinet_door') 'object_side'
+    cupboard_locker     = Fixture $cupboard (Clip 'locker' 'locker_door') 'object_side'
+    cupboard_rattle     = Fixture $cupboard (Clip 'locker' 'locker_rattle') 'object_side'
+    cupboard_wave       = Fixture $cupboard (Clip 'worker' 'wave') 'object_side'
+    cupboard_together   = Fixture $cupboard @('--composition', 'cupboard_interaction_oriented') 'actor_side'
 }
 
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
 
 # A new directory owned by this invocation. New-Item fails rather than reuse an existing one.
-$owned = Join-Path ([IO.Path]::GetTempPath()) "m054-regenerate-$([guid]::NewGuid().ToString('N'))"
+$owned = Join-Path ([IO.Path]::GetTempPath()) "m055-regenerate-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $owned | Out-Null
 try {
     $producer = Join-Path $owned 'producer'
@@ -42,11 +78,11 @@ try {
     git -C $producer checkout --quiet --detach $pin.revision
     if ($LASTEXITCODE) { throw "pinned revision $($pin.revision) is not available from $source" }
 
-    # The producer requires profile sources inside its workspace. It records this relative path in
-    # every manifest, so the name stays fixed inside the invocation's own clone.
-    $work = Join-Path $producer '.tmp/m054'
+    # The producer requires sources inside its workspace. It records these relative paths in the
+    # manifests, so the names stay fixed inside the invocation's own clone.
+    $work = Join-Path $producer $local
     New-Item -ItemType Directory $work | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot 'profiles.ts') (Join-Path $work 'profiles.ts')
+    foreach ($file in 'profiles.ts', 'swatch.ts') { Copy-Item (Join-Path $PSScriptRoot $file) (Join-Path $work $file) }
 
     Push-Location $producer
     try {
@@ -55,12 +91,7 @@ try {
         $invocations = @()
         foreach ($name in $fixtures.Keys) {
             if ($Only -and $name -notin $Only) { continue }
-            $module, $asset, $profile, $animation = $fixtures[$name]
-            $arguments = @(
-                'produce', '--workspace', '.', '--source', $module, '--asset', $asset,
-                '--source', '.tmp/m054/profiles.ts', '--profile', "m054_$profile")
-            if ($animation) { $arguments += @('--animation', $animation) }
-            $arguments += @('--out', ".tmp/m054/$name")
+            $arguments = @('produce', '--workspace', '.') + $fixtures[$name] + @('--out', "$local/$name")
             Write-Host "bun run asset -- $($arguments -join ' ')"
             bun run asset -- @arguments
             if ($LASTEXITCODE) { throw "produce failed for $name" }
