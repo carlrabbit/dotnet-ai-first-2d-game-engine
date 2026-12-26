@@ -32,7 +32,7 @@ Deep immutability is an authoring obligation of the concrete definition types. I
 
 ## Applicability, feasibility, knowledge
 
-- **Applicability** asks whether a capability concerns a subject at all. Each capability registers a read-only query for it, over authoritative state or definitions.
+- **Applicability** asks whether a capability concerns a subject at all. Each capability registers a query for it, over authoritative state or definitions. It is structural: it does not depend on transient state such as a switch or a charge, which is for a further query.
 - **Feasibility** asks whether a command would be accepted now. It is a command's rejection reason, or an estimate. An applicable synthesizer can be busy or short of energy; an equippable item can meet a full hand.
 - **Knowledge** is what a character believes. Nothing here models it, and discovery metadata is for development tools, not for game characters.
 
@@ -62,11 +62,11 @@ Delayed work is a typed request. The owner stores the `RequestHandle`; the handl
 
 ## Discovery
 
-`CapabilityCatalog.ToJson()` writes every capability, or one by id, as JSON with `\n` line ends. Names, argument and result types and access claims are read from the registered operations, so they cannot drift from them; stores are named logically with mode and key range. Entries are ordinally sorted and contain no runtime ids, so equal compositions give equal bytes. Registration refuses duplicate ids, two different operations of one name, unknown or self references, and a capability without an applicability query or without any other operation. Prose, example and test strings are authored and not analyzed (one test checks that the reference test names exist). Gameplay never reads the catalog.
+`CapabilityCatalog.ToJson()` writes every capability, or one by id, as JSON with `\n` line ends. Names, argument and result types and access claims are read from the registered operations, so they cannot drift from them; stores are named logically with mode and key range. Entries are ordinally sorted and contain no runtime ids, so equal compositions give equal bytes. Registration refuses duplicate ids, two different operations of one name, unknown or self references, a capability without an applicability query or without any other operation, and an applicability or other query whose operation declares a write, a structure claim or exclusive access (reads or nothing are allowed). The last check judges the declaration, not the body: a query composed under a parent with more authority is enforced only against that parent. Prose, example and test strings are authored and not analyzed (one test checks that the reference test names exist). Gameplay never reads the catalog.
 
 ## Reference compositions
 
-`Engine.Gameplay.Examples` holds two small compositions in one world (`ReferenceGame`). Their policies and numbers are illustrations, not game rules.
+`Engine.Gameplay.Examples` holds two small compositions in one world (`ReferenceGame`). Their policies and numbers are illustrations, not game rules. `SpawnMachine` and `SpawnTorch` create an entity with all its components in one atomic setup: a refused attachment or invalid quantity throws `setup.rejected` and leaves nothing.
 
 **Farm-Punk synthesis** (`FarmSynthesis`):
 
@@ -87,6 +87,7 @@ game.Clock.AdvanceBy(estimate.Duration);                               // comple
 **Zombie Survival flashlight** (`SurvivalLight`):
 
 - The torch item holds its `Flashlight` and battery. The character holds only `Equipment(item)`.
+- Illumination applies when the character holds a flashlight with a compatible battery (`light.illumination-applicable`), also while it is off or empty. Whether it gives light now is the separate query `light.illuminating`: applicable, on and charged.
 - Equip and unequip attach and remove that relation at runtime. An item has one holder; unequipping switches it off.
 - One fixed-step system drains held lights that are on and switches an empty one off.
 

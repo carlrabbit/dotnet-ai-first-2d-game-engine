@@ -67,6 +67,10 @@ public sealed class SurvivalLight
             "light.illuminating",
             AccessSet.Of(Access.Read(Equipped), Access.Read(Flashlights), Access.Read(Battery)),
             IlluminatingBody);
+        IlluminationApplicable = Operation.Define<EntityId, bool>(
+            "light.illumination-applicable",
+            AccessSet.Of(Access.Read(Equipped), Access.Read(Flashlights), Access.Read(Battery)),
+            (context, character) => context.Read(Equipped).TryGet(character, out var held) && Unfit(context, held.Item) is null);
         Equippable = Operation.Define<Equip, bool>(
             "light.equippable",
             AccessSet.Of(Access.Read(Flashlights), Access.Read(Battery)),
@@ -100,6 +104,9 @@ public sealed class SurvivalLight
 
     public Operation<EntityId, bool> Illuminating { get; }
 
+    /// <summary>Structural: a fit light is held, whatever its switch and charge.</summary>
+    public Operation<EntityId, bool> IlluminationApplicable { get; }
+
     public Operation<Equip, bool> Equippable { get; }
 
     public Operation<Equip, CommitResult> EquipLight { get; }
@@ -121,17 +128,19 @@ public sealed class SurvivalLight
             .Example("clock.Execute(light.EquipLight, new Equip(character, torch))")
             .TestedBy("LightTests.ItemStateStaysOnTheItem"));
         catalog.Capability("survival.illumination", "A character gives light through what it holds.", c => c
-            .Applies(Illuminating, "The held item is a flashlight that is on and has charge. A character without one has no light.")
+            .Applies(IlluminationApplicable, "The character holds a flashlight with a compatible battery, whether it is on or off, charged or empty.")
+            .Query(Illuminating, "Whether it gives light now: applicable, switched on and charged.")
             .Requires("survival.equipment")
             .Configured("LightDefinition.DrainPerStep", "drain interval", "Reservoir.Capacity")
             .Guarantees("Only held lights that are on drain.", "The battery never goes below zero; an empty light switches off.")
             .Command(Switch, "Turn the held light on or off.", LightRejection.Nothing, LightRejection.Empty)
             .Command(Drain, "Fixed step system over held lights.")
             .Example("clock.Execute(light.Switch, new SwitchLight(character, true)); clock.AdvanceBy(interval)")
-            .TestedBy("LightTests.OnlyHeldLightsThatAreOnDrain"));
+            .TestedBy("LightTests.ApplicabilityIsStructuralAndIlluminationIsCurrent", "LightTests.OnlyHeldLightsThatAreOnDrain"));
     }
 
     private bool IlluminatingBody(SimContext context, EntityId character) =>
+        IlluminationApplicable.Invoke(context, character) &&
         context.Read(Equipped).TryGet(character, out var held) &&
         context.Read(Flashlights).TryGet(held.Item, out var light) && light.On &&
         context.Read(Battery).TryGet(held.Item, out var battery) && battery.Amount > 0;

@@ -51,22 +51,38 @@ public sealed class ReferenceGame
     public CapabilityCatalog Capabilities { get; }
 
     /// <summary>
-    /// Instantiates a synthesizer: its reservoirs first, then the capability, which validates them. A refusal
-    /// throws and creates nothing.
+    /// Instantiates a synthesizer: the entity, its reservoirs for the reference recipe's resources and the
+    /// capability, in the one atomic scope of the setup. A refused attachment or an invalid quantity throws
+    /// <c>setup.rejected</c> and creates nothing; an id is returned only once all of it is committed.
     /// </summary>
-    public EntityId SpawnMachine(long energy, long material, long capacity = 1_000) => Clock.Setup(context =>
+    /// <param name="energy">Initial energy.</param>
+    /// <param name="material">Initial material.</param>
+    /// <param name="capacity">Capacity of each reservoir.</param>
+    /// <param name="recipe">The recipe to attach; the reference recipe when absent.</param>
+    public EntityId SpawnMachine(
+        long energy,
+        long material,
+        long capacity = 1_000,
+        DefinitionId<RecipeDefinition>? recipe = null) => Clock.Setup(context =>
     {
-        var recipeId = Synthesis.Recipes.IdOf("fertilizer");
-        var recipe = Synthesis.Recipes[recipeId];
+        var reference = Synthesis.Recipes.IdOf("fertilizer");
+        var inputs = Synthesis.Recipes[reference];
         var id = context.CreateEntity();
-        context.Write(Synthesis.Energy).Add(id, new Reservoir(recipe.Energy, energy, capacity));
-        context.Write(Synthesis.Material).Add(id, new Reservoir(recipe.Material, material, capacity));
-        context.Write(Synthesis.Product).Add(id, new Reservoir(recipe.Product, 0, capacity));
-        Synthesis.Attach.Invoke(context, new AttachSynthesizer(id, recipeId));
+        context.Write(Synthesis.Energy).Add(id, new Reservoir(inputs.Energy, energy, capacity));
+        context.Write(Synthesis.Material).Add(id, new Reservoir(inputs.Material, material, capacity));
+        context.Write(Synthesis.Product).Add(id, new Reservoir(inputs.Product, 0, capacity));
+        context.Atomic(new AttachSynthesizer(id, recipe ?? reference), (scope, attach) =>
+        {
+            var attached = Synthesis.Attach.Invoke(scope, attach);
+            return attached.Succeeded() ? Decision.Commit : Decision.Reject(attached.Reason!);
+        });
         return id;
     });
 
-    /// <summary>A light item with its own battery, held by nobody and switched off.</summary>
+    /// <summary>
+    /// A light item with its own battery, held by nobody and switched off. Atomic like
+    /// <see cref="SpawnMachine"/>.
+    /// </summary>
     public EntityId SpawnTorch(long charge, long capacity = 1_000) => Clock.Setup(context =>
     {
         var lightId = Light.Lights.IdOf("torch");

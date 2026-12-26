@@ -43,6 +43,31 @@ public sealed class DiscoveryTests
     }
 
     [Test]
+    [Arguments("write")]
+    [Arguments("structure")]
+    [Arguments("exclusive")]
+    public async Task OnlyReadOnlyOperationsRegisterAsQueries(string access)
+    {
+        var game = new ReferenceGame();
+        var declared = access switch
+        {
+            "write" => AccessSet.Of(Access.Write(game.Light.Battery)),
+            "structure" => AccessSet.Of(Access.Structure(game.Light.Equipped)),
+            _ => AccessSet.Exclusive,
+        };
+        var mutating = Operation.Define<int, bool>("mutating", declared, static (_, _) => true);
+        var reading = Operation.Define<int, bool>("reading", AccessSet.Of(Access.Read(game.Light.Battery)), static (_, _) => true);
+        var none = Operation.Define<int, bool>("none", AccessSet.None, static (_, _) => true);
+        CapabilityCatalog Register(Action<CapabilityBuilder> describe) =>
+            CapabilityCatalog.Create(catalog => catalog.Capability("a", "first", describe));
+
+        await Assert.That(() => Register(c => c.Applies(mutating, "always").Command(none, "x"))).Throws<CapabilityException>();
+        await Assert.That(() => Register(c => c.Applies(none, "always").Query(mutating, "x"))).Throws<CapabilityException>();
+        // The same access is what a command is for, and reads or nothing are fine for a query.
+        await Assert.That(Register(c => c.Applies(none, "always").Query(reading, "x").Command(mutating, "y")).All.Count()).IsEqualTo(1);
+    }
+
+    [Test]
     [Arguments("twice")]
     [Arguments("missing")]
     [Arguments("self")]

@@ -49,6 +49,34 @@ public sealed class LightTests
     }
 
     [Test]
+    public async Task ApplicabilityIsStructuralAndIlluminationIsCurrent()
+    {
+        var game = new ReferenceGame();
+        var light = game.Light;
+        var torch = game.SpawnTorch(2);
+        var holder = game.SpawnCharacter();
+        (bool Applicable, bool Lit) Ask() =>
+            (game.Clock.Execute(light.IlluminationApplicable, holder), game.Clock.Execute(light.Illuminating, holder));
+
+        var absent = Ask();
+        game.Execute(light.EquipLight, new Equip(holder, torch));
+        var off = Ask();
+        game.Execute(light.Switch, new SwitchLight(holder, true));
+        var lit = Ask();
+        game.Clock.AdvanceBy(Seconds(1));
+        var empty = (State(game, torch), Ask());
+        // Trusted low level writes: a battery of another resource, then no item at all.
+        game.Probe(c => c.Write(light.Battery).Set(torch, new Reservoir(game.Resources.IdOf("biomass"), 1, 1)));
+        var incompatible = Ask();
+        game.Probe(c => c.DestroyEntity(torch));
+        var stale = Ask();
+
+        await Assert.That((absent, off, lit)).IsEqualTo(((false, false), (true, false), (true, true)));
+        await Assert.That(empty).IsEqualTo(((0L, false), (true, false)));
+        await Assert.That((incompatible, stale)).IsEqualTo(((false, false), (false, false)));
+    }
+
+    [Test]
     public async Task OnlyHeldLightsThatAreOnDrain()
     {
         var game = new ReferenceGame();

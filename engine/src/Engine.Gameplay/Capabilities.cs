@@ -49,7 +49,7 @@ public sealed class CapabilityBuilder
 
     internal IReadOnlyList<(object Instance, OperationDescription Description)> Operations => _operations;
 
-    /// <summary>The executable read only query that answers whether it applies, and the same in words.</summary>
+    /// <summary>The executable query that answers whether it applies, declaring at most reads, and the same in words.</summary>
     public CapabilityBuilder Applies<TArgs>(Operation<TArgs, bool> query, string when)
     {
         _applicability = when;
@@ -70,7 +70,7 @@ public sealed class CapabilityBuilder
     public CapabilityBuilder Command<TArgs, TResult>(Operation<TArgs, TResult> operation, string summary, params string[] outcomes) =>
         Add("command", operation, summary, outcomes);
 
-    /// <summary>Read only: applicability, feasibility or an estimate.</summary>
+    /// <summary>Feasibility, an estimate or current state. Declares at most reads.</summary>
     public CapabilityBuilder Query<TArgs, TResult>(Operation<TArgs, TResult> operation, string summary, params string[] outcomes) =>
         Add("query", operation, summary, outcomes);
 
@@ -98,6 +98,12 @@ public sealed class CapabilityBuilder
     {
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
+        // Judged by what is declared, which is also what a standalone execution is held to.
+        if (role != "command" && (operation.Access.IsExclusive || operation.Access.Claims.Any(c => c.Mode != AccessMode.Read)))
+        {
+            throw new CapabilityException($"'{operation.Name}' is registered as {role} but does not declare read only access.");
+        }
+
         var claims = operation.Access.Claims
             .Select(c => new ClaimDescription(
                 c.Store.Name,

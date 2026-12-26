@@ -1,7 +1,7 @@
 # Milestone — Capability composition
 
 **ID:** M060
-**State:** implemented, awaiting planner review
+**State:** corrections F01–F03 implemented, awaiting planner final review
 **Type:** feature
 
 ## Implementation responsibility
@@ -66,3 +66,6 @@ Review baseline: e933a21a7926e536ba36eb62ff226f972729e981. Acceptance pending F0
 AC-01/02 and existing performance evidence accepted. Preserve accepted behavior and illustrative policies. No dependency-cycle framework, reverse equipment index or generalized lifecycle mechanism. Update operative documentation and ledger to reflect corrections.
 
 **Correction validation:** focused regressions followed by one affected gameplay Release suite and combined Release build. Reuse accepted simulation suite and allocation evidence if core and measured paths remain unchanged; no benchmark reruns, sustained runs or multimedia checks. Report any consequential deviation before expanding validation. Planner acceptance remains required; do not merge.
+
+### Correction completion note — 2026-12-26
+F01–F03 addressed; planner acceptance pending. F01: the reviewed baseline was already atomic, because `Setup` runs its body in one atomic scope; the new creation regressions passed against its creation logic. Attachment rejection is now propagated explicitly. `SpawnMachine` gained an optional recipe so that a refused attachment can be exercised. F02: `light.illumination-applicable` is structural and `light.illuminating` is the current state. F03: applicability and query registrations declaring write, structure or exclusive access are refused. `Engine.Simulation` and measured paths are unchanged, so the accepted simulation suite and allocation evidence are reused. Combined Release build: 0 warnings, 0 errors. `Engine.Gameplay.Tests`: 32/32. No benchmarks, sustained or multimedia runs.
