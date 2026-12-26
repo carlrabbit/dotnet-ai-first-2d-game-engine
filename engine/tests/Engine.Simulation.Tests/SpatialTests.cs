@@ -428,6 +428,40 @@ public sealed class SpatialTests
     }
 
     [Test]
+    public async Task ScheduledHandlersMoveBodiesThroughTheSameCommitBoundary()
+    {
+        var yard = new Yard();
+        var clock = yard.World.Coordinate();
+        var arrivals = clock.RegisterRequests<EntityId>("arrival");
+        var id = clock.Setup(context =>
+        {
+            var created = context.CreateEntity();
+            context.Write(yard.Bodies).Add(created, At("crate", 0, 0));
+            return created;
+        });
+        clock.Handle(arrivals, Operation.Define<EntityId, CommitResult>(
+            "arrive",
+            AccessSet.Of(Access.Write(yard.Bodies)),
+            (context, entity) =>
+            {
+                context.Write(yard.Bodies).Set(entity, At("crate", 3000, 0));
+                return default;
+            }));
+        clock.Schedule(arrivals, SimulationInstant.Zero + SimulationDuration.FromSeconds(1), id);
+
+        clock.AdvanceBy(SimulationDuration.FromSeconds(2));
+
+        var near = clock.Execute(
+            Operation.Define<SpatialResults, int>("look", AccessSet.Of(Access.Read(yard.Bodies)), (context, results) =>
+            {
+                context.Spatial(yard.Bodies).Query(new SpatialArea(2990, -10, 3010, 10), results);
+                return results.Count;
+            }),
+            yard.Results);
+        await Assert.That(near).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task CatalogsRequireEveryRoleToBeDeclared()
     {
         var box = new LocalBox(new(0, 1), new(0, 1), new(0, 1));

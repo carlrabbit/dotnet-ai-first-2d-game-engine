@@ -24,6 +24,8 @@ public readonly ref struct SimContext
 
     internal SimContext(Frame frame) => _frame = frame;
 
+    internal Frame Frame => _frame;
+
     public SimulationInstant Now => _frame.Stamp.At;
 
     public long Correlation => _frame.Stamp.Correlation;
@@ -31,6 +33,21 @@ public readonly ref struct SimContext
     public string Origin => _frame.Origin;
 
     public bool InAtomicScope => _frame.InAtomic;
+
+    /// <summary>The scheduled request being handled; default outside a request handler.</summary>
+    public RequestHandle Request => _frame.Request;
+
+    /// <summary>Inspects pending requests. Reads inside an atomic scope see its staged changes.</summary>
+    public RequestReader<TArgs> Read<TArgs>(RequestQueue<TArgs> queue)
+        where TArgs : unmanaged
+    {
+        _frame.Claimed(queue, false);
+        return new(_frame, queue);
+    }
+
+    /// <summary>Schedules, cancels and reschedules requests. Changes need a structure claim on the queue.</summary>
+    public RequestWriter<TArgs> Write<TArgs>(RequestQueue<TArgs> queue)
+        where TArgs : unmanaged => new(_frame, queue, _frame.Claimed(queue, true));
 
     /// <summary>Upper bound of entity keys, including creations staged by this execution.</summary>
     public int EntityKeyBound => _frame.World.Entities.KeyBound;
