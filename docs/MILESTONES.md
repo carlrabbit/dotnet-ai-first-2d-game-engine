@@ -18,7 +18,7 @@ This document indexes planned and completed implementation milestones.
 |---|---|---|
 | M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
 | M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete | 
-| M057 | [Transparent Sprite and Effect Rendering](milestones/MILESTONE-057-transparent-sprite-effects.md) | Ready |
+| M057 | [Transparent Sprite and Effect Rendering](milestones/MILESTONE-057-transparent-sprite-effects.md) | Complete |
 
 ## Current milestone documents
 
