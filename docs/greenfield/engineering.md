@@ -6,6 +6,10 @@ Use engine/Engine.slnx, src/, tests/, benchmarks/; scoped Directory.Build.props 
 
 TUnit integration-first, focused unit tests where useful, direct C# APIs, native checks where consequential, BenchmarkDotNet and workload-specific measurement. No predecessor receipts or custom universal validation runner. Native evidence cannot be replaced by structural checks. Windows active, Linux qualification deferred; no persistent host changes. Generated outputs under artifacts/greenfield/ or ignored local outputs; compact explicitly declared fixtures may be committed under engine/tests/. Ordinary review images/audio/reports are evidence, not mandatory workflow gates. Preserve truthful ledger and completion notes. Update operative subsystem contracts with delivery.
 
+## Validation and test lifecycle
+
+[Validation policy](validation.md) governs test retention, default suite eligibility, change-impact selection and specialized qualification. A documented command is not automatically a recurring milestone gate.
+
 ## Performance engineering
 
 [Performance engineering](performance.md) defines mandatory hot-path allocation policy, steady-state measurement methodology and workload-specific acceptance planning for greenfield work.

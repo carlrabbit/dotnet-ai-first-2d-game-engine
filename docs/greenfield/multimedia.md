@@ -32,6 +32,10 @@ tests/fixtures/production/regenerate.ps1
 
 `ENGINE_GPU_BACKEND=direct3d12|vulkan` selects the backend used by the tests; `--backend` does the same for the viewer and the frame measurement. Native tests need a real GPU and fail without one. `input-smoke` also checks real focus loss and return by giving the focus to a second window of its own; it exits 3 when keys and pointer pass but the session cannot grant keyboard focus, so text and focus could not be exercised. Start it from an interactive terminal: a background process is refused the foreground.
 
+### Validation selection
+
+Commands above are available capabilities, not a mandatory sequence. Follow [validation policy](validation.md). Retain the TUnit input behavior tests and native SDL queue round-trip as durable regression coverage; the latter initializes SDL without video or audio and does not require foreground focus. The viewer's interactive `input-smoke` is specialized qualification, selected for changes affecting native input, window/focus lifecycle, relevant SDL dependencies or applicable release qualification. It is not a default automated test or a gate for unrelated simulation or appearance work. Apply the same change-impact principle to device audio, captures, benchmarks and fixture regeneration. Real offscreen GPU tests remain meaningful durable integration coverage on a capable host; select them when affected, not as an unconditional cross-subsystem gate. Preserve M054 historical evidence and explicit active obligations.
+
 ## Dependencies
 
 Versions are pinned in `engine/Directory.Packages.props`: SDL3-CS 3.4.20 (edwardgushchin) with its Windows runtime (SDL 3.4.20), Windows Mixer (SDL_mixer 3.2.4) and, for the build only, Windows Shadercross; StbImageSharp for PNG decoding. `NativeVersions.Query()` reports what is actually loaded.

@@ -23,3 +23,7 @@ Retain guide v1.3.0 and capability-provider role. Base remains repository-wide; 
 ## Greenfield performance planning — 2026-12-26
 
 Apply [performance engineering](greenfield/performance.md) to new milestone planning. Identify recurring hot paths, representative scaling workloads, allocation budgets or justified exceptions, and risk-proportionate timing and runtime evidence before readiness. Keep concrete acceptance criteria in the milestone or operative subsystem contract; implementers choose techniques. Reconcile already-ready affected work explicitly; do not reopen completed milestones or impose a universal performance infrastructure migration.
+
+## Greenfield test lifecycle — 2026-12-26
+
+Apply [validation policy](greenfield/validation.md) when planning and reviewing milestones. Identify durable guarantees and select discriminating checks by change impact. Distinguish retained regression coverage from delivery-only verification and specialized qualification; do not carry historical smoke commands forward as default gates. Review new tests for lasting value and reconcile affected ready milestones explicitly. No test registry or universal runner is required.
