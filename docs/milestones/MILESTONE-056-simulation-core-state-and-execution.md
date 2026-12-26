@@ -79,5 +79,7 @@ Choices and deviations from the recommended design:
 
 Findings from measurement, fixed during delivery: field comparison enumerated an interface and allocated about 44 B per changed entity (4.5 MB per sustained tick, 1.7 GB/s); observing one subject built records for every write (17x slower); dense observation took the subscription lock per entity and built records for unselected fields (55 ms to 13-21 ms p50-p95 per tick). The trade benchmark workload drifted into its overdraft invariant in long unobserved runs; its verification caught it, and the workload was corrected and rerun.
 
+Planner correction pass, 2026-12-26, against reviewed revision `a596422`: a caught address, enumeration or missing-store failure now aborts its atomic scope (F01); claims, field descriptors, filter collections and batch nodes are read-only (F02); code run by administrative operations is refused the world instead of deadlocking (F03); public entity counts and key bounds show committed state only (F04); subscription key ranges apply to lifecycle records (F05). 75/75 simulation test cases, ten consecutive runs; 27 fail against the reviewed revision. Allocation per benchmark op and per sustained tick unchanged.
+
 Integration note: M055 (PR 33) is concurrent. Both add a row to the greenfield milestone table, and both touch the subsystem list in `docs/greenfield/engineering.md`; keep both entries when merging.
 

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 
 namespace Engine.Simulation;
@@ -153,8 +154,31 @@ public sealed record MutationFilter
 
     internal bool WantsLifecycle => EntityLifecycle ?? (Stores is null && Fields is null);
 
-    /// <summary>Stores named directly or through fields; built at subscription. Null selects every store.</summary>
-    internal HashSet<Store>? SelectedStores { get; init; }
+    // Built by Detach. Matching reads these; the public collections are read-only views of the same content.
+
+    /// <summary>Stores named directly or through fields. Null selects every store.</summary>
+    internal HashSet<Store>? SelectedStores { get; private init; }
+
+    internal HashSet<FieldDescriptor>? SelectedFields { get; private init; }
+
+    private HashSet<EntityId>? SelectedSubjects { get; init; }
+
+    /// <summary>A copy that shares nothing mutable with the caller, hashed for matching.</summary>
+    internal MutationFilter Detach()
+    {
+        var stores = Stores?.ToHashSet();
+        var fields = Fields?.ToHashSet();
+        var subjects = Subjects?.ToHashSet();
+        return this with
+        {
+            Stores = stores is null ? null : new ReadOnlySet<Store>(stores),
+            Fields = fields is null ? null : new ReadOnlySet<FieldDescriptor>(fields),
+            Subjects = subjects is null ? null : new ReadOnlySet<EntityId>(subjects),
+            SelectedStores = fields?.Select(f => f.Store).Where(s => stores?.Contains(s) ?? true).ToHashSet() ?? stores,
+            SelectedFields = fields,
+            SelectedSubjects = subjects,
+        };
+    }
 
     internal bool Observes(Store store) => SelectedStores is null || SelectedStores.Contains(store);
 
@@ -162,7 +186,7 @@ public sealed record MutationFilter
     internal bool MaySelect(Frame frame, int key, EntityId subject) =>
         SelectsExecution(frame.Origin, frame.Stamp.Correlation, frame.Stamp.At) &&
         (Keys is not { } keys || keys.Contains(key)) &&
-        (Subjects is null || Subjects.Contains(subject));
+        (SelectedSubjects is null || SelectedSubjects.Contains(subject));
 
     internal bool Matches(in MutationRecord record)
     {
@@ -176,7 +200,9 @@ public sealed record MutationFilter
             return Outcomes;
         }
 
-        if (Subjects is not null && !Subjects.Contains(record.Subject))
+        // Subjects and keys restrict every state record; lifecycle records are keyed by the entity index.
+        if ((SelectedSubjects is not null && !SelectedSubjects.Contains(record.Subject)) ||
+            (Keys is { } keys && !keys.Contains(record.Key)))
         {
             return false;
         }
@@ -187,8 +213,7 @@ public sealed record MutationFilter
         }
 
         return Observes(record.Store) &&
-            (Keys is not { } keys || keys.Contains(record.Key)) &&
-            (Fields is null || (record.Field is not null && Fields.Contains(record.Field)));
+            (SelectedFields is null || (record.Field is not null && SelectedFields.Contains(record.Field)));
     }
 
     private bool SelectsExecution(string origin, long correlation, SimulationInstant at) =>

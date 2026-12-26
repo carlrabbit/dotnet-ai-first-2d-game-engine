@@ -104,11 +104,13 @@ Pass a `static` or cached delegate to `Atomic` and `Update` on hot paths; a meth
 
 `EntityId` is slot index, generation and world. A slot's generation only grows, including across rolled back creations, so a stale, rolled back or foreign id never names another entity. A slot that used every generation is retired. Creating and destroying entities needs exclusive access; destroying removes all components in the same commit. `IsAlive` and `EntityKeyBound` are readable by any execution.
 
+`SimulationWorld.EntityCount` and `EntityKeyBound` can be read from any thread without admission and show the latest lifecycle commit. They never include a running scope's creations or destructions, not even when read from inside it. `SimContext.EntityKeyBound` does include the execution's own staged creations; choose partition bounds there when they must cover them.
+
 Stale ids: `TryGet` and `Has` answer false, `Get`, `Set` and `Add` fail with `entity.stale`, `DestroyEntity` answers false.
 
 ## Values and fields
 
-Store values are `unmanaged` structs or primitives. Every instance field, public or private, becomes a leaf `FieldDescriptor` (nested structs use dotted names, auto properties their property name), so no change can go unreported. Registration refuses pointers and `IntPtr`, explicit layouts, fixed buffers, inline arrays and leaves over 16 bytes (`schema.unsupported`). Managed references, strings included, are excluded at compile time; keep text outside the world and store ids.
+Store values are `unmanaged` structs or primitives. Every instance field, public or private, becomes a leaf `FieldDescriptor` (nested structs use dotted names, auto properties their property name), so no change can go unreported. `Fields` is a read-only view. Registration refuses pointers and `IntPtr`, explicit layouts, fixed buffers, inline arrays and leaves over 16 bytes (`schema.unsupported`). Managed references, strings included, are excluded at compile time; keep text outside the world and store ids.
 
 Equality is bitwise per field: an identical NaN is no change, `-0.0` differs from `0.0`, padding is ignored, and a tag without fields never "changes".
 
@@ -116,7 +118,7 @@ Equality is bitwise per field: an identical NaN is no change, `-0.0` differs fro
 
 An operation declares an `AccessSet` of claims: `Read` or `Write` over a store or a `KeyRange` of it, or `Structure` (add and remove members; always the whole store). Keys are entity indices for component stores and cell indices for dense stores. `AccessSet.Exclusive` covers everything and is the default when no access is given. `AccessSet.Union` composes the access of operations that call each other through `Invoke`.
 
-The same object drives both admission and enforcement:
+The same object drives both admission and enforcement, and cannot be changed after it was built: `Claims`, like `ExecutionBatch.Nodes`, is a read-only view.
 
 - Two sets conflict when either is exclusive, or they share a store where either claims structure, or a write range overlaps the other's read or write range.
 - Every read, write, membership change and lifecycle call is checked before it touches state (`access.undeclared`, `access.structure`, `access.exclusive`).
@@ -133,7 +135,7 @@ The same object drives both admission and enforcement:
 Rules for bodies:
 
 - Bodies are synchronous and run on the admitted thread. The context cannot follow work to another thread or task.
-- Operations, setup and observer callbacks cannot call `Execute`, `Setup`, `Run`, `Subscribe` or registration (`operation.reentrant`), including from tasks they start while running. Compose with `Invoke`, or follow up afterwards.
+- Code the world runs cannot call `Execute`, `Setup`, `Run`, `Subscribe`, `Require`, registration or `Dispose` of a subscription (`operation.reentrant`), including from tasks it starts while running. This covers operation and setup bodies, observer callbacks (which may dispose a subscription), invariants and address layouts, also while `Require` or registration runs them. Compose with `Invoke`, or follow up afterwards.
 - No external I/O or waiting on other executions inside a body; waiting for a conflicting execution deadlocks.
 - Callers that block in `Execute` or `Run` should not be thread pool threads in large numbers, because batches need the pool.
 
@@ -145,8 +147,8 @@ Outside an atomic scope each changed write is its own commit and stays factual e
 
 - Reads inside see the scope's writes (`Set` returns `Staged`). Writes go straight to storage with an undo journal; the claims held until commit or rollback keep everyone else out.
 - Invariants are checked on net values at commit, so intermediate values may break them. All validation, evidence building and capacity reservation precede publication. Publication only increments revisions, and rollback only assigns into existing storage, so neither can fail for supported failures. Process termination is not covered.
-- The body rejects with `Decision.Reject`, an invariant rejects with `"store: reason"`, and an exception aborts and propagates. An access or entity failure poisons the scope even if the body catches it. A nested `Atomic` joins its parent (`Staged`); its rejection or exception rejects the whole scope. There are no savepoints.
-- Exceptions caught by the body from a plain `Invoke` or helper are ordinary C#: what the helper wrote stays staged.
+- The body rejects with `Decision.Reject`, an invariant rejects with `"store: reason"`, and an exception aborts and propagates. A failed access poisons the scope even if the body catches it: an undeclared or foreign or missing store, a stale or absent entity, a refused membership or lifecycle call, an address the layout rejects, throws on or resolves outside its cells, and membership changed during enumeration. A nested `Atomic` joins its parent (`Staged`); its rejection or exception rejects the whole scope. There are no savepoints.
+- Exceptions of game code caught by the body, from a plain `Invoke`, a helper or an `Update` body, are ordinary C#: what was written before stays staged.
 - A net effect of nothing is `NoChange` with commit id 0. A→B→A inside a scope reports nothing; across commits it reports two transitions.
 
 `Add`, `Remove`, `CreateEntity` and `DestroyEntity` outside a scope each form an atomic commit of their own. `Setup` is one atomic scope and throws `setup.rejected` if an invariant refuses it. `Require` adds an invariant between executions and refuses one that existing values already violate.
@@ -155,7 +157,7 @@ Outside an atomic scope each changed write is its own commit and stays factual e
 
 ## Observation
 
-`Subscribe(MutationFilter, callback?)` starts exact retention at a boundary between executions; `Dispose` ends it at one, and retained records remain readable. Filters: stores, fields, subjects, key range, origin (operation name), correlation, instant interval, entity lifecycle, and `Outcomes`.
+`Subscribe(MutationFilter, callback?)` starts exact retention at a boundary between executions; `Dispose` ends it at one, and retained records remain readable. Filters: stores, fields, subjects, key range, origin (operation name), correlation, instant interval, entity lifecycle, and `Outcomes`. Subjects and key range restrict lifecycle records too, a lifecycle record being keyed by the entity index; outcome records are selected by origin, correlation and time only. The subscription keeps its own read-only copy of the filter collections.
 
 A `MutationRecord` is a detached value: kind, commit id, stream revision, instant, correlation, origin, store, key, subject, field, typed before and after. Records are per field. Records of one commit share its id. `StreamRevision` increases by one per committed change of a (store, key) address, counted from registration, observed or not. Lifecycle records carry the entity generation instead. Commit ids are unique and increasing, but unrelated commits have no meaningful global order.
 
@@ -174,6 +176,7 @@ A future persistence revision tracker belongs at the commit boundary (`Simulatio
 - Unobserved: a changed write is a claim check, a bitwise comparison, the copy and a revision increment. No records, commit ids, locks or per-entity allocation.
 - Observed store: writes of addresses no filter selects build nothing; unselected fields build nothing. `Update` delivers evidence in chunks of 256 entities, then applies that chunk.
 - Each admitted execution or batch node allocates about 100 bytes for its reentrancy token.
+- Warmed component and dense reads and writes and subscription filter matching allocate nothing inside an execution; a test holds that.
 - Pooled per-execution buffers keep their largest size, so one very large atomic scope leaves that memory held.
 - Broad observation serializes partitions on the subscription and dominates tick time. Single `Set` calls on observed stores take the subscription lock per write.
 
@@ -223,6 +226,8 @@ Sustained tick: four metabolism partitions of 100,000 entities and a 10,000 cell
 | Every energy change | 4,315 (72) | 12.9 / 21.8 / 25.8 / 74.5 | 688 B | 0 / 0 / 0 | 0 ms |
 
 The maxima are single samples on a laptop without core pinning; the 74 ms outlier had no GC pause to explain it. Watching one subject still costs a selection check on every write of the observed store.
+
+A correction on the same day (access failure poisoning, read-only metadata, administrative reentrancy, committed entity counts, lifecycle key filtering) left allocation per op unchanged in the trade, dense growth, metabolism and lifecycle suites, compared by BenchmarkDotNet short job before and after. The tables above are the original default-job results.
 
 ## Limitations
 

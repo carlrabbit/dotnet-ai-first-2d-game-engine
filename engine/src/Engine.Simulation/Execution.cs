@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Engine.Simulation;
 
 /// <summary>The result of an operation that returns nothing.</summary>
@@ -242,6 +244,7 @@ public readonly record struct BatchResult
 public sealed class ExecutionBatch : IDisposable
 {
     private readonly List<BatchNode> _nodes = [];
+    private readonly ReadOnlyCollection<BatchNode> _view;
     private readonly Lock _sync = new();
     private readonly ManualResetEventSlim _done = new(false);
     private BatchNode[]? _order;
@@ -250,7 +253,9 @@ public sealed class ExecutionBatch : IDisposable
     private int _outstanding;
     private int _running;
 
-    public IReadOnlyList<BatchNode> Nodes => _nodes;
+    public ExecutionBatch() => _view = _nodes.AsReadOnly();
+
+    public IReadOnlyList<BatchNode> Nodes => _view;
 
     public BatchNode<TArgs, TResult> Add<TArgs, TResult>(Operation<TArgs, TResult> operation, TArgs args, params BatchNode[] after)
     {

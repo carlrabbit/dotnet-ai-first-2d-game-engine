@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -13,20 +14,23 @@ public delegate bool Invariant<T>(in T value)
 /// </summary>
 public abstract class Store
 {
+    private readonly ReadOnlyCollection<FieldDescriptor> _fields;
+
     private protected Store(SimulationWorld world, int id, string name, FieldLayout[] fields)
     {
         World = world;
         Id = id;
         Name = name;
         Leaves = [.. fields.Select((f, i) => new FieldDescriptor(this, f, i))];
+        _fields = Array.AsReadOnly(Leaves);
         Unrestricted = StoreAccess.Unrestricted(this);
     }
 
     public string Name { get; }
 
-    public IReadOnlyList<FieldDescriptor> Fields => Leaves;
+    public IReadOnlyList<FieldDescriptor> Fields => _fields;
 
-    /// <summary>Same as <see cref="Fields"/>; write paths iterate the array, which does not allocate.</summary>
+    /// <summary>The array behind <see cref="Fields"/>; write paths iterate it, which does not allocate.</summary>
     internal FieldDescriptor[] Leaves { get; }
 
     internal SimulationWorld World { get; }

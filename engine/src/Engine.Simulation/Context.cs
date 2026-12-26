@@ -32,7 +32,7 @@ public readonly ref struct SimContext
 
     public bool InAtomicScope => _frame.InAtomic;
 
-    /// <summary>Upper bound of entity keys, for choosing partitions.</summary>
+    /// <summary>Upper bound of entity keys, including creations staged by this execution.</summary>
     public int EntityKeyBound => _frame.World.Entities.KeyBound;
 
     public bool IsAlive(EntityId id) => _frame.World.Entities.IsAlive(id);
@@ -72,14 +72,16 @@ public readonly ref struct SimContext
 public ref struct EntityEnumerator<T>
     where T : unmanaged
 {
+    private readonly Frame _frame;
     private readonly ComponentStore<T> _store;
     private readonly KeyRange[]? _ranges; // Null: the whole store, walked in storage order.
     private readonly int _layout;
     private int _range;
     private int _position;
 
-    internal EntityEnumerator(ComponentStore<T> store, KeyRange[] ranges)
+    internal EntityEnumerator(Frame frame, ComponentStore<T> store, KeyRange[] ranges)
     {
+        _frame = frame;
         _store = store;
         _ranges = ranges.Length == 1 && ranges[0] == KeyRange.All ? null : ranges;
         _layout = store.LayoutVersion;
@@ -94,7 +96,7 @@ public ref struct EntityEnumerator<T>
     {
         if (_layout != _store.LayoutVersion)
         {
-            throw new SimulationException("enumeration.modified", $"Members of '{_store.Name}' changed during enumeration.");
+            throw _frame.Fail("enumeration.modified", $"Members of '{_store.Name}' changed during enumeration.");
         }
 
         if (_ranges is null)
@@ -152,7 +154,7 @@ public readonly ref struct ComponentReader<T>
 
     public T Get(EntityId id) => Components.Get(_frame, _store, _access, id);
 
-    public EntityEnumerator<T> GetEnumerator() => new(_store, _access.Readable);
+    public EntityEnumerator<T> GetEnumerator() => new(_frame, _store, _access.Readable);
 }
 
 public readonly ref struct ComponentWriter<T>
@@ -206,7 +208,7 @@ public readonly ref struct ComponentWriter<T>
         var chunk = !_frame.InAtomic && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
         try
         {
-            var members = new EntityEnumerator<T>(_store, _access.Written);
+            var members = new EntityEnumerator<T>(_frame, _store, _access.Written);
             while (members.MoveNext())
             {
                 var id = members.Current;
@@ -239,7 +241,7 @@ public readonly ref struct ComponentWriter<T>
         return changed;
     }
 
-    public EntityEnumerator<T> GetEnumerator() => new(_store, _access.Written);
+    public EntityEnumerator<T> GetEnumerator() => new(_frame, _store, _access.Written);
 }
 
 internal static class Components
@@ -275,7 +277,7 @@ public readonly ref struct DenseReader<TAddress, T>
 
     public T Get(TAddress address)
     {
-        var index = _store.Layout.IndexOf(address);
+        var index = _frame.Resolve(_store, address);
         _frame.CheckKey(_store, _access.Readable, index, "read");
         return _store.ValueRef(index);
     }
@@ -298,14 +300,14 @@ public readonly ref struct DenseWriter<TAddress, T>
 
     public T Get(TAddress address)
     {
-        var index = _store.Layout.IndexOf(address);
+        var index = _frame.Resolve(_store, address);
         _frame.CheckKey(_store, _access.Readable, index, "read");
         return _store.ValueRef(index);
     }
 
     public WriteStatus Set(TAddress address, in T value)
     {
-        var index = _store.Layout.IndexOf(address);
+        var index = _frame.Resolve(_store, address);
         _frame.CheckKey(_store, _access.Written, index, "write");
         return _store.Write(_frame, index, index, in value);
     }
@@ -316,6 +318,7 @@ public readonly ref struct DenseWriter<TAddress, T>
         ArgumentNullException.ThrowIfNull(body);
         var changed = 0;
         var chunk = !_frame.InAtomic && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
+        var resolving = false;
         try
         {
             foreach (var range in _access.Written)
@@ -324,7 +327,10 @@ public readonly ref struct DenseWriter<TAddress, T>
                 for (var index = range.Start; index < end; index++)
                 {
                     var value = _store.ValueRef(index);
-                    body(_store.Layout.AddressOf(index), ref value, args);
+                    resolving = true;
+                    var address = _store.Layout.AddressOf(index);
+                    resolving = false;
+                    body(address, ref value, args);
                     var status = chunk is null
                         ? _store.Write(_frame, index, index, in value)
                         : _store.WriteDeferred(_frame, chunk, index, index, in value);
@@ -342,6 +348,12 @@ public readonly ref struct DenseWriter<TAddress, T>
         }
         finally
         {
+            // A layout that cannot name one of its own cells is a failed access, not a body failure.
+            if (resolving)
+            {
+                _frame.Poison();
+            }
+
             if (chunk is not null)
             {
                 _store.Flush(_frame, chunk);

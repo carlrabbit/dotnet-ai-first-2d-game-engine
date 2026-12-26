@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Engine.Simulation;
 
 public enum AccessMode
@@ -35,11 +37,13 @@ public static class Access
 public sealed class AccessSet
 {
     private readonly Claim[] _claims;
+    private readonly ReadOnlyCollection<Claim> _view;
 
     private AccessSet(bool exclusive, Claim[] claims, SimulationWorld? world, StoreAccess[] stores)
     {
         IsExclusive = exclusive;
         _claims = claims;
+        _view = Array.AsReadOnly(claims);
         World = world;
         Stores = stores;
     }
@@ -52,7 +56,7 @@ public sealed class AccessSet
 
     public bool IsExclusive { get; }
 
-    public IReadOnlyList<Claim> Claims => _claims;
+    public IReadOnlyList<Claim> Claims => _view;
 
     internal SimulationWorld? World { get; }
 

@@ -72,11 +72,42 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
 
     public void Dispose() => _granted.Dispose();
 
+    /// <summary>A scope that saw a failed access must not be committable, even if the body catches the exception.</summary>
+    public void Poison() => _poisoned |= InAtomic;
+
     public SimulationException Fail(string code, string message)
     {
-        // A scope that saw a failed access must not be committable, even if the body catches the exception.
-        _poisoned |= InAtomic;
+        Poison();
         return new SimulationException(code, message);
+    }
+
+    /// <summary>
+    /// Resolves a dense address. The layout is replaceable code: whatever it throws, and any index outside
+    /// its own cells, is a failed access.
+    /// </summary>
+    public int Resolve<TAddress, T>(DenseStore<TAddress, T> store, TAddress address)
+        where TAddress : unmanaged
+        where T : unmanaged
+    {
+        var resolved = false;
+        try
+        {
+            var index = store.Layout.IndexOf(address);
+            if ((uint)index >= (uint)store.ValueCount)
+            {
+                throw new SimulationException("address.invalid", $"{address} resolved to cell {index}, outside '{store.Name}'.");
+            }
+
+            resolved = true;
+            return index;
+        }
+        finally
+        {
+            if (!resolved)
+            {
+                Poison();
+            }
+        }
     }
 
     public SimulationException Missing(Store store, EntityId id) =>
@@ -86,7 +117,12 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
 
     public StoreAccess Claimed(Store store, bool write)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        if (store is null)
+        {
+            Poison();
+            throw new ArgumentNullException(nameof(store));
+        }
+
         if (!ReferenceEquals(store.World, World))
         {
             throw Fail("world.mismatch", $"Store '{store.Name}' belongs to another world.");
@@ -427,6 +463,11 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         foreach (var journal in _touched)
         {
             journal.Publish();
+        }
+
+        if (_lifecycle.Count != 0)
+        {
+            World.PublishEntities();
         }
 
         return new CommitResult(CommitStatus.Committed, commitId, null);

@@ -22,6 +22,8 @@ public sealed class SimulationWorld
     private MutationSubscription[] _outcomeObservers = [];
     private long _commits;
     private int _subscriptionIds;
+    private int _committedCount;
+    private int _committedKeyBound;
 
     public SimulationWorld()
     {
@@ -31,9 +33,17 @@ public sealed class SimulationWorld
     /// <summary>Executions admitted and waiting right now. Diagnostic only.</summary>
     public (int Running, int Waiting) Admission => _gate.Counts;
 
-    public int EntityCount => Entities.Count;
+    /// <summary>
+    /// Entities as of the latest commit, readable from any thread. Creations and destructions of a running
+    /// scope are not included, also when read from inside it.
+    /// </summary>
+    public int EntityCount => Volatile.Read(ref _committedCount);
 
-    public int EntityKeyBound => Entities.KeyBound;
+    /// <summary>
+    /// Upper bound of committed entity keys, for choosing partitions. Inside an execution,
+    /// <see cref="SimContext.EntityKeyBound"/> also covers its own staged creations.
+    /// </summary>
+    public int EntityKeyBound => Volatile.Read(ref _committedKeyBound);
 
     internal EntityTable Entities { get; }
 
@@ -96,16 +106,12 @@ public sealed class SimulationWorld
     public MutationSubscription Subscribe(MutationFilter filter, Action<ReadOnlyMemory<MutationRecord>>? onRecords = null)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var stores = filter.Stores?.ToHashSet();
-        var fields = filter.Fields?.ToHashSet();
-        if ((stores?.Any(s => s.World != this) ?? false) || (fields?.Any(f => f.Store.World != this) ?? false))
+        var copy = filter.Detach();
+        if ((copy.Stores?.Any(s => s.World != this) ?? false) || (copy.Fields?.Any(f => f.Store.World != this) ?? false))
         {
             throw new SimulationException("world.mismatch", "A filter names a store of another world.");
         }
 
-        // Detached from the caller's collections, and hashed for matching.
-        var selected = fields?.Select(f => f.Store).Where(s => stores?.Contains(s) ?? true).ToHashSet() ?? stores;
-        var copy = filter with { Stores = stores, Fields = fields, Subjects = filter.Subjects?.ToHashSet(), SelectedStores = selected };
         MutationSubscription? subscription = null;
         Quiescent(() =>
         {
@@ -136,21 +142,15 @@ public sealed class SimulationWorld
 
     internal void InCallback(Action<ReadOnlyMemory<MutationRecord>> callback, MutationRecord[] records)
     {
-        var previous = _inside.Value;
-        var token = new ExecutionToken(isCallback: true);
-        _inside.Value = token;
-        try
-        {
-            callback(records);
-        }
-        finally
-        {
-            token.End();
-            _inside.Value = previous;
-        }
+        using var inside = Enter(isCallback: true);
+        callback(records);
     }
 
-    /// <summary>Runs an administrative change while nothing else is admitted.</summary>
+    /// <summary>
+    /// Runs an administrative change while nothing else is admitted. The change can run caller code
+    /// (invariants, address layouts), which is refused the world like any other body instead of waiting
+    /// for the claim its own thread holds.
+    /// </summary>
     internal void Quiescent(Action change, bool allowedInCallback = false)
     {
         if (!(allowedInCallback && _inside.Value is { IsCallback: true }))
@@ -161,6 +161,7 @@ public sealed class SimulationWorld
         var frame = Admit(AccessSet.Exclusive, "admin", default);
         try
         {
+            using var inside = Enter(isCallback: false);
             change();
         }
         finally
@@ -209,18 +210,8 @@ public sealed class SimulationWorld
     {
         try
         {
-            var previous = _inside.Value;
-            var token = new ExecutionToken(isCallback: false);
-            _inside.Value = token;
-            try
-            {
-                return operation.Invoke(new SimContext(frame), args);
-            }
-            finally
-            {
-                token.End();
-                _inside.Value = previous;
-            }
+            using var inside = Enter(isCallback: false);
+            return operation.Invoke(new SimContext(frame), args);
         }
         finally
         {
@@ -332,6 +323,14 @@ public sealed class SimulationWorld
         }
     }
 
+    /// <summary>The commit boundary of entity metadata. Exclusive access only.</summary>
+    internal void PublishEntities()
+    {
+        // Bound first: a reader that sees the new count sees a bound that covers it.
+        Volatile.Write(ref _committedKeyBound, Entities.KeyBound);
+        Volatile.Write(ref _committedCount, Entities.Count);
+    }
+
     private TStore Register<TStore>(string name, Func<int, TStore> create)
         where TStore : Store
     {
@@ -362,7 +361,7 @@ public sealed class SimulationWorld
         foreach (var store in _stores)
         {
             store.Observers = [.. _subscriptions.Where(s => s.Filter.Observes(store))];
-            store.ObservedFields = [.. store.Leaves.Select(field => store.Observers.Any(s => s.Filter.Fields?.Contains(field) ?? true))];
+            store.ObservedFields = [.. store.Leaves.Select(field => store.Observers.Any(s => s.Filter.SelectedFields?.Contains(field) ?? true))];
         }
 
         LifecycleObservers = [.. _subscriptions.Where(s => s.Filter.WantsLifecycle)];
@@ -375,6 +374,14 @@ public sealed class SimulationWorld
         {
             throw new SimulationException("operation.reentrant", "Operations and observers cannot schedule or administer the world. Compose with Invoke, or follow up after the boundary.");
         }
+    }
+
+    private Inside Enter(bool isCallback)
+    {
+        var previous = _inside.Value;
+        var token = new ExecutionToken(isCallback);
+        _inside.Value = token;
+        return new Inside(_inside, token, previous);
     }
 
     private Frame Rent()
@@ -391,6 +398,16 @@ public sealed class SimulationWorld
         lock (_frames)
         {
             _frames.Push(frame);
+        }
+    }
+
+    /// <summary>Marks the current flow as inside the world until disposed.</summary>
+    private readonly struct Inside(AsyncLocal<ExecutionToken?> flow, ExecutionToken token, ExecutionToken? previous) : IDisposable
+    {
+        public void Dispose()
+        {
+            token.End();
+            flow.Value = previous;
         }
     }
 }
