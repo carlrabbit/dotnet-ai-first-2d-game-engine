@@ -1,7 +1,7 @@
 # Milestone — Transparent Sprite and Effect Rendering
 
 **ID:** M057
-**State:** done
+**State:** ready
 **Type:** feature
 
 ## Implementation responsibility
@@ -46,3 +46,15 @@ Use the existing physical camera convention and reject unsupported oblique yaw, 
 
 ## Completion note
 Planner accepted implementation df9000706f749eed78128c053aa305f874907bb7 on 2026-12-26. All six obligations accepted; actual architecture and limitations in docs/greenfield/multimedia.md and .execution/M057.md. Separate linear effect accumulation/composite and opaque-only depth interval accepted as evidence-based deviations. No independent native rerun.
+
+
+## Amendment A01 — producer integration and shared-branch reconciliation (2026-12-26)
+
+State: ready. Reopens M057 solely for the following additional obligations; original acceptance remains historical, subject to affected regression verification. Owner requested actual bench asset integration and conflict resolution. Bench issue #38 closed, PR #39 merged at fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3. Producer authority: docs/PARTICLES.md, Baked effect production (M0027), at that exact revision. Supersedes earlier deferred producer boundary.
+
+- AC-06: reconcile this implementation branch with latest planning/2026-12-10-game-led-engine-pivot using ordinary git merge; preserve M056 and all shared engineering/index changes, resolve conflicts semantically, no force push or replacement of unrelated files. Verify combined Release solution build and affected simulation and multimedia tests. Report merged base revision.
+- AC-07: consume actual schemaVersion 1 kind baked_particle_effect packages through a narrow offline-package loader into existing EffectVisual, not a new renderer or emitter. Validate conventions, resolved profile, orientation/view indices, complete unique sequence coverage, frame indices/times/durations, animation playback/playSeconds, registered integer offsets/dimensions, PNG RGBA coverage and safe relative paths using existing importer conventions. Preserve straight sRGB alpha, union canvas, empty frames and finite tail. Adapt source time origin and rounded APNG delays to existing timeline semantics; finite terminal hold must not be dropped, loop wraps at playSeconds without duplicated endpoint. Use existing timeline if possible; avoid changing physical playback semantics. Context metadata is provenance/registration information, not runtime emitter or context evaluator.
+- AC-08: pin producer fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3 in engine/dependencies/sprite-bench.json, retain physical schema 3 and record baked schema 1 separately. Produce and commit a compact genuine standalone animated effect from productions/particle_reference/smoke.ts, --effect smoke --profile review --animate (or existing splash reference if demonstrably better suited). Use existing regeneration/provenance conventions; record exact commands, host/tool versions, selected profile, producer revision and output hashes. Verify existing physical fixtures remain compatible; do not silently relabel old fixture provenance. Demonstrate actual package in viewer, alongside opaque sprites with matching projection/scale, and test loaded frame selection, registration, partial alpha, empty/terminal behavior and native readback against independent source-over reference using produced pixels. Preserve synthetic mathematical fixtures. Contextual steam-valve package integration demonstration optional, not a requirement; no claim of arbitrary depth interleaving. No runtime producer dependency. 
+- DOC-02: synchronize multimedia contract, fixture regeneration and pin documentation, ledger and milestone index with actual producer integration and combined baseline. Retain accepted M057 deviations and limitations.
+
+Validation: direct dotnet Release build from engine, affected TUnit tests on D3D12 and Vulkan, combined simulation regressions, representative genuine viewer capture. Check existing warmed effect allocation budget unchanged if recurring paths change; importer setup allocations not hot-path budget. No unrelated input/audio smoke. Producer checkout/ordinary dependencies and existing Blockbench host authorized; if unavailable report AC-08 blocked, do not fabricate genuine output. No mandatory human review. Keep PR #34 open, no merge or planner closure by implementer. No ZIP. 
