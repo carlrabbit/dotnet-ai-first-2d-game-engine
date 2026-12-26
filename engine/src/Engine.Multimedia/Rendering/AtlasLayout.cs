@@ -72,12 +72,12 @@ public sealed class AtlasLayout
         var color = Shelves(
             [.. distinct.SelectMany(p => p.Sprites.Select((s, i) => (Package: p, Index: i, Image: s.Color)))
                 .Where(e => e.Image is not null)
-                .Select(e => (e.Package, e.Index, e.Image!.Width, e.Image.Height))],
+                .Select(e => ((e.Package, e.Index), e.Image!.Width, e.Image.Height))],
             maxPageSize);
         var recolor = Shelves(
             [.. distinct.SelectMany(p => p.Sprites.Select((s, i) => (Package: p, Index: i, Image: s.Recolor)))
                 .Where(e => e.Image is not null)
-                .Select(e => (e.Package, e.Index, e.Image!.Width, e.Image.Height))],
+                .Select(e => ((e.Package, e.Index), e.Image!.Width, e.Image.Height))],
             maxPageSize);
 
         // Tie rank among equal priorities is the ordinal order of qualified layer ids over all packages.
@@ -99,8 +99,9 @@ public sealed class AtlasLayout
             recolor.Slots.Count == 0 ? (0, 0, 0) : (recolor.Size, recolor.Pages, recolor.Slots.Count));
     }
 
-    private static (Dictionary<(SpritePackage, int), AtlasSlot> Slots, int Size, int Pages) Shelves(
-        List<(SpritePackage Package, int Index, int Width, int Height)> images, int maxPageSize)
+    internal static (Dictionary<TKey, AtlasSlot> Slots, int Size, int Pages) Shelves<TKey>(
+        List<(TKey Key, int Width, int Height)> images, int maxPageSize)
+        where TKey : notnull
     {
         images = [.. images.OrderByDescending(e => e.Height)];
         var largest = images.Count == 0 ? 1 : images.Max(e => Math.Max(e.Width, e.Height));
@@ -118,9 +119,9 @@ public sealed class AtlasLayout
 
         while (true)
         {
-            var slots = new Dictionary<(SpritePackage, int), AtlasSlot>();
+            var slots = new Dictionary<TKey, AtlasSlot>();
             int page = 0, x = 0, y = 0, shelf = 0;
-            foreach (var (package, index, width, height) in images)
+            foreach (var (key, width, height) in images)
             {
                 if (x + width > size)
                 {
@@ -135,7 +136,7 @@ public sealed class AtlasLayout
                     x = y = shelf = 0;
                 }
 
-                slots[(package, index)] = new AtlasSlot(page, x, y);
+                slots[key] = new AtlasSlot(page, x, y);
                 x += width;
                 shelf = Math.Max(shelf, height);
             }

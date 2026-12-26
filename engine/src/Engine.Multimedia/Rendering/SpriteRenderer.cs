@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Engine.Multimedia.Assets;
+using Engine.Multimedia.Effects;
 using SDL3;
 
 namespace Engine.Multimedia.Rendering;
@@ -15,22 +16,50 @@ public readonly record struct FrameStats(
     bool Presented,
     TimeSpan Prepare,
     TimeSpan Submit,
-    TimeSpan? Completion);
+    TimeSpan? Completion)
+{
+    /// <summary>Effects added to the frame, including ones that draw nothing.</summary>
+    public int Effects { get; init; }
+
+    public int EffectQuads { get; init; }
+
+    /// <summary>Effect instance data uploaded by this frame.</summary>
+    public int EffectBytes { get; init; }
+}
+
+/// <summary>
+/// GPU memory the renderer holds, by logical size. Instance and palette figures are retained
+/// capacities; each buffer has an upload transfer buffer of the same size.
+/// </summary>
+public readonly record struct RendererResources(
+    long AtlasTextureBytes,
+    long EffectTextureBytes,
+    long InstanceBufferBytes,
+    long EffectBufferBytes,
+    long PaletteBufferBytes);
 
 public sealed record RendererOptions
 {
     public int MaxAtlasPageSize { get; init; } = 2048;
 
-    /// <summary>Returns bytecode for a stage and format ("vert"/"frag", "dxil"/"spv"); null uses the built shaders.</summary>
+    /// <summary>
+    /// Returns bytecode for a stage and format ("dxil"/"spv"); null uses the built shaders. Stages
+    /// are "vert"/"frag" for sprites and "effect.vert", "effect.frag", "composite.vert",
+    /// "composite.frag" for transparency.
+    /// </summary>
     public Func<string, string, byte[]>? ShaderSource { get; init; }
+
+    /// <summary>Effect visuals to make resident. Without any, no transparency resource is created.</summary>
+    public IReadOnlyList<EffectVisual> Effects { get; init; } = [];
 }
 
 /// <summary>
-/// The single rendering path: all packages reside in one pair of texture arrays and every frame is
-/// one instanced draw into a color + D32 float target, in tie-rank order with a strict "nearer
-/// wins" depth test. Not thread safe; use on the thread that created the device.
+/// The single rendering path: all packages reside in one pair of texture arrays and the opaque
+/// sprites of a frame are one instanced draw into a color + D32 float target, in tie-rank order
+/// with a strict "nearer wins" depth test. Visible effects add one instanced blended draw and one
+/// composite draw. Not thread safe; use on the thread that created the device.
 /// </summary>
-public sealed class SpriteRenderer : IDisposable
+public sealed partial class SpriteRenderer : IDisposable
 {
     private readonly GraphicsDevice _device;
     private IntPtr _pipeline;
@@ -57,7 +86,8 @@ public sealed class SpriteRenderer : IDisposable
         options ??= new RendererOptions();
         _device = device;
         Atlas = AtlasLayout.Pack(packages, options.MaxAtlasPageSize);
-        _preparer = new FramePreparer(Atlas);
+        Effects = EffectAtlas.Pack(options.Effects, options.MaxAtlasPageSize);
+        _preparer = new FramePreparer(Atlas, Effects);
         _identityPalette = new PaletteSet(Atlas.Materials, 1);
         try
         {
@@ -71,6 +101,7 @@ public sealed class SpriteRenderer : IDisposable
             UploadAtlas(_colorAtlas, depth: false);
             UploadAtlas(_depthAtlas, depth: true);
             UploadMaterialAtlas();
+            CreateTransparency(options.ShaderSource ?? EmbeddedShader);
         }
         catch
         {
@@ -134,6 +165,11 @@ public sealed class SpriteRenderer : IDisposable
             throw new MultimediaException("atlas.not-resident", "the frame was prepared over another atlas");
         }
 
+        if (frame.EffectCount > 0 && !ReferenceEquals(frame.Effects, Effects))
+        {
+            throw new MultimediaException("atlas.not-resident", "the frame's effects were prepared over another effect atlas");
+        }
+
         if (frame.TargetWidth != target.Width || frame.TargetHeight != target.Height)
         {
             throw new MultimediaException("scene.frame.target", "the frame was prepared for another target size");
@@ -151,6 +187,16 @@ public sealed class SpriteRenderer : IDisposable
         TimeSpan prepare)
     {
         var submitStarted = Stopwatch.GetTimestamp();
+        ObjectDisposedException.ThrowIf(target.IsDisposed, target);
+        var effects = frame.EffectQuads;
+        var effectBytes = effects.Length * Unsafe.SizeOf<GpuEffect>();
+        if (effects.Length > 0)
+        {
+            target.EnsureTransparency();
+            EnsureEffectCapacity(effects.Length);
+            Write(_effectTransfer, MemoryMarshal.AsBytes(effects), cycle: true);
+        }
+
         var data = frame.Quads;
         EnsureCapacity(data.Length);
         var bytes = data.Length * Unsafe.SizeOf<GpuSprite>();
@@ -176,13 +222,20 @@ public sealed class SpriteRenderer : IDisposable
             throw MultimediaException.Sdl("gpu.command", "SDL_AcquireGPUCommandBuffer");
         }
 
-        if (data.Length > 0 || refresh)
+        if (data.Length > 0 || effects.Length > 0 || refresh)
         {
             var copy = SDL.BeginGPUCopyPass(command);
             if (data.Length > 0)
             {
                 var source = new SDL.GPUTransferBufferLocation { TransferBuffer = _transfer };
                 var destination = new SDL.GPUBufferRegion { Buffer = _instances, Size = (uint)bytes };
+                SDL.UploadToGPUBuffer(copy, in source, in destination, true);
+            }
+
+            if (effects.Length > 0)
+            {
+                var source = new SDL.GPUTransferBufferLocation { TransferBuffer = _effectTransfer };
+                var destination = new SDL.GPUBufferRegion { Buffer = _effectBuffer, Size = (uint)effectBytes };
                 SDL.UploadToGPUBuffer(copy, in source, in destination, true);
             }
 
@@ -196,7 +249,17 @@ public sealed class SpriteRenderer : IDisposable
             SDL.EndGPUCopyPass(copy);
         }
 
-        Draw(command, target, data.Length, clearColor);
+        // A frame without visible effects takes the opaque path unchanged, straight into the target.
+        if (effects.Length == 0)
+        {
+            Draw(command, target, target.Color, data.Length, clearColor, keepDepth: false);
+        }
+        else
+        {
+            Draw(command, target, target.Opaque, data.Length, clearColor, keepDepth: true);
+            DrawEffects(command, target, effects.Length);
+            Composite(command, target);
+        }
 
         // A failed presentation cancels the command buffer, so the upload only counts once submitted.
         var presented = window is not null && Present(command, target, window);
@@ -227,7 +290,13 @@ public sealed class SpriteRenderer : IDisposable
             submit = Stopwatch.GetElapsedTime(submitStarted);
         }
 
-        return new FrameStats(frame.Instances, data.Length, data.Length > 0 ? 1 : 0, bytes, presented, prepare, submit, completion);
+        var draws = (data.Length > 0 ? 1 : 0) + (effects.Length > 0 ? 2 : 0);
+        return new FrameStats(frame.Instances, data.Length, draws, bytes, presented, prepare, submit, completion)
+        {
+            Effects = frame.EffectCount,
+            EffectQuads = effects.Length,
+            EffectBytes = effectBytes,
+        };
     }
 
     private void MarkUploaded(PaletteSet palettes)
@@ -298,11 +367,11 @@ public sealed class SpriteRenderer : IDisposable
         }
     }
 
-    private void Draw(IntPtr command, RenderTarget target, int quads, Vector4 clear)
+    private void Draw(IntPtr command, RenderTarget target, IntPtr into, int quads, Vector4 clear, bool keepDepth)
     {
         var color = new SDL.GPUColorTargetInfo
         {
-            Texture = target.Color,
+            Texture = into,
             ClearColor = new SDL.FColor { R = clear.X, G = clear.Y, B = clear.Z, A = clear.W },
             LoadOp = SDL.GPULoadOp.Clear,
             StoreOp = SDL.GPUStoreOp.Store,
@@ -312,7 +381,7 @@ public sealed class SpriteRenderer : IDisposable
             Texture = target.Depth,
             ClearDepth = 0,
             LoadOp = SDL.GPULoadOp.Clear,
-            StoreOp = SDL.GPUStoreOp.DontCare,
+            StoreOp = keepDepth ? SDL.GPUStoreOp.Store : SDL.GPUStoreOp.DontCare,
             StencilLoadOp = SDL.GPULoadOp.DontCare,
             StencilStoreOp = SDL.GPUStoreOp.DontCare,
         };
@@ -393,7 +462,7 @@ public sealed class SpriteRenderer : IDisposable
 
     private static byte[] EmbeddedShader(string stage, string format)
     {
-        var name = $"shaders/sprite.{stage}.{format}";
+        var name = stage.Contains('.', StringComparison.Ordinal) ? $"shaders/{stage}.{format}" : $"shaders/sprite.{stage}.{format}";
         using var stream = typeof(SpriteRenderer).Assembly.GetManifestResourceStream(name)
             ?? throw new MultimediaException("shader.missing", $"embedded shader '{name}' was not built");
         using var copy = new MemoryStream();
@@ -401,7 +470,7 @@ public sealed class SpriteRenderer : IDisposable
         return copy.ToArray();
     }
 
-    private IntPtr CreateShader(byte[] code, string entryPoint, SDL.GPUShaderStage stage, uint samplers, uint storageBuffers)
+    private IntPtr CreateShader(byte[] code, string entryPoint, SDL.GPUShaderStage stage, uint samplers, uint storageBuffers, uint uniformBuffers = 1)
     {
         var info = new SDL.GPUShaderCreateInfo
         {
@@ -409,7 +478,7 @@ public sealed class SpriteRenderer : IDisposable
             Stage = stage,
             NumSamplers = samplers,
             NumStorageBuffers = storageBuffers,
-            NumUniformBuffers = 1,
+            NumUniformBuffers = uniformBuffers,
         };
         return _device.Track(SDL.CreateGPUShader(_device.Handle, in info, code, entryPoint), $"create {stage} shader");
     }
@@ -638,5 +707,6 @@ public sealed class SpriteRenderer : IDisposable
         _device.Release(ref _paletteTransfer, SDL.ReleaseGPUTransferBuffer);
         _device.Release(ref _instances, SDL.ReleaseGPUBuffer);
         _device.Release(ref _transfer, SDL.ReleaseGPUTransferBuffer);
+        DisposeTransparency();
     }
 }

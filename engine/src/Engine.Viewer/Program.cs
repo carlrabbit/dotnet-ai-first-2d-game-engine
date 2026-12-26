@@ -12,8 +12,9 @@ using SDL3;
 const string Usage = """
     usage: Engine.Viewer <command> [options]
       info                                       loaded versions and GPU device
-      capture --scene overhead|oblique --out DIR [--frames N]     offscreen, no window
-      window  --scene overhead|oblique [--frames N] [--out DIR]   interactive window
+      capture --scene overhead|oblique|rain --out DIR [--frames N]    offscreen, no window
+      window  --scene overhead|oblique|rain [--frames N] [--out DIR]  interactive window
+      present-check [--out FILE]                 on-screen color of a mixed frame
       input-smoke --out FILE                     native window-message input check
       audio-smoke [--out FILE]                   default playback device check
     options: --backend direct3d12|vulkan  --width 640  --height 480  --packages DIR
@@ -71,6 +72,19 @@ try
         case "audio-smoke":
             return AudioSmoke();
 
+        case "present-check":
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    Console.Error.WriteLine("present-check reads the Win32 desktop and needs Windows");
+                    return 1;
+                }
+
+                var report = PresentCheck.Run(backend, out var matched);
+                Report(report, options.GetValueOrDefault("--out"));
+                return matched ? 0 : 1;
+            }
+
         default:
             Console.Error.WriteLine(Usage);
             return 2;
@@ -94,7 +108,10 @@ int Render(bool interactive)
     }
 
     using var device = GraphicsDevice.Create(backend);
-    using var renderer = new SpriteRenderer(device, scene.Packages);
+    var rain = scene.Rain;
+    using var renderer = new SpriteRenderer(device, scene.Packages, new RendererOptions { Effects = rain?.Visuals ?? [] });
+    var frame = new FramePreparer(renderer.Atlas, renderer.Effects);
+    var simulated = 0.0;
     using var target = renderer.CreateTarget(width, height);
     using var window = interactive ? new GameWindow(device, $"Engine viewer: {scene.Name}", width, height) : null;
     using var audio = interactive ? TryOpenAudio() : null;
@@ -149,7 +166,29 @@ int Render(bool interactive)
 
         // Presentation clock: 8 animation frames per second in the window, one per capture otherwise.
         var animation = interactive ? (int)(clock.Elapsed.TotalSeconds * 8) % scene.Frames : rendered % scene.Frames;
-        var stats = renderer.Render(target, scene.Instances(animation), camera, new Vector4(0.08f, 0.09f, 0.11f, 1), window);
+        var clear = new Vector4(0.08f, 0.09f, 0.11f, 1);
+        FrameStats stats;
+        if (rain is null)
+        {
+            stats = renderer.Render(target, scene.Instances(animation), camera, clear, window);
+        }
+        else
+        {
+            // The game advances its own effects: 30 steps per captured frame second.
+            var now = interactive ? clock.Elapsed.TotalSeconds : (rendered + 1) / 30.0;
+            rain.Update(DemoScenes.RainDrops, now, (float)Math.Min(0.1, now - simulated));
+            simulated = now;
+            frame.Begin(camera, target.Width, target.Height);
+            foreach (var instance in scene.Instances(animation))
+            {
+                frame.Add(instance);
+            }
+
+            rain.Submit(frame, DemoScenes.RainDrops, now);
+            frame.Complete();
+            stats = renderer.Render(target, frame, clear, window);
+        }
+
         presented += stats.Presented ? 1 : 0;
         if (output is not null && (!interactive || rendered == frames - 1))
         {

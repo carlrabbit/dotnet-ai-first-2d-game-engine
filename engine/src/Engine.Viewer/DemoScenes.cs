@@ -10,7 +10,11 @@ public sealed record DemoScene(
     Camera Camera,
     IReadOnlyList<SpritePackage> Packages,
     Func<int, IReadOnlyList<SpriteInstance>> Instances,
-    int Frames);
+    int Frames)
+{
+    /// <summary>Game-owned effects of the scene; null for an opaque-only scene.</summary>
+    public RainEffects? Rain { get; init; }
+}
 
 public static class DemoScenes
 {
@@ -39,8 +43,11 @@ public static class DemoScenes
     {
         "overhead" => Overhead(packages),
         "oblique" => Oblique(packages),
-        _ => throw new ArgumentException($"unknown scene '{name}' (overhead, oblique)", nameof(name)),
+        "rain" => Oblique(packages) with { Name = "rain", Rain = new RainEffects(RainDrops, 315, 35, 32) },
+        _ => throw new ArgumentException($"unknown scene '{name}' (overhead, oblique, rain)", nameof(name)),
     };
+
+    public const int RainDrops = 700;
 
     /// <summary>Height in meters of the meadow column under a ground position.</summary>
     public static float MeadowHeight(float x, float z) => 0.5f * (HeightMap[(int)z][(int)x] - '0' + 1);

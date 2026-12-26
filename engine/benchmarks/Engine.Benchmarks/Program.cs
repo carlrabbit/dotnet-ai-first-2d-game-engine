@@ -1,9 +1,9 @@
 using BenchmarkDotNet.Running;
 using Engine.Benchmarks;
 
-// gpu [--out FILE] [--backend direct3d12|vulkan] measures frames on the real device;
+// gpu|gpu-effects [--out FILE] [--backend direct3d12|vulkan] measure frames on the real device;
 // anything else is passed to BenchmarkDotNet (CPU benchmarks).
-if (args.Length > 0 && args[0] == "gpu")
+if (args.Length > 0 && args[0] is "gpu" or "gpu-effects")
 {
     string? Option(string name)
     {
@@ -11,7 +11,15 @@ if (args.Length > 0 && args[0] == "gpu")
         return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
     }
 
-    GpuMeasurement.Run(Option("--out"), Option("--backend"));
+    if (args[0] == "gpu")
+    {
+        GpuMeasurement.Run(Option("--out"), Option("--backend"));
+    }
+    else
+    {
+        EffectMeasurement.Run(Option("--out"), Option("--backend"));
+    }
+
     return;
 }
 
