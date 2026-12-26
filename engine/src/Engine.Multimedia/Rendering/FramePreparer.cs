@@ -10,7 +10,7 @@ namespace Engine.Multimedia.Rendering;
 /// A rejected submission invalidates the whole frame: further <c>Add</c> calls,
 /// <c>Complete</c> and every result throw <c>scene.frame.rejected</c> until the next <c>Begin</c>.
 /// </summary>
-public sealed class FramePreparer
+public sealed partial class FramePreparer
 {
     private const float AngleTolerance = 1e-3f;
 
@@ -30,10 +30,12 @@ public sealed class FramePreparer
     private bool _complete;
     private bool _rejected;
 
-    public FramePreparer(AtlasLayout atlas)
+    /// <param name="effects">The resident effect visuals; null when no effect will be submitted.</param>
+    public FramePreparer(AtlasLayout atlas, EffectAtlas? effects = null)
     {
         ArgumentNullException.ThrowIfNull(atlas);
         Atlas = atlas;
+        Effects = effects;
     }
 
     public AtlasLayout Atlas { get; }
@@ -89,6 +91,7 @@ public sealed class FramePreparer
         _near = float.NegativeInfinity;
         _complete = false;
         _rejected = false;
+        BeginEffects();
     }
 
     public void Add(SpriteInstance instance)
@@ -232,6 +235,7 @@ public sealed class FramePreparer
             _quads[i] = _unordered[_keys[i].Source];
         }
 
+        CompleteEffects();
         _complete = true;
     }
 

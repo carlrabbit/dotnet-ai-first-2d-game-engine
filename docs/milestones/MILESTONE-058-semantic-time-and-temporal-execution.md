@@ -145,3 +145,9 @@ Measurements are in the [temporal contract](../greenfield/temporal-execution.md#
 ## Final planner acceptance — 2026-12-26
 
 Corrected revision 873bacc accepted; all nine obligations complete. F01–F03 resolved. Revised validation satisfied: 150/150 simulation tests, five short BDN cases 0 B/op, stable storage scaling and sustained 0/288 B total. No allocation exception. No further implementation iteration required. Planner reviewed evidence without independent execution.
+
+## Branch reconciliation — 2026-12-26
+
+Merged `planning/2026-12-10-game-led-engine-pivot` at `7a354ef` (includes M057 and A01) into this branch at accepted revision `a598521`. Only `docs/MILESTONES.md` was changed on both sides; its conflict was resolved by keeping M057 and M058, both Complete. Compared with their own side, the 322 files changed only by the target and the 33 changed only by this branch are identical in the merge, including the greenfield engineering, performance and validation guidance.
+
+`dotnet restore Engine.slnx` and `dotnet build -c Release --no-restore --no-incremental Engine.slnx` (from `engine/`, SDK 10.0.404, Windows 11): all 8 projects built, 0 warnings, 0 errors. As directed, no tests, benchmarks or sustained measurements were run on the combined tree.
