@@ -1,0 +1,66 @@
+{
+  "producer": "https://github.com/carlrabbit/ai-sprite-asset-bench.git",
+  "revision": "fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3",
+  "schema": 3,
+  "bun": "1.4.5",
+  "blockbench": "5.2.4.0",
+  "host": "Microsoft Windows 10.0.26300",
+  "packages": [
+    {
+      "package": "shell_survey",
+      "command": "bun run asset -- produce --workspace . --source productions/spatial_reference/building.ts --asset shell --profile shell_survey --out .tmp/m059/shell_survey",
+      "files": 7,
+      "bytes": 13813.0,
+      "manifestSha256": "4c926ced4c3c4154eec3323ad16fca50889df3f8532197c10f6ccaf2429a26ad"
+    },
+    {
+      "package": "barricade_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset barricade --profile yard_top --out .tmp/m059/barricade_top",
+      "files": 4,
+      "bytes": 3060.0,
+      "manifestSha256": "f678854e7d454babceb4dfc637bb59d460bf8ce1ccdcb809f343bc10593bed72"
+    },
+    {
+      "package": "barricade_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset barricade --profile yard_iso --out .tmp/m059/barricade_iso",
+      "files": 18,
+      "bytes": 39127.0,
+      "manifestSha256": "0c8b471b06e2decdc0b203cc14727c69ff55a0fc1560f0d5ce681a86418178d1"
+    },
+    {
+      "package": "gate_closed_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset gate_closed --profile yard_top --out .tmp/m059/gate_closed_top",
+      "files": 4,
+      "bytes": 2849.0,
+      "manifestSha256": "e2e14f7d9b778f591ce7c711b64615a0ff6cc6517b34869bf380393929748c38"
+    },
+    {
+      "package": "gate_closed_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset gate_closed --profile yard_iso --out .tmp/m059/gate_closed_iso",
+      "files": 18,
+      "bytes": 32381.0,
+      "manifestSha256": "3e632d4110b41c9ca919d98db69faee554214ac2ff4147a169ebfb937c43efaf"
+    },
+    {
+      "package": "gate_open_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset gate_open --profile yard_top --out .tmp/m059/gate_open_top",
+      "files": 4,
+      "bytes": 3123.0,
+      "manifestSha256": "b8a2962fe68573ccb26e5477512b8c651bd379ee512899d8487a97255d5b1c23"
+    },
+    {
+      "package": "gate_open_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset gate_open --profile yard_iso --out .tmp/m059/gate_open_iso",
+      "files": 18,
+      "bytes": 35671.0,
+      "manifestSha256": "eb780471c14ec2c87c03e7431d7d471c4a6385c835de7f92242b2846c3d3fe14"
+    },
+    {
+      "package": "barricade_mixed",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m059/physical.ts --asset barricade --profile yard_mixed --out .tmp/m059/barricade_mixed",
+      "files": 5,
+      "bytes": 3485,
+      "manifestSha256": "c2033f2f48882151c3ddfc919058a9100a211d756ffb70b6ba2cbc2b3ff49141"
+    }
+  ]
+}

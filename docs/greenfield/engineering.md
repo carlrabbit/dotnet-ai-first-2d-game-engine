@@ -25,3 +25,4 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054, M055, M057).
 - [Simulation core](simulation.md): state authority, access, atomicity, observation and execution contracts, commands, measured limits (M056).
 - [Temporal execution](temporal-execution.md): semantic time, clock authority, periodic and scheduled execution, ordering, faults and measured limits (M058).
+- [Physical scene](spatial.md): metric pose, physical definitions, producer import, spatial queries, placement and measured limits (M059).

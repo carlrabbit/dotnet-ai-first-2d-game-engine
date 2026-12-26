@@ -1,6 +1,6 @@
 # Multimedia subsystem
 
-Operative contract for `engine/` multimedia, delivered by [M054](../milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) and extended by [M055](../milestones/MILESTONE-055-appearance-animation-composition.md) and [M057](../milestones/MILESTONE-057-transparent-sprite-effects.md). Scope and authority follow [greenfield engineering](engineering.md). It has no dependency on simulation or legacy projects.
+Operative contract for `engine/` multimedia, delivered by [M054](../milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) and extended by [M055](../milestones/MILESTONE-055-appearance-animation-composition.md) and [M057](../milestones/MILESTONE-057-transparent-sprite-effects.md). Scope and authority follow [greenfield engineering](engineering.md). The library has no dependency on simulation or legacy projects; the viewer host's `yard-overhead` and `yard-oblique` scenes present [physical scene](spatial.md) bodies.
 
 ## Layout
 
@@ -8,7 +8,7 @@ Operative contract for `engine/` multimedia, delivered by [M054](../milestones/M
 |---|---|
 | `src/Engine.Multimedia` | Library: package and baked-effect import, timelines, appearance composition, transparent effects, camera, preparation, GPU renderer, input, audio. |
 | `src/Engine.ShaderCompiler` | Build-time HLSL to DXIL and SPIR-V with SDL_shadercross. Not referenced at runtime. |
-| `src/Engine.Viewer` | Internal host: capture, window, smokes. Not a supported product CLI. |
+| `src/Engine.Viewer` | Internal host: capture, window, smokes. Not a supported product CLI. References simulation only for the yard scenes. |
 | `tests/Engine.Multimedia.Tests` | TUnit tests and committed fixture packages. |
 | `benchmarks/Engine.Benchmarks` | BenchmarkDotNet CPU benchmarks and frame measurement on a real device. |
 | `dependencies/sprite-bench.json` | Pinned producer URL, revision, package schema and baked effect schema. |

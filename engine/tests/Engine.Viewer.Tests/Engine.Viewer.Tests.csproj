@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Host integration: the only place where simulation and multimedia meet. Needs a real GPU. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Platform" />
+    <PackageReference Include="TUnit" />
+    <PackageReference Include="SDL3-CS" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Engine.Viewer/Engine.Viewer.csproj" />
+  </ItemGroup>
+</Project>

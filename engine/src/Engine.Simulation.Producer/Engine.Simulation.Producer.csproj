@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless import of producer physical metadata. Keeps the simulation core free of dependencies. -->
+  <ItemGroup>
+    <!-- Pure managed PNG decoding for the producer's binary ground maps. -->
+    <PackageReference Include="StbImageSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine.Simulation/Engine.Simulation.csproj" />
+  </ItemGroup>
+</Project>

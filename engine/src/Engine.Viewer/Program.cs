@@ -12,8 +12,9 @@ using SDL3;
 const string Usage = """
     usage: Engine.Viewer <command> [options]
       info                                       loaded versions and GPU device
-      capture --scene overhead|oblique|rain|smoke --out DIR [--frames N]    offscreen, no window
-      window  --scene overhead|oblique|rain|smoke [--frames N] [--out DIR]  interactive window
+      capture --scene NAME --out DIR [--frames N]    offscreen, no window
+      window  --scene NAME [--frames N] [--out DIR]  interactive window
+                                               NAME: overhead oblique rain smoke yard-overhead yard-oblique
       present-check [--out FILE]                 on-screen color of a mixed frame
       input-smoke --out FILE                     native window-message input check
       audio-smoke [--out FILE]                   default playback device check
@@ -98,7 +99,11 @@ catch (MultimediaException exception)
 
 int Render(bool interactive)
 {
-    var scene = DemoScenes.Load(Option("--scene", "overhead"), Option("--packages", string.Empty) is { Length: > 0 } p ? p : DemoScenes.FindPackages());
+    var name = Option("--scene", "overhead");
+    var packages = Option("--packages", string.Empty);
+    var scene = name.StartsWith("yard", StringComparison.Ordinal)
+        ? PhysicalScene.Demo(name, packages.Length > 0 ? packages : PhysicalScene.FindFixtures())
+        : DemoScenes.Load(name, packages.Length > 0 ? packages : DemoScenes.FindPackages());
     var output = options.GetValueOrDefault("--out");
     var frames = Number("--frames", interactive ? 0 : 1);
     if (!interactive && (output is null || frames <= 0))

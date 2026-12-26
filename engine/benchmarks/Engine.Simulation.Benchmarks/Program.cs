@@ -5,6 +5,7 @@ using Engine.Simulation.Benchmarks;
 // Headless entry points:
 //   --filter '*'                              BenchmarkDotNet suites
 //   sustained [--seconds N] [--out file.json] repeated tick batches with latency and GC evidence
+//   spatial [--population N]... [--out file.json] spatial resources, candidates and warmed allocation
 //   temporal [--seconds N] [--out file.json]  repeated mixed temporal advancement with retention evidence
 //   temporal-scaling [--out file.json]        temporal allocation and retention at 1k/10k/100k pending
 //   representative --filter '*Temporal*' --job short   one BenchmarkDotNet case per temporal shape
@@ -13,6 +14,11 @@ using Engine.Simulation.Benchmarks;
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "spatial")
+{
+    return SpatialCharacterization.Run(args[1..]);
 }
 
 if (args.Length > 0 && args[0] == "temporal")

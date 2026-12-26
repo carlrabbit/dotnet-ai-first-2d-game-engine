@@ -41,6 +41,9 @@ public abstract class Store
 
     internal abstract bool HasMembership { get; }
 
+    /// <summary>Indexed stores are written only under a claim covering every key.</summary>
+    internal virtual bool IsIndexed => false;
+
     internal virtual bool AllowsStructure => HasMembership;
 
     internal virtual bool AllowsKeyRanges => true;
@@ -86,6 +89,11 @@ public abstract class Store<T> : Store
         : base(world, id, name, ValueSchema<T>.Fields)
     {
     }
+
+    /// <summary>Set at registration only, by engine stores with derived state.</summary>
+    internal IStoreIndex<T>? Index { get; set; }
+
+    internal override bool IsIndexed => Index is not null;
 
     /// <summary>Adds an invariant. Existing values must already satisfy it.</summary>
     public void Require(string reason, Invariant<T> invariant)
@@ -170,6 +178,17 @@ public abstract class Store<T> : Store
             frame.JournalFor<T>(this).Touch(key);
             current = value;
             return WriteStatus.Staged;
+        }
+
+        // An index is maintained at the commit boundary of atomic scopes, so an immediate write is one.
+        if (Index is not null)
+        {
+            var commit = frame.Atomic((Store: this, Frame: frame, Slot: slot, Key: key, Value: value), static (_, s) =>
+            {
+                s.Store.Write(s.Frame, s.Slot, s.Key, in s.Value);
+                return Decision.Commit;
+            });
+            return commit.Status == CommitStatus.Committed ? WriteStatus.Committed : WriteStatus.Rejected;
         }
 
         if (_invariants.Count != 0 && Violation(in value) is { } reason)

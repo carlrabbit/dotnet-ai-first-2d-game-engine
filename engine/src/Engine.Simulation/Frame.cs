@@ -133,8 +133,38 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
             throw Fail("access.undeclared", $"'{Origin}' did not declare {(write ? "write" : "read")} access to '{store.Name}'.");
         }
 
+        if (write && store.IsIndexed && !CoversAll(access.Written))
+        {
+            throw Fail("access.undeclared", $"'{Origin}' writes indexed store '{store.Name}' and must claim all of it.");
+        }
+
         return access;
     }
+
+    public SpatialReader Spatial(ComponentStore<SpatialBody> store)
+    {
+        var access = Claimed(store, false);
+        if (store.Index is not SpatialIndex index)
+        {
+            throw Fail("spatial.unindexed", $"'{store.Name}' was not registered as a spatial store.");
+        }
+
+        // A query may inspect any body, so the claim must cover every key.
+        if (!CoversAll(access.Readable))
+        {
+            throw Fail("access.undeclared", $"'{Origin}' queries '{store.Name}' and must claim all of it.");
+        }
+
+        return new SpatialReader(this, store, index);
+    }
+
+    /// <summary>The journal of a store this scope has touched, if any.</summary>
+    public Journal<T>? ActiveJournal<T>(Store<T> store)
+        where T : unmanaged =>
+        InAtomic && store.Id < _journals.Length && _journals[store.Id] is { Active: true } journal ? (Journal<T>)journal : null;
+
+    // Claims are merged, so full coverage is exactly one range.
+    private static bool CoversAll(KeyRange[] ranges) => ranges.Length == 1 && ranges[0] == KeyRange.All;
 
     public void CheckKey(Store store, KeyRange[] ranges, int key, string mode)
     {

@@ -26,6 +26,8 @@ A `SimulationWorld` is one logical authority. It owns entity identities and a se
 - `ComponentStore<T>`: a sparse set holding one attribute type, keyed by entity.
 - `DenseStore<TAddress, T>`: one value per address of a fixed `AddressLayout<TAddress>`, independent of entities. `GridLayout` (`CellAddress`) and `LedgerLayout` (`StockAddress`) are provided.
 
+A component store of `SpatialBody` registered with `RegisterSpatial` also maintains a spatial index and requires whole-store claims for writes; see [physical scene](spatial.md).
+
 Scheduled requests live in a third store kind, `RequestQueue<TArgs>`. Semantic time, clock authority, periodic systems and scheduled execution are in [temporal execution](temporal-execution.md) (M058). The examples below use a standalone world, whose callers supply stamps.
 
 Everything that reads or writes state runs as an execution admitted by the world. There are no writable references to storage: values are `unmanaged` and move by copy, and the bulk update body edits a copy.
@@ -238,4 +240,4 @@ Sustained tick: four metabolism partitions of 100,000 entities and a 10,000 cell
 
 ## Limitations
 
-Windows x64 and .NET 10 are the only qualified target; Linux and NativeAOT are unqualified (field offsets use `DynamicMethod`). No persistence, spatial structures or derived views. Component iteration order is storage order and changes with removals and rollbacks. A store is at most one `int` key space; there are no multi-store query abstractions. Atomic scopes have no savepoints. Stores cannot be removed. Store types are engine code and not an extension point for games.
+Windows x64 and .NET 10 are the only qualified target; Linux and NativeAOT are unqualified (field offsets use `DynamicMethod`). No persistence or general derived views; the one spatial index is described in [physical scene](spatial.md). Component iteration order is storage order and changes with removals and rollbacks. A store is at most one `int` key space; there are no multi-store query abstractions. Atomic scopes have no savepoints. Stores cannot be removed. Store types are engine code and not an extension point for games.

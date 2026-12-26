@@ -9,6 +9,7 @@ This document indexes structural design documents for the engine.
 - [Multimedia subsystem](greenfield/multimedia.md): SDL3 GPU, input and audio foundation under `engine/`, independent of the legacy documents below.
 - [Simulation core](greenfield/simulation.md): headless state authority, commits, observation and execution coordination under `engine/`.
 - [Temporal execution](greenfield/temporal-execution.md): single clock authority, periodic systems and discrete events on the simulation core.
+- [Physical scene](greenfield/spatial.md): metric bodies, produced geometry, derived spatial index and placement on the simulation core.
 - [Capability composition](greenfield/capability-composition.md): gameplay authoring over the core, without further state or execution authority.
 
 ## Current architecture documents

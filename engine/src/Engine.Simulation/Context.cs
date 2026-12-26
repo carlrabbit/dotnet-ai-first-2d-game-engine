@@ -68,6 +68,11 @@ public readonly ref struct SimContext
         where TAddress : unmanaged
         where T : unmanaged => new(_frame, store, _frame.Claimed(store, true));
 
+    /// <summary>
+    /// Spatial queries over an indexed store. Needs read or write access to the whole store.
+    /// </summary>
+    public SpatialReader Spatial(ComponentStore<SpatialBody> store) => _frame.Spatial(store);
+
     /// <summary>Needs exclusive access.</summary>
     public EntityId CreateEntity() => _frame.CreateEntity();
 
@@ -222,7 +227,7 @@ public readonly ref struct ComponentWriter<T>
     {
         ArgumentNullException.ThrowIfNull(body);
         var changed = 0;
-        var chunk = !_frame.InAtomic && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
+        var chunk = !_frame.InAtomic && _store.Index is null && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
         try
         {
             var members = new EntityEnumerator<T>(_frame, _store, _access.Written);
