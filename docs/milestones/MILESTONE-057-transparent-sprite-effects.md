@@ -1,7 +1,7 @@
 # Milestone — Transparent Sprite and Effect Rendering
 
 **ID:** M057
-**State:** ready
+**State:** done
 **Type:** feature
 
 ## Implementation responsibility
@@ -43,3 +43,6 @@ Checked shader compiler Program.cs and Engine.Multimedia.csproj: existing compil
 
 ## Planner readiness reconciliation
 Use the existing physical camera convention and reject unsupported oblique yaw, invalid opacity (finite [0,1]), invalid frame/view indices, duplicate effect identities and nonresident resources. Stable effect tie order is ascending numeric identity in far-to-near submission order (larger identity blends last); opaque wins equal depth. Effects do not modify physical depth or physical package validation. Fully transparent or empty frames are valid; no need to allocate atlas slots for empty images. Validate prepared resource ownership and frame invalidation/recovery using existing contracts. Keep public capture straight-alpha sRGB; clear inputs retain existing encoded RGB interpretation. Presentation must not double encode. Mixed-frame precision qualification includes opaque overlap and a far-away effect; avoid depth range changes that reverse materially distinct opaque depths in representative scenes. No arbitrary guarantee for unbounded depth spans. Native experiments may choose a simpler correct path; no separate approval gate. Completion evidence belongs in ledger and operative multimedia documentation; planner closure and merge separate. All six obligations remain pending. Ready review: scope, authority, protected behavior, real verification route, allocation budget, ledger and handoff checked; no material unresolved product decision. No implementation evidence claimed.
+
+## Completion note
+Planner accepted implementation df9000706f749eed78128c053aa305f874907bb7 on 2026-12-26. All six obligations accepted; actual architecture and limitations in docs/greenfield/multimedia.md and .execution/M057.md. Separate linear effect accumulation/composite and opaque-only depth interval accepted as evidence-based deviations. No independent native rerun.
