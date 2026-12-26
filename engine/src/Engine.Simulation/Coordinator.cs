@@ -37,7 +37,10 @@ public abstract class WorkSource
 
     internal abstract int CountDue(long now);
 
-    /// <summary>Adds the members of the wave to the group, in their semantic order.</summary>
+    /// <summary>
+    /// Offers the members of the wave, in their semantic order, to the group. Those that conflict with an
+    /// earlier eligible item stay pending.
+    /// </summary>
     internal abstract void Select(long now, int wave);
 
     internal abstract long CorrelationOf(int item);
@@ -99,7 +102,7 @@ public sealed class PeriodicSystem : WorkSource
 
     internal override void Select(long now, int wave)
     {
-        if (CountDue(now) != 0)
+        if (CountDue(now) != 0 && Coordinator.TryJoin(Access))
         {
             Coordinator.Add(this, 0);
         }
@@ -172,7 +175,14 @@ public sealed class RequestHandling<TArgs> : WorkSource
     internal override void Select(long now, int wave)
     {
         _count = 0;
-        while (true)
+        if (!_queue.HasMember(now, wave) || !Coordinator.TryJoin(Access))
+        {
+            return;
+        }
+
+        // A handler that conflicts with itself takes one request; the next waits for it to settle.
+        var alone = Access.ConflictsWith(Access);
+        do
         {
             // Capacity first: a request that left the heap is always recorded.
             if (_count == _selected.Length)
@@ -189,6 +199,7 @@ public sealed class RequestHandling<TArgs> : WorkSource
             _selected[_count] = (handle, request);
             Coordinator.Add(this, _count++);
         }
+        while (!alone);
     }
 
     internal override long CorrelationOf(int item) => _selected[item].Request.Correlation;
@@ -249,10 +260,11 @@ public sealed class TemporalFault
 /// The only clock authority of a coordinated world. Time moves only inside <see cref="AdvanceTo"/>, from one
 /// due instant to the next; there is no engine tick and no wall clock. The host pauses by not advancing.
 /// <para>
-/// At one instant work runs in waves, and a wave in groups by predecessor level. A group is frozen and its
-/// requests are dispatched before it is submitted to the world's admission in a fixed order (sources by
-/// registration, requests by order and insertion), so conflicting work runs in that order and independent
-/// work overlaps. Work that becomes due now while a wave runs belongs to the next wave.
+/// At one instant work runs in waves, and a wave level by level of predecessors. A level is dispatched in
+/// conflict free groups: in a fixed order (sources by registration, requests by order and insertion) an item
+/// joins the group unless it conflicts with an earlier eligible one. So conflicting work runs in that order,
+/// one group after another, independent work overlaps, and a fault leaves later conflicting work pending.
+/// Work that becomes due now while a wave runs belongs to the next wave.
 /// </para>
 /// All host calls are serialized here and are refused from inside operations and observer callbacks.
 /// </summary>
@@ -267,6 +279,9 @@ public sealed class SimulationCoordinator
     private readonly List<WorkSource> _sources = [];
     private readonly List<IRequestQueue> _unhandled = [];
     private readonly Slot[] _slots;
+
+    // The access of every eligible source seen while selecting a group, whether it joined or not.
+    private readonly List<AccessSet> _claimed = [];
     private Item[] _group = [];
     private int _groupCount;
     private int _next;
@@ -542,7 +557,6 @@ public sealed class SimulationCoordinator
                 dispatched += _groupCount;
                 RunGroup(mode);
                 var faulted = Settle(ref rejected);
-                _level++;
                 if (faulted != 0)
                 {
                     return Result(AdvanceStatus.Faulted, dispatched, rejected, faulted);
@@ -575,6 +589,22 @@ public sealed class SimulationCoordinator
     /// <summary>The wave a request due at <paramref name="due"/> joins when scheduled now.</summary>
     internal int WaveFor(SimulationInstant due) =>
         due.Ticks != _now ? 0 : _waveDispatched ? _wave + 1 : _wave;
+
+    /// <summary>
+    /// Whether work with this access conflicts with no eligible work before it. It is remembered either way,
+    /// so that nothing later can overtake what stays pending.
+    /// </summary>
+    internal bool TryJoin(AccessSet access)
+    {
+        var free = true;
+        foreach (var earlier in _claimed)
+        {
+            free &= !access.ConflictsWith(earlier);
+        }
+
+        _claimed.Add(access);
+        return free;
+    }
 
     internal void Reserve(int more)
     {
@@ -698,6 +728,7 @@ public sealed class SimulationCoordinator
         _groupCount = 0;
         for (; _level < _levels; _level++)
         {
+            _claimed.Clear();
             foreach (var source in _sources)
             {
                 if (source.Level == _level)
@@ -716,7 +747,10 @@ public sealed class SimulationCoordinator
         return false;
     }
 
-    /// <summary>Submits the group in order and waits for all of it. Every selected item runs.</summary>
+    /// <summary>
+    /// Submits the conflict free group and waits for all of it. Every selected item runs, also when another
+    /// of the group fails.
+    /// </summary>
     private void RunGroup(ExecutionMode mode)
     {
         if (mode == ExecutionMode.Serial || _groupCount == 1)

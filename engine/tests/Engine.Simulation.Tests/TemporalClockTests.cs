@@ -122,6 +122,51 @@ public sealed class TemporalClockTests
     }
 
     [Test]
+    [Arguments(90L)]
+    [Arguments(-5L)]
+    public async Task StateCommittedAtACallerSuppliedInstantKeepsTheWorldStandalone(long tick)
+    {
+        var world = new SimulationWorld();
+        var numbers = world.RegisterComponent<int>("number");
+        var echo = Operation.Define<int, long>("echo", AccessSet.None, static (context, _) => context.Now.Ticks);
+        world.Setup(
+            context =>
+            {
+                context.Write(numbers).Add(context.CreateEntity(), 1);
+                return 0;
+            },
+            ExecutionStamp.AtTick(tick));
+
+        var code = Wait.CodeOf(() => world.Coordinate());
+        var still = world.Execute(echo, 1, ExecutionStamp.AtTick(3));
+
+        await Assert.That((code, still)).IsEqualTo(("time.started", 3L));
+    }
+
+    [Test]
+    public async Task SetupAtTheOriginOrWithoutACommitStillAllowsACoordinator()
+    {
+        var world = new SimulationWorld();
+        var numbers = world.RegisterComponent<int>("number");
+        numbers.Require("positive", static (in int n) => n > 0);
+        int Add(SimContext context, int value)
+        {
+            context.Write(numbers).Add(context.CreateEntity(), value);
+            return value;
+        }
+
+        world.Setup(context => Add(context, 1));
+        world.Setup(context => Add(context, 2), new ExecutionStamp(SimulationInstant.Zero, Correlation: 7));
+        var refused = Wait.CodeOf(() => world.Setup(context => Add(context, -1), ExecutionStamp.AtTick(90)));
+        world.Setup(static _ => 0, ExecutionStamp.AtTick(90));
+
+        var clock = world.Coordinate();
+
+        await Assert.That((refused, clock.Now)).IsEqualTo(("setup.rejected", SimulationInstant.Zero));
+        await Assert.That(Wait.CodeOf(() => world.Setup(static _ => 0))).IsEqualTo("time.coordinated");
+    }
+
+    [Test]
     public async Task PastInstantsAndOverflowAreRefused()
     {
         var clock = new SimulationWorld().Coordinate();
@@ -239,12 +284,23 @@ public sealed class TemporalClockTests
             return default;
         });
         clock.AddFixedStep(add, Seconds(1), AtSeconds(1));
-        clock.AddFixedStep(Operation.Define<PeriodicTick, CommitResult>("idle", AccessSet.None, static (_, _) => default), Seconds(1), AtSeconds(1));
+        // Two independent systems form a group of their own, which in parallel mode runs on pool threads.
+        for (var i = 0; i < 2; i++)
+        {
+            clock.AddFixedStep(
+                Operation.Define<PeriodicTick, CommitResult>($"idle{i}", AccessSet.None, (_, _) =>
+                {
+                    Try();
+                    return default;
+                }),
+                Seconds(1),
+                AtSeconds(1));
+        }
 
         var result = clock.AdvanceTo(AtSeconds(1), mode: mode);
 
         await Assert.That(result.Status).IsEqualTo(AdvanceStatus.Reached);
-        await Assert.That(codes.Count).IsEqualTo(2 * calls.Length);
+        await Assert.That(codes.Count).IsEqualTo(4 * calls.Length);
         await Assert.That(codes.All(c => c == "operation.reentrant")).IsTrue();
         await Assert.That(subscription.IsDisposed).IsTrue();
         await Assert.That(subscription.CallbackFaultCount).IsEqualTo(0);

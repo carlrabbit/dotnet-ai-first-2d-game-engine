@@ -110,32 +110,46 @@ public sealed class TemporalExecutionTests
     }
 
     [Test]
-    public async Task AFreeItemDoesNotOvertakeAnEarlierConflictingOne()
+    public async Task IndependentWorkOverlapsAndNothingOvertakesAPendingConflict()
     {
         var world = new SimulationWorld();
         var log = world.RegisterStore("log", new LedgerLayout(1, 1), 0);
         var vat = world.RegisterStore("vat", new LedgerLayout(1, 1), 0);
         var clock = world.Coordinate();
         var executed = new List<string>();
-        WorkSource Kind(string name, AccessSet access, Action body)
+        using var barrier = new Barrier(2);
+        void Kind(string name, AccessSet access, Action body)
         {
             var queue = clock.RegisterRequests<int>(name);
             clock.Schedule(queue, At(1), 0);
-            return clock.Handle(queue, Operation.Define<int, CommitResult>(name, access, (_, _) =>
+            clock.Handle(queue, Operation.Define<int, CommitResult>(name, access, (_, _) =>
             {
                 body();
                 return default;
             }));
         }
 
-        // The second item waits for the vat the first one holds; the third conflicts only with the second.
-        Kind("holder", AccessSet.Of(Access.Write(vat)), () => Wait.Until(() => world.Admission.Waiting == 2));
-        Kind("first", AccessSet.Of(Access.Write(vat), Access.Write(log)), () => executed.Add("first"));
-        Kind("second", AccessSet.Of(Access.Write(log)), () => executed.Add("second"));
+        void Record(string name)
+        {
+            lock (executed)
+            {
+                executed.Add(name);
+            }
+        }
+
+        // "last" conflicts only with "second", which waits for "first": it must not get ahead of "second".
+        Kind("first", AccessSet.Of(Access.Write(vat)), () =>
+        {
+            Wait.For(barrier);
+            Record("first");
+        });
+        Kind("second", AccessSet.Of(Access.Write(vat), Access.Write(log)), () => Record("second"));
+        Kind("last", AccessSet.Of(Access.Write(log)), () => Record("last"));
+        Kind("free", AccessSet.None, () => Wait.For(barrier));
 
         clock.AdvanceTo(At(1));
 
-        await Assert.That(executed.SequenceEqual(["first", "second"])).IsTrue();
+        await Assert.That(executed.SequenceEqual(["first", "second", "last"])).IsTrue();
     }
 
     [Test]
@@ -241,18 +255,33 @@ public sealed class TemporalExecutionTests
         var clock = world.Coordinate();
         var shots = clock.RegisterRequests<int>("shot");
         var walks = clock.RegisterRequests<int>("walk");
+        var calls = clock.RegisterRequests<int>("call");
         var sameGroup = default(RequestHandle);
+        var conflicting = default(RequestHandle);
         var laterGroup = default(RequestHandle);
-        var outcomes = new List<(bool, bool, bool)>();
+        var outcomes = new List<(bool, bool, bool, bool)>();
         var walked = 0;
-        var handled = clock.Handle(shots, Operation.Define<int, CommitResult>("shot", AccessSet.Of(Access.Structure(shots), Access.Structure(walks)), (context, n) =>
+        var called = 0;
+        var access = AccessSet.Of(Access.Structure(shots), Access.Structure(walks), Access.Structure(calls));
+        var handled = clock.Handle(shots, Operation.Define<int, CommitResult>("shot", access, (context, n) =>
         {
             if (n == 1)
             {
                 var own = context.Write(shots).TryGet(context.Request, out var self) && self.IsDispatched;
-                outcomes.Add((own, context.Write(shots).Cancel(sameGroup), context.Write(walks).Cancel(laterGroup)));
+                outcomes.Add((
+                    own,
+                    context.Write(calls).Cancel(sameGroup),
+                    context.Write(shots).Cancel(conflicting),
+                    context.Write(walks).Cancel(laterGroup)));
             }
 
+            return default;
+        }));
+
+        // The call handler claims nothing, so it shares a group with the first shot despite the shot's claim.
+        clock.Handle(calls, Operation.Define<int, CommitResult>("call", AccessSet.None, (_, _) =>
+        {
+            Interlocked.Increment(ref called);
             return default;
         }));
         clock.Handle(
@@ -264,13 +293,15 @@ public sealed class TemporalExecutionTests
             }),
             handled);
         clock.Schedule(shots, AtSeconds(1), 1);
-        sameGroup = clock.Schedule(shots, AtSeconds(1), 2);
+        conflicting = clock.Schedule(shots, AtSeconds(1), 2);
+        sameGroup = clock.Schedule(calls, AtSeconds(1), 4);
         laterGroup = clock.Schedule(walks, AtSeconds(1), 3);
 
         var result = clock.AdvanceTo(AtSeconds(1));
 
-        await Assert.That(outcomes.Single()).IsEqualTo((true, false, true));
-        await Assert.That((result.Dispatched, walked)).IsEqualTo((2, 0));
+        // Dispatched: itself and the call of its group. Pending: the conflicting shot and the later level.
+        await Assert.That(outcomes.Single()).IsEqualTo((true, false, true, true));
+        await Assert.That((result.Dispatched, called, walked)).IsEqualTo((2, 1, 0));
     }
 
     [Test]

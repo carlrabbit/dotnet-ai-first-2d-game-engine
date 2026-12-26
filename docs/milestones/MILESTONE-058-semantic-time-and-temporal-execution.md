@@ -120,3 +120,24 @@ Required before acceptance. Preserve existing nine obligations; this amendment s
 - AC-08 revised: retain benchmark implementations; mandatory execution is at most five representative BDN MemoryDiagnoser cases (one per workload shape, select a single representative parameter combination each; use short measurement configuration suitable for allocations). Direct warmed process-wide allocation and retained storage/capacity checks at 1k/10k/100k pending requests, including bounded churn and representative mixed execution, are sufficient scaling evidence. Report exact population, operations, bytes and capacity; no timing acceptance thresholds. Reuse completed 60-second evidence if affected paths unchanged; otherwise repeat only affected representative sustained workload. No full 25-case matrix. Focused regression tests then one full simulation Release suite; repeat only specific concurrency-sensitive tests when justified by an identified risk. No blanket 15 repetitions, no unrelated multimedia tests. Record actual commands/results and any missing evidence. Preserve zero recurring allocation requirement; do not weaken correctness tests to reduce runtime.
 
 Planner review required after correction; do not merge.
+
+## Correction record — 2026-12-26
+
+F01–F03 resolved; the findings above that they supersede are 1 (scaling evidence), 3 (ordering) and the last clause of 7 (waiting behind conflicts).
+
+- **F01.** `RequestQueue<TArgs>.TryPeek` is no longer public; the queue declares no public member. `Require` on a queue still runs under exclusive admission over committed requests.
+- **F02.** A world records a setup that committed away from instant zero, inside that setup's exclusive admission, and then refuses `Coordinate` with `time.started`. A setup with no net effect or a rejected one records nothing.
+- **F03.** A level is now dispatched in conflict free groups chosen with `AccessSet.ConflictsWith` in the stable source and request order; a blocked item still claims its access against later ones. No cancellation of admitted work, scheduler or recovery mechanism was added. Consequences: a handler that conflicts with itself takes one request per group, a running handler can now also cancel or reschedule a request of its own level that waits behind a conflict, and a group's slowest item delays the next group.
+
+**Validation** (from `engine/`):
+
+| Check | Result |
+|---|---|
+| `dotnet build -c Release Engine.slnx` | 0 warnings, 0 errors |
+| `dotnet test ... -c Release -- --treenode-filter "/*/*/Temporal*/*"` after the fixes | 58/58 |
+| Complete simulation Release suite, once | 150/150, none skipped |
+| `-- temporal-scaling` at 1,000 / 10,000 / 100,000 pending | at most 1,512 B per 5,000 advancements; slots and capacity unchanged |
+| `-- representative --filter '*Temporal*' --job short` | five cases, 0 B per op |
+| `-- temporal --seconds 60`, repeated because dispatch changed | serial 0 B, parallel 288 B; no collections |
+
+Measurements are in the [temporal contract](../greenfield/temporal-execution.md#measurements). Not run, as the correction allows or as before: the full benchmark matrix, repeated suite runs, multimedia tests, M056 benchmarks, Linux, NativeAOT, controlled timing qualification. AC-08 is met against the revised requirement. Planner review pending; not merged.

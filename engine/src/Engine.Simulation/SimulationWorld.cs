@@ -38,6 +38,10 @@ public sealed class SimulationWorld
     private int _committedKeyBound;
     private int _authority;
 
+    // A committed setup stamped away from the origin is history a coordinator's clock would contradict.
+    // Written and read under exclusive admission only.
+    private bool _stampedHistory;
+
     public SimulationWorld()
     {
         Id = Interlocked.Increment(ref _worlds);
@@ -81,12 +85,18 @@ public sealed class SimulationWorld
     /// <summary>
     /// Makes a coordinator the only clock authority of this world, for good. Configure it before gameplay:
     /// afterwards <see cref="Execute"/>, <see cref="Setup"/> and <see cref="Run"/> of the world are refused
-    /// (<c>time.coordinated</c>) and the coordinator's counterparts run at its current instant.
+    /// (<c>time.coordinated</c>) and the coordinator's counterparts run at its current instant. Refused
+    /// (<c>time.started</c>) after gameplay, or after a setup committed at an instant other than zero.
     /// </summary>
     public SimulationCoordinator Coordinate()
     {
         Quiescent(() =>
         {
+            if (_stampedHistory)
+            {
+                throw new SimulationException("time.started", "Setup already committed state at a caller supplied instant.");
+            }
+
             var previous = Interlocked.CompareExchange(ref _authority, Coordinated, Undecided);
             if (previous != Undecided)
             {
@@ -109,11 +119,17 @@ public sealed class SimulationWorld
         ArgumentNullException.ThrowIfNull(body);
         var result = default(TResult);
         var operation = Operation.Define<SetupBody<TResult>, CommitResult>(SetupOrigin, AccessSet.Exclusive, (context, build) =>
-            context.Atomic(build, (inner, construct) =>
+        {
+            var outcome = context.Atomic(build, (inner, construct) =>
             {
                 result = construct(inner);
                 return Decision.Commit;
-            }));
+            });
+
+            // Still admitted, so Coordinate cannot slip in between the commit and this record of it.
+            _stampedHistory |= outcome.IsCommitted && context.Now != SimulationInstant.Zero;
+            return outcome;
+        });
         ThrowIfInside();
         var frame = Admit(operation.Access, operation.Name, stamp);
 

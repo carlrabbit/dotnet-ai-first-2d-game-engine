@@ -266,18 +266,25 @@ public sealed class RequestQueue<TArgs> : Store<Request<TArgs>>, IRequestQueue
     }
 
     /// <summary>Earliest pending due instant.</summary>
-    public bool TryPeek(out long due)
+    bool IRequestQueue.TryPeek(out long due) => TryPeek(out due);
+
+    /// <summary>Earliest pending due instant. Raw and unadmitted: for the coordinator at its boundaries only.</summary>
+    internal bool TryPeek(out long due)
     {
         due = _heapCount == 0 ? 0 : Values[_heap[0]].Due.Ticks;
         return _heapCount != 0;
     }
+
+    /// <summary>Whether the earliest pending request belongs to the wave.</summary>
+    internal bool HasMember(long now, int wave) =>
+        _heapCount != 0 && Values[_heap[0]].Due.Ticks <= now && _waves[_heap[0]] <= wave;
 
     /// <summary>
     /// Dispatch boundary, at a coordinator boundary only: the earliest member of the wave stops being pending.
     /// </summary>
     internal bool TryDispatch(long now, int wave, out RequestHandle handle, out Request<TArgs> request)
     {
-        if (_heapCount == 0 || Values[_heap[0]].Due.Ticks > now || _waves[_heap[0]] > wave)
+        if (!HasMember(now, wave))
         {
             (handle, request) = (default, default);
             return false;

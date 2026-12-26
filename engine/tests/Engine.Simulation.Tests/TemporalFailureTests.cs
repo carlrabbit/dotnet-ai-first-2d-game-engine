@@ -228,10 +228,10 @@ public sealed class TemporalFailureTests
             default);
 
         await Assert.That((faulted.Status, faulted.Dispatched, faulted.Faulted, faulted.Rejected, faulted.DueRemaining))
-            .IsEqualTo((AdvanceStatus.Faulted, 4, 1, 1, 1));
+            .IsEqualTo((AdvanceStatus.Faulted, 3, 1, 0, 2));
         await Assert.That((fault.At, fault.Work.Single().Request, fault.Work.Single().Source)).IsEqualTo((AtSeconds(1), handles[1], (WorkSource)growing));
         await Assert.That(fault.Work.Single().Error).IsTypeOf<InvalidDataException>();
-        await Assert.That(stopped).IsEqualTo((AtSeconds(1), 3, 0, 1, 1));
+        await Assert.That(stopped).IsEqualTo((AtSeconds(1), 2, 0, 2, 1));
         await Assert.That((again.Status, again.Dispatched, gone)).IsEqualTo((AdvanceStatus.Faulted, 0, false));
         await Assert.That(resumed.Status).IsEqualTo(AdvanceStatus.Reached);
         await Assert.That((runs, shipped, period.NextDue)).IsEqualTo((4, 1, AtSeconds(6)));
@@ -242,6 +242,87 @@ public sealed class TemporalFailureTests
         await Assert.That(outcomes[MutationKind.RequestFaulted].Single()).IsEqualTo(handles[1]);
         await Assert.That(outcomes[MutationKind.RequestRejected].Single()).IsEqualTo(handles[2]);
         await Assert.That(outcomes[MutationKind.RequestCompleted].Count()).IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments(ExecutionMode.Serial)]
+    [Arguments(ExecutionMode.Parallel)]
+    public async Task AFaultStopsLaterConflictingWorkWhileIndependentWorkSettles(ExecutionMode mode)
+    {
+        var world = new SimulationWorld();
+        var vat = world.RegisterStore("vat", new LedgerLayout(1, 1), 0);
+        var clock = world.Coordinate();
+        var risky = clock.RegisterRequests<int>("risky");
+        var dependent = clock.RegisterRequests<int>("dependent");
+        var apart = clock.RegisterRequests<int>("apart");
+        using var barrier = new Barrier(2);
+        var seen = new List<int>();
+        var independent = 0;
+        var measured = 0;
+        var cell = new StockAddress(0, 0);
+        var claim = AccessSet.Of(Access.Write(vat));
+        void Meet()
+        {
+            if (mode == ExecutionMode.Parallel)
+            {
+                Wait.For(barrier);
+            }
+        }
+
+        clock.Handle(risky, Operation.Define<int, CommitResult>("risky", claim, (context, _) =>
+        {
+            Meet();
+            context.Write(vat).Set(cell, context.Write(vat).Get(cell) + 1);
+            throw new InvalidDataException("contaminated");
+        }));
+        clock.Handle(dependent, Operation.Define<int, CommitResult>("dependent", claim, (context, _) =>
+        {
+            seen.Add(context.Write(vat).Get(cell));
+            return default;
+        }));
+        clock.Handle(apart, Operation.Define<int, CommitResult>("apart", AccessSet.None, (_, _) =>
+        {
+            Meet();
+            independent++;
+            return default;
+        }));
+        var meter = clock.AddFixedStep(
+            Operation.Define<PeriodicTick, CommitResult>("meter", AccessSet.Of(Access.Read(vat)), (_, _) =>
+            {
+                measured++;
+                return default;
+            }),
+            Seconds(10),
+            At(1));
+        clock.Schedule(risky, At(1), 0);
+        var waiting = clock.Schedule(dependent, At(1), 0, order: 3);
+        clock.Schedule(apart, At(1), 0);
+
+        var faulted = clock.AdvanceTo(At(1), mode: mode);
+        var found = clock.TryGet(dependent, waiting, out var kept);
+        var before = (seen.Count, independent, measured, meter.NextDue);
+        clock.Acknowledge();
+        var resumed = clock.AdvanceTo(At(1), mode: mode);
+        var after = clock.AdvanceTo(At(1), mode: mode);
+
+        await Assert.That((faulted.Status, faulted.Dispatched, faulted.Faulted, faulted.DueRemaining))
+            .IsEqualTo((AdvanceStatus.Faulted, 2, 1, 2));
+        await Assert.That((found, kept.Handle, kept.IsDispatched, kept.Request.Due, kept.Request.Order))
+            .IsEqualTo((true, waiting, false, At(1), 3));
+        await Assert.That(before).IsEqualTo((0, 1, 0, At(1)));
+        await Assert.That((resumed.Status, resumed.Dispatched, after.Dispatched)).IsEqualTo((AdvanceStatus.Reached, 2, 0));
+        await Assert.That((independent, measured)).IsEqualTo((1, 1));
+        await Assert.That(seen.SequenceEqual([1])).IsTrue();
+    }
+
+    [Test]
+    public async Task AQueueOffersNoInspectionOutsideAdmission()
+    {
+        var declared = typeof(RequestQueue<>).GetMembers(
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly);
+
+        await Assert.That(declared.Select(m => m.Name)).IsEmpty();
     }
 
     [Test]
