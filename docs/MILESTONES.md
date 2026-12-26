@@ -22,6 +22,7 @@ This document indexes planned and completed implementation milestones.
 | M057 | [Transparent Sprite and Effect Rendering](milestones/MILESTONE-057-transparent-sprite-effects.md) | Complete |
 | M058 | [Semantic time and temporal execution](milestones/MILESTONE-058-semantic-time-and-temporal-execution.md) | Complete |
 | M059 | [Physical Scene Foundation](milestones/MILESTONE-059-physical-scene-foundation.md) | Ready |
+| M060 | [Capability composition](milestones/MILESTONE-060-capability-composition.md) | Complete |
 
 ## Current milestone documents
 

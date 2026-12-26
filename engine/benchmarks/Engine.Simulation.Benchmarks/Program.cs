@@ -9,6 +9,8 @@ using Engine.Simulation.Benchmarks;
 //   temporal [--seconds N] [--out file.json]  repeated mixed temporal advancement with retention evidence
 //   temporal-scaling [--out file.json]        temporal allocation and retention at 1k/10k/100k pending
 //   representative --filter '*Temporal*' --job short   one BenchmarkDotNet case per temporal shape
+//   capability-temporal                       warmed composed gameplay allocation and retention evidence
+//   --filter '*Capability*' --job short        definition lookup and composed restock
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -27,6 +29,11 @@ if (args.Length > 0 && args[0] == "temporal")
 if (args.Length > 0 && args[0] == "temporal-scaling")
 {
     return TemporalScaling.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "capability-temporal")
+{
+    return CapabilityTemporal.Run();
 }
 
 var representative = args.Length > 0 && args[0] == "representative";
