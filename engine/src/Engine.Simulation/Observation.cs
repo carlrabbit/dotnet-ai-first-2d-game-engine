@@ -525,11 +525,10 @@ public static class MutationExport
                 }
             }
 
-            if (record.IsRelationship)
+            if (record.Identity is { } identity)
             {
-                Write(writer, "source", record.BoxedSource!);
-                Write(writer, "target", record.BoxedTarget!);
-                writer.WriteNumber("incarnation", record.Incarnation);
+                identity.WriteEndpoints(writer);
+                writer.WriteNumber("incarnation", identity.Incarnation);
             }
 
             if (!record.Request.IsNone)
@@ -566,6 +565,40 @@ public static class MutationExport
         }
 
         writer.WriteEndArray();
+    }
+
+    /// <summary>
+    /// An endpoint identifier, from its value schema and never from a <c>ToString</c> of its type: a single
+    /// value for a type the schema treats as one, otherwise an object of its leaf fields.
+    /// </summary>
+    internal static void WriteEndpoint<T>(Utf8JsonWriter writer, string name, in T value)
+        where T : unmanaged
+    {
+        if (ValueSchema<T>.IsScalar)
+        {
+            WriteIdentifier(writer, name, value);
+            return;
+        }
+
+        writer.WriteStartObject(name);
+        foreach (var field in ValueSchema<T>.Fields)
+        {
+            WriteIdentifier(writer, field.Name, field.Box(FieldValue.Read(in value, field.Offset, field.Size)));
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteIdentifier(Utf8JsonWriter writer, string name, object value)
+    {
+        // A surrogate code unit is not text: every one of them would be written as the replacement character.
+        if (value is char unit && char.IsSurrogate(unit))
+        {
+            writer.WriteNumber(name, unit);
+            return;
+        }
+
+        Write(writer, name, value);
     }
 
     private static void Write(Utf8JsonWriter writer, string name, object value)

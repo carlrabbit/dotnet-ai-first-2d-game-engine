@@ -85,6 +85,19 @@ Records are `MutationRecord`s with the usual commit id, instant, origin and corr
 
 The identity is one immutable object per observed incarnation, shared by its records, so retained evidence never follows a reused slot. `MutationExport` writes `source`, `target` and `incarnation`, and no `key`.
 
+Exported endpoints follow the endpoint type's value schema and never a `ToString` of that type:
+
+| Endpoint type | JSON |
+|---|---|
+| integers, `decimal`, finite `float` and `double` | number; `SimulationInstant` and `SimulationDuration` as their tick or microsecond count |
+| `bool` | boolean |
+| `char` | string; a surrogate code unit as its number |
+| `Guid`, `Int128`, `UInt128`, `Half`, non-finite numbers | string |
+| `EntityId`, `RequestHandle` | the engine's string form, for example `entity:3.1` |
+| any other struct | object of its leaf fields, private ones included, named as `Fields` names them (nested ones dotted); enums inside it as their names |
+
+So `ItemId(3)` exports as `{"Value":3}`. The engine's string forms do not carry the world, so composite identifiers that differ only in the world of an embedded foreign `EntityId` or `RequestHandle` export alike; `Source<T>()` and `Target<T>()` still tell them apart.
+
 Filters: `Sources = EndpointSet.Of(...)`, `Targets = EndpointSet.Of(...)` and `Pairs = PairSet.Of(...)` select relationship records only and compose (all must match) with stores, fields, origin, correlation and time. A set matches endpoints of exactly its type. `Keys` and `Subjects` **never** select relationship records, so a slot number can never be mistaken for an entity. To follow all pairs of one entity, subscribe once by source and once by target. `Outcomes` records are selected as for every other store.
 
 ## Cost and limits

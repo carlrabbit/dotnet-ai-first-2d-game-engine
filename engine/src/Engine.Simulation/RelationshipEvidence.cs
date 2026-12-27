@@ -75,6 +75,9 @@ internal abstract class RelationshipIdentity(long incarnation)
         where T : unmanaged;
 
     public abstract bool SelectedBy(MutationFilter filter);
+
+    /// <summary>Writes the <c>source</c> and <c>target</c> properties of an export.</summary>
+    public abstract void WriteEndpoints(System.Text.Json.Utf8JsonWriter writer);
 }
 
 internal sealed class RelationshipIdentity<TSource, TTarget>(TSource source, TTarget target, long incarnation)
@@ -98,6 +101,12 @@ internal sealed class RelationshipIdentity<TSource, TTarget>(TSource source, TTa
     public override T Target<T>() => As<TTarget, T>(_target);
 
     public override bool SelectedBy(MutationFilter filter) => filter.SelectsEndpoints(in _source, in _target);
+
+    public override void WriteEndpoints(System.Text.Json.Utf8JsonWriter writer)
+    {
+        MutationExport.WriteEndpoint(writer, "source", in _source);
+        MutationExport.WriteEndpoint(writer, "target", in _target);
+    }
 
     private static T As<TEndpoint, T>(TEndpoint value)
         where TEndpoint : unmanaged
