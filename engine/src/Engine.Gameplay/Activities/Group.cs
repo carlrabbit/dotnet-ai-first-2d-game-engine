@@ -113,6 +113,16 @@ public sealed class ActivityGroup
 
     internal IReadOnlyList<CompiledActivity> Compiled => _compiled;
 
+    /// <summary>What an operation that reads this group's lifecycle through <see cref="TryReadRoot"/> declares.</summary>
+    public Claim RootClaim => Access.Read(Roots);
+
+    /// <summary>
+    /// The actor's root header in this group: status, run and last lifecycle instant. Usable before the
+    /// runtime is sealed, inside any operation that declares <see cref="RootClaim"/>. Allocates nothing.
+    /// </summary>
+    public bool TryReadRoot(SimContext context, EntityId actor, out ActivityRoot root) =>
+        context.Read(Roots).TryGet(actor, out root) && root.Status != ActivityStatus.None;
+
     /// <summary>Validates and flattens a definition into this group. Refused once sealed.</summary>
     public Activity<TState> Add<TState>(ActivityDefinition<TState> definition)
         where TState : unmanaged
@@ -220,6 +230,12 @@ public sealed class ActivityGroup
             }
         }
 
+        // A run number names one activity of an actor forever; it never wraps.
+        if (context.Read(Roots).TryGet(actor, out var previous) && previous.Run == uint.MaxValue)
+        {
+            return Decision.Reject(ActivityRejection.Exhausted);
+        }
+
         foreach (var group in Runtime.AllGroups)
         {
             if (group != this && context.Read(group.Roots).TryGet(actor, out var finished) && finished.Status != ActivityStatus.None)
@@ -268,7 +284,7 @@ public sealed class ActivityGroup
         var roots = context.Write(Roots);
         var had = roots.TryGet(actor, out var root);
         root = new ActivityRoot(
-            activity.Index, ActivityStatus.Running, ActivityStatus.None, 0, 0, 0, default, root.Tickets, root.Acquisitions, root.Run + 1);
+            activity.Index, ActivityStatus.Running, ActivityStatus.None, 0, 0, 0, default, root.Tickets, root.Acquisitions, root.Run + 1, context.Now);
         if (had)
         {
             roots.Set(actor, root);
@@ -524,6 +540,7 @@ public sealed class ActivityGroup
             Blocker = 0,
             FailedNode = failedNode,
             Cleanup = default,
+            Changed = context.Now,
         });
         return held;
     }
@@ -577,7 +594,7 @@ public sealed class ActivityGroup
         }
 
         var roots = context.Write(Roots);
-        roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Suspended });
+        roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Suspended, Changed = context.Now });
         return Decision.Commit;
     }
 
@@ -613,7 +630,7 @@ public sealed class ActivityGroup
         }
 
         var roots = context.Write(Roots);
-        roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Running });
+        roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Running, Changed = context.Now });
         return Decision.Commit;
     }
 

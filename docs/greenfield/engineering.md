@@ -28,3 +28,4 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Physical scene](spatial.md): metric pose, physical definitions, producer import, spatial queries, placement and measured limits (M059).
 - [Activity execution](activity-execution.md): activity authoring, continuation, waits, lifecycle, recovery, inspection, commands and measured limits (M061).
 - [Resolved terrain content](terrain-content.md): exchange v1, runtime consumption, static selection and measured limits (M062).
+- [Navigation and movement](navigation.md): exchange v2 domains, mesh queries, committed updates, movement, activity integration, commands and measured limits (M064).

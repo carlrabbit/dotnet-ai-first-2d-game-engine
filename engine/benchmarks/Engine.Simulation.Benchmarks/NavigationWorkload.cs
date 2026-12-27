@@ -1,0 +1,146 @@
+using System.Text.Json;
+using Engine.Navigation;
+
+namespace Engine.Simulation.Benchmarks;
+
+/// <summary>
+/// One walkable rectangle with one metre crates on a regular lattice where asked, and movers of 30 cm radius.
+/// </summary>
+internal sealed class NavigationWorkload
+{
+    public const int Radius = 30;
+
+    private readonly ComponentStore<SpatialBody> _bodies;
+    private readonly PhysicalCatalog _catalog;
+    private readonly Operation<NavigationQuery, RouteStatus> _find;
+    private (NavPoint From, NavPoint To) _ends;
+
+    public NavigationWorkload(int width, int depth, int regionSize = 3200)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"nav-bench-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            schemaVersion = 2,
+            definitions = Array.Empty<object>(),
+            placements = Array.Empty<object>(),
+            contexts = new[] { "ground" },
+            materials = Array.Empty<object>(),
+            restrictions = Array.Empty<object>(),
+            connections = Array.Empty<object>(),
+            navigationDomains = new[]
+            {
+                new
+                {
+                    id = "land",
+                    context = "ground",
+                    polygons = new[]
+                    {
+                        new
+                        {
+                            outer = new[] { new { x = 0, z = 0 }, new { x = width, z = 0 }, new { x = width, z = depth }, new { x = 0, z = depth } },
+                            holes = Array.Empty<object>(),
+                        },
+                    },
+                },
+            },
+        }));
+        var content = TerrainContent.Load(path);
+        File.Delete(path);
+
+        var block = GroundMask.Create(0.5, -1, -1, 2, 2, static (_, _) => true);
+        var small = GroundMask.Create(0.2, -1, -1, 2, 2, static (_, _) => true);
+        static PhysicalState State(GroundMask mask) =>
+            new("solid", 1, new LocalBox(new(-0.5, -0.5), new(0, 1), new(-0.5, -0.5)), [new RoleGeometry("ground", mask, new MeterRange(0, 1))]);
+        _catalog = new PhysicalCatalog(
+            ["ground"], [new PhysicalDefinition("crate", [State(block)]), new PhysicalDefinition("person", [State(small)])]);
+
+        var world = new SimulationWorld();
+        Clock = world.Coordinate();
+        _bodies = world.RegisterSpatial("bodies", _catalog);
+        Navigation = NavigationService.Compose(
+            world, content, _bodies, [new NavigationProfile { Name = "walker", Domains = ["land"], Radius = Radius, ObstructionRole = "ground" }], new NavigationOptions(regionSize));
+        Movement = MovementService.Compose(
+            Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150 }]);
+        Ground = content.Context("ground");
+        _find = Operation.Define<NavigationQuery, RouteStatus>(
+            "bench.find", Navigation.ReadAccess, (context, query) => Navigation.Find(context, 0, _ends.From, _ends.To, query));
+    }
+
+    public SimulationCoordinator Clock { get; }
+
+    public NavigationService Navigation { get; }
+
+    public MovementService Movement { get; }
+
+    public TerrainContextId Ground { get; }
+
+    public NavPoint At(int x, int z) => new(Ground, x, z);
+
+    public RouteStatus Find(NavPoint from, NavPoint to, NavigationQuery query)
+    {
+        _ends = (from, to);
+        return Clock.Execute(_find, query);
+    }
+
+    public EntityId Crate(int x, int z) => Clock.Setup(context =>
+    {
+        var id = context.CreateEntity();
+        context.Write(_bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, _catalog.Id("crate")));
+        context.Write(Navigation.Members).Add(id, Navigation.Structural(Ground));
+        return id;
+    });
+
+    public void Move(EntityId id, int x, int z) => Clock.Setup(context =>
+    {
+        context.Write(_bodies).Set(id, context.Read(_bodies).Get(id) with { Position = new WorldPosition(x, 0, z) });
+        return true;
+    });
+
+    /// <summary>Crates every <paramref name="spacing"/> centimetres, offset from the movers' lanes.</summary>
+    public int Crates(int width, int depth, int spacing)
+    {
+        var count = 0;
+        for (var z = spacing; z < depth; z += spacing)
+        {
+            for (var x = spacing; x < width; x += spacing)
+            {
+                Crate(x, z);
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Movers in rows 4 m apart both ways, all heading +Z: by held direction, or to a destination
+    /// <paramref name="distance"/> centimetres ahead.
+    /// </summary>
+    public void Movers(int count, bool destinations, int distance)
+    {
+        var columns = (int)Math.Ceiling(Math.Sqrt(count));
+        for (var i = 0; i < count; i++)
+        {
+            int x = 1_000 + (i % columns * 400), z = 1_000 + (i / columns * 400);
+            var actor = Clock.Setup(context =>
+            {
+                var id = context.CreateEntity();
+                context.Write(_bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, _catalog.Id("person")));
+                context.Write(Navigation.Members).Add(id, Navigation.Actor(Ground));
+                return id;
+            });
+            Clock.Execute(Movement.Acquire, new MovementAcquire(actor, 0));
+            var receipt = Clock.Execute(Movement.Current, actor);
+            if (destinations)
+            {
+                Clock.Execute(Movement.Destination, new MoveDestination(receipt, At(x, z + distance)));
+            }
+            else
+            {
+                Clock.Execute(Movement.Direction, new MoveDirection(receipt, 0, 1));
+            }
+        }
+    }
+
+    public void Tick() => Clock.AdvanceBy(SimulationDuration.FromMilliseconds(100));
+}

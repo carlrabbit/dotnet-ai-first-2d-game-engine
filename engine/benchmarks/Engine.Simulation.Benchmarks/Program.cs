@@ -13,6 +13,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*Capability*' --job short        definition lookup and composed restock
 //   activity-temporal                         warmed activity allocation and retention evidence
 //   --filter '*Activity*' --job short          activity step and branch progression
+//   navigation [--out file.json]              sparse and dense meshes, rebuild locality, 100/1000 movers
+//   --filter '*Navigation*' --job short        warmed route, reachability and movement batch
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -21,6 +23,11 @@ if (args.Length > 0 && args[0] == "sustained")
 if (args.Length > 0 && args[0] == "spatial")
 {
     return SpatialCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "navigation")
+{
+    return NavigationCharacterization.Run(args[1..]);
 }
 
 if (args.Length > 0 && args[0] == "temporal")

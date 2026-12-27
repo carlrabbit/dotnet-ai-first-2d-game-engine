@@ -158,6 +158,8 @@ Outside an atomic scope each changed write is its own commit and stays factual e
 
 `Add`, `Remove`, `CreateEntity` and `DestroyEntity` outside a scope each form an atomic commit of their own. `Setup` is one atomic scope and throws `setup.rejected` if an invariant refuses it. `Require` adds an invariant between executions and refuses one that existing values already violate.
 
+A store that feeds a derived structure with cross store invalidation (today [navigation](navigation.md#committed-updates)) is journaled on every write, takes no deferred bulk path, and admits a writer only with whole store claims on the other inputs.
+
 `Update` visits the claimed write ranges. A body exception or invariant violation stops the pass with earlier writes committed, unless an atomic scope surrounds it.
 
 ## Observation

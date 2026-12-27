@@ -9,6 +9,7 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
     private readonly List<Journal> _touched = [];
     private readonly List<(bool Created, EntityId Id)> _lifecycle = [];
     private readonly HashSet<EntityId> _createdHere = [];
+    private readonly List<CommitParticipant> _collected = [];
     private EntityId _lastCreated;
     private Journal?[] _journals = [];
     private string? _nestedRejection;
@@ -138,6 +139,20 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
             throw Fail("access.undeclared", $"'{Origin}' writes indexed store '{store.Name}' and must claim all of it.");
         }
 
+        if (write)
+        {
+            foreach (var participant in store.Participants)
+            {
+                foreach (var input in participant.Inputs)
+                {
+                    if (Access.Find(input) is not { } other || !CoversAll(other.Readable))
+                    {
+                        throw Fail("access.undeclared", $"'{Origin}' writes '{store.Name}' and must claim all of '{input.Name}' as well.");
+                    }
+                }
+            }
+        }
+
         return access;
     }
 
@@ -162,6 +177,41 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
     public Journal<T>? ActiveJournal<T>(Store<T> store)
         where T : unmanaged =>
         InAtomic && store.Id < _journals.Length && _journals[store.Id] is { Active: true } journal ? (Journal<T>)journal : null;
+
+    /// <summary>Whether this scope holds uncommitted changes of any of these stores.</summary>
+    public bool HasStaged(Store[] stores)
+    {
+        if (InAtomic)
+        {
+            foreach (var store in stores)
+            {
+                if (store.Id < _journals.Length && _journals[store.Id] is { Active: true, Count: > 0 })
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The journal of an input store, if this scope touched it.</summary>
+    public Journal? Touched(Store store) =>
+        store.Id < _journals.Length && _journals[store.Id] is { Active: true } journal ? journal : null;
+
+    /// <summary>The value of a key as of the start of the scope.</summary>
+    public bool TryBefore<T>(Store<T> store, int key, out EntityId owner, out T value)
+        where T : unmanaged
+    {
+        if (ActiveJournal(store) is { } journal && journal.TryBefore(key, out var present, out owner, out value))
+        {
+            return present;
+        }
+
+        var slot = store.SlotOf(key);
+        (owner, value) = slot < 0 ? default : (store.OwnerAt(slot), store.ValueRef(slot));
+        return slot >= 0;
+    }
 
     // Claims are merged, so full coverage is exactly one range.
     private static bool CoversAll(KeyRange[] ranges) => ranges.Length == 1 && ranges[0] == KeyRange.All;
@@ -491,6 +541,19 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
             return new CommitResult(CommitStatus.NoChange, 0, null);
         }
 
+        foreach (var participant in World.Participants)
+        {
+            foreach (var input in participant.Inputs)
+            {
+                if (Touched(input) is not null)
+                {
+                    participant.Collect(this);
+                    _collected.Add(participant);
+                    break;
+                }
+            }
+        }
+
         Matched.Clear();
         foreach (var journal in _touched)
         {
@@ -502,6 +565,11 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         foreach (var journal in _touched)
         {
             journal.Publish();
+        }
+
+        foreach (var participant in _collected)
+        {
+            participant.Publish();
         }
 
         if (_lifecycle.Count != 0)
@@ -553,6 +621,7 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         }
 
         _touched.Clear();
+        _collected.Clear();
         _lifecycle.Clear();
         _createdHere.Clear();
         Pending.Clear();

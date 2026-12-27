@@ -1,7 +1,7 @@
 # Milestone — Navigation and movement
 
 **ID:** M064
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Goal

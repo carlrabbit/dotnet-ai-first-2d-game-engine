@@ -69,6 +69,8 @@ public sealed class SimulationWorld
 
     internal Store[] ComponentStores { get; private set; } = [];
 
+    internal CommitParticipant[] Participants { get; private set; } = [];
+
     internal MutationSubscription[] LifecycleObservers { get; private set; } = [];
 
     public ComponentStore<T> RegisterComponent<T>(string name)
@@ -92,6 +94,25 @@ public sealed class SimulationWorld
         ArgumentNullException.ThrowIfNull(layout);
         return Register(name, id => new DenseStore<TAddress, T>(this, id, name, layout, in initial));
     }
+
+    /// <summary>Attaches derived state to the commit boundary of its input stores, for the life of the world.</summary>
+    internal void Participate(CommitParticipant participant) => Quiescent(() =>
+    {
+        foreach (var input in participant.Inputs)
+        {
+            if (input.World != this || !input.HasMembership)
+            {
+                throw new SimulationException("world.mismatch", $"'{input.Name}' is not a component store of this world.");
+            }
+        }
+
+        foreach (var input in participant.Inputs)
+        {
+            input.Participants = [.. input.Participants, participant];
+        }
+
+        Participants = [.. Participants, participant];
+    });
 
     /// <summary>
     /// Makes a coordinator the only clock authority of this world, for good. Configure it before gameplay:

@@ -2,5 +2,6 @@
   <!-- Headless authoritative simulation core. No SDL, multimedia or legacy references. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Engine.Simulation.Tests" />
+    <InternalsVisibleTo Include="Engine.Navigation" />
   </ItemGroup>
 </Project>

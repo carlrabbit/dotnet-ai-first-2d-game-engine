@@ -41,8 +41,11 @@ public abstract class Store
 
     internal abstract bool HasMembership { get; }
 
-    /// <summary>Indexed stores are written only under a claim covering every key.</summary>
-    internal virtual bool IsIndexed => false;
+    /// <summary>Indexed stores and derived-state inputs are written only under a claim covering every key.</summary>
+    internal virtual bool IsIndexed => Participants.Length != 0;
+
+    /// <summary>Replaced, never mutated, and only under exclusive access.</summary>
+    internal CommitParticipant[] Participants { get; set; } = [];
 
     internal virtual bool AllowsStructure => HasMembership;
 
@@ -93,7 +96,7 @@ public abstract class Store<T> : Store
     /// <summary>Set at registration only, by engine stores with derived state.</summary>
     internal IStoreIndex<T>? Index { get; set; }
 
-    internal override bool IsIndexed => Index is not null;
+    internal override bool IsIndexed => Index is not null || Participants.Length != 0;
 
     /// <summary>Adds an invariant. Existing values must already satisfy it.</summary>
     public void Require(string reason, Invariant<T> invariant)
@@ -180,8 +183,8 @@ public abstract class Store<T> : Store
             return WriteStatus.Staged;
         }
 
-        // An index is maintained at the commit boundary of atomic scopes, so an immediate write is one.
-        if (Index is not null)
+        // Derived state is maintained at the commit boundary of atomic scopes, so an immediate write is one.
+        if (IsIndexed)
         {
             var commit = frame.Atomic((Store: this, Frame: frame, Slot: slot, Key: key, Value: value), static (_, s) =>
             {

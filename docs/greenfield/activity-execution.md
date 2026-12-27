@@ -82,6 +82,8 @@ Node ids are structural paths such as `lab.work/0.holding/body/2.lab.poison`. Th
 
 ## Lifecycle
 
+A root records the instant of its last start, suspension, resumption or end (`ActivityRoot.Changed`). `ActivityGroup.RootClaim` and `TryReadRoot` let a domain operation gate on an actor's run; [movement](navigation.md#movement) does. An actor's run counter refuses to wrap (`activity.runs-exhausted`).
+
 One root activity per actor across all groups. `Start` is `{group}.start.{activity}` and refuses `activity.busy` while another is running, suspended or ending.
 
 ```text

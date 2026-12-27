@@ -1,0 +1,295 @@
+using Engine.Gameplay;
+using Engine.Gameplay.Activities;
+using Engine.Simulation;
+
+namespace Engine.Navigation;
+
+public sealed partial class MovementService
+{
+    /// <summary>
+    /// Takes control of an actor and returns through <see cref="Current"/> a new receipt. Another live owner
+    /// is refused; the same owner again retires its previous receipt.
+    /// </summary>
+    public Operation<MovementAcquire, CommitResult> Acquire { get; private set; } = null!;
+
+    /// <summary>Moves along a direction; a zero vector stops.</summary>
+    public Operation<MoveDirection, CommitResult> Direction { get; private set; } = null!;
+
+    public Operation<MoveDestination, CommitResult> Destination { get; private set; } = null!;
+
+    /// <summary>Ends the request's progression, keeping control.</summary>
+    public Operation<MovementReceipt, CommitResult> Cancel { get; private set; } = null!;
+
+    /// <summary>Gives control up. A receipt that is no longer current releases nothing and succeeds.</summary>
+    public Operation<MovementReceipt, CommitResult> Release { get; private set; } = null!;
+
+    /// <summary>The actor's current receipt; token zero when nothing controls it.</summary>
+    public Operation<EntityId, MovementReceipt> Current { get; private set; } = null!;
+
+    public Operation<MovementReceipt, MovementState> Inspect { get; private set; } = null!;
+
+    /// <summary>Commits the exit pose, context and route progress of a pending transition, after revalidation.</summary>
+    public Operation<TransitionCompletion, CommitResult> CompleteTransition { get; private set; } = null!;
+
+    public Operation<TransitionRefusal, CommitResult> RefuseTransition { get; private set; } = null!;
+
+    /// <summary>Everything an operation composing the control operations declares.</summary>
+    public AccessSet ControlAccess { get; private set; } = null!;
+
+    private void DefineOperations()
+    {
+        var roots = _groups.Select(g => g.RootClaim).ToArray();
+        ControlAccess = AccessSet.Of([Access.Write(Movers), Access.Structure(Movers), Access.Read(_bodies), .. roots]);
+        var read = AccessSet.Of([Access.Read(Movers), .. roots]);
+        var transition = AccessSet.Union(
+            AccessSet.Of([Access.Write(Movers), Access.Write(_bodies), Access.Write(_navigation.Members), .. roots]),
+            _navigation.ReadAccess);
+
+        Acquire = Composed.Atomic<MovementAcquire>("movement.acquire", ControlAccess, (context, args) =>
+            TryAcquire(context, args.Actor, args.Policy, MovementOwner.Direct(args.Tag)));
+        Direction = Composed.Atomic<MoveDirection>("movement.direction", ControlAccess, (context, args) =>
+        {
+            var length = Math.Sqrt((args.X * args.X) + (args.Z * args.Z));
+            if (!double.IsFinite(length))
+            {
+                return Decision.Reject(MovementRejection.Invalid);
+            }
+
+            var still = length == 0;
+            return Change(context, args.Receipt, (mover, now) => Started(mover, now) with
+            {
+                Intent = still ? MovementIntent.None : MovementIntent.Direction,
+                Status = still ? MovementStatus.Idle : MovementStatus.Active,
+                DirectionX = still ? 0 : args.X / length,
+                DirectionZ = still ? 0 : args.Z / length,
+
+                // A new intent keeps no residue of the old one.
+                FractionX = 0,
+                FractionZ = 0,
+            });
+        });
+        Destination = Composed.Atomic<MoveDestination>("movement.destination", ControlAccess, (context, args) =>
+            Change(context, args.Receipt, (mover, now) => Started(mover, now) with
+            {
+                Intent = MovementIntent.Destination,
+                Status = MovementStatus.Active,
+                Goal = args.Goal,
+                FractionX = 0,
+                FractionZ = 0,
+            }));
+        Cancel = Composed.Atomic<MovementReceipt>("movement.cancel", ControlAccess, (context, receipt) =>
+        {
+            var result = Change(context, receipt, (mover, now) => Started(mover, now) with
+            {
+                Intent = MovementIntent.None,
+                Status = MovementStatus.Cancelled,
+                Terminal = true,
+                FractionX = 0,
+                FractionZ = 0,
+            });
+            Retire(receipt.Actor);
+            return result;
+        });
+        Release = Composed.Atomic<MovementReceipt>("movement.release", ControlAccess, (context, receipt) =>
+        {
+            if (context.IsAlive(receipt.Actor) && context.Read(Movers).TryGet(receipt.Actor, out var mover) && mover.Token == receipt.Token)
+            {
+                Drop(context, receipt.Actor, in mover);
+            }
+
+            return Decision.Commit;
+        });
+        Current = Operation.Define<EntityId, MovementReceipt>("movement.current", read, (context, actor) =>
+            new MovementReceipt(
+                actor,
+                context.Read(Movers).TryGet(actor, out var mover) && mover.Status != MovementStatus.Released ? mover.Token : 0));
+        Inspect = Operation.Define<MovementReceipt, MovementState>("movement.inspect", read, (context, receipt) =>
+            context.Read(Movers).TryGet(receipt.Actor, out var mover) && mover.Token == receipt.Token && mover.Status != MovementStatus.Released
+                ? new MovementState(mover.Status, mover.Reason, mover.Terminal, mover.Intent, mover.Connection, mover.Transition)
+                : new MovementState(MovementStatus.Superseded, MovementReason.None, true, MovementIntent.None, -1, 0));
+        CompleteTransition = Operation.Define<TransitionCompletion, CommitResult>("movement.complete-transition", transition, Complete);
+        RefuseTransition = Composed.Atomic<TransitionRefusal>("movement.refuse-transition", ControlAccess, (context, args) =>
+        {
+            if (Pending(context, args.Receipt, args.Transition, out var mover, out _) is { } reason)
+            {
+                return Decision.Reject(reason);
+            }
+
+            // A retry asks again from the entry under a new transition number.
+            context.Write(Movers).Set(args.Receipt.Actor, args.Retry
+                ? mover with { Transition = mover.Transition + 1, Since = context.Now }
+                : mover with
+                {
+                    Intent = MovementIntent.None,
+                    Status = MovementStatus.Failed,
+                    Reason = MovementReason.TransitionRefused,
+                    Terminal = true,
+                    Connection = -1,
+                    Since = context.Now,
+                });
+            return Decision.Commit;
+        });
+    }
+
+    private static Mover Started(in Mover mover, SimulationInstant now) => mover with
+    {
+        Reason = MovementReason.None,
+        Terminal = false,
+        Blocked = 0,
+        Route = 0,
+        Waypoint = 0,
+        Connection = -1,
+        Since = now,
+    };
+
+    private Decision Change(SimContext context, MovementReceipt receipt, Func<Mover, SimulationInstant, Mover> change)
+    {
+        if (!context.IsAlive(receipt.Actor) || !context.Read(Movers).TryGet(receipt.Actor, out var mover) ||
+            mover.Token != receipt.Token || mover.Status == MovementStatus.Released || !Alive(context, receipt.Actor, mover.Owner))
+        {
+            return Decision.Reject(MovementRejection.Stale);
+        }
+
+        context.Write(Movers).Set(receipt.Actor, change(mover, context.Now));
+        return Decision.Commit;
+    }
+
+    private Decision TryAcquire(SimContext context, EntityId actor, int policy, MovementOwner owner)
+    {
+        if (!context.IsAlive(actor) || !context.Read(_bodies).Has(actor))
+        {
+            return Decision.Reject(MovementRejection.NoActor);
+        }
+
+        if ((uint)policy >= (uint)_policies.Length)
+        {
+            return Decision.Reject(MovementRejection.Invalid);
+        }
+
+        var movers = context.Write(Movers);
+        var had = movers.TryGet(actor, out var old);
+        if (had && old.Status != MovementStatus.Released && old.Owner != owner && Alive(context, actor, old.Owner))
+        {
+            return Decision.Reject(MovementRejection.Owned);
+        }
+
+        var mover = new Mover
+        {
+            Owner = owner,
+            Token = old.Token + 1,
+            Transition = old.Transition,
+            Policy = policy,
+            Status = MovementStatus.Idle,
+            Connection = -1,
+            Since = context.Now,
+        };
+        if (had)
+        {
+            movers.Set(actor, mover);
+        }
+        else
+        {
+            movers.Add(actor, mover);
+        }
+
+        Retire(actor);
+        return Decision.Commit;
+    }
+
+    /// <summary>The record stays, so that token and transition numbers are never used again.</summary>
+    private void Drop(SimContext context, EntityId actor, in Mover mover)
+    {
+        context.Write(Movers).Set(actor, new Mover
+        {
+            Token = mover.Token,
+            Transition = mover.Transition,
+            Policy = mover.Policy,
+            Status = MovementStatus.Released,
+            Connection = -1,
+        });
+        Retire(actor);
+    }
+
+    private string? Pending(SimContext context, MovementReceipt receipt, long transition, out Mover mover, out SimulationInstant changed)
+    {
+        (mover, changed) = (default, default);
+        if (!context.IsAlive(receipt.Actor) || !context.Read(Movers).TryGet(receipt.Actor, out mover) ||
+            mover.Token != receipt.Token || mover.Status == MovementStatus.Released)
+        {
+            return MovementRejection.Stale;
+        }
+
+        if (!Running(context, receipt.Actor, mover.Owner, out changed))
+        {
+            return MovementRejection.NotRunning;
+        }
+
+        return mover.Status != MovementStatus.AwaitingTransition || mover.Transition != transition ? MovementRejection.NotAwaiting : null;
+    }
+
+    private CommitResult Complete(SimContext context, TransitionCompletion args)
+    {
+        var actor = args.Receipt.Actor;
+        var reason = Pending(context, args.Receipt, args.Transition, out var mover, out _);
+        SpatialBody body = default;
+        NavigationBody member = default;
+        TerrainConnection connection = default;
+        TerrainEndpoint exit = default;
+        if (reason is null)
+        {
+            var policy = _policies[mover.Policy];
+            connection = _navigation.Content.Connections[mover.Connection];
+            body = context.Read(_bodies).Get(actor);
+            var found = context.Read(_navigation.Members).TryGet(actor, out member);
+
+            // The actor must still stand at an end of the connection, in that end's context.
+            var forward = found && At(body, member, connection.From);
+            var backward = found && connection.Bidirectional && At(body, member, connection.To);
+            exit = forward ? connection.To : connection.From;
+            if (!forward && !backward)
+            {
+                reason = MovementRejection.Moved;
+            }
+            else if (!_navigation.Permits(policy.Profile, mover.Connection) ||
+                !_navigation.IsClear(context, policy.Profile, exit.Context, exit.Position.X, exit.Position.Z, exit.Position.X, exit.Position.Z))
+            {
+                reason = MovementRejection.ExitInvalid;
+            }
+            else if (Occupied(context, actor, policy, exit.Context, exit.Position.X, exit.Position.Z))
+            {
+                reason = MovementRejection.ExitOccupied;
+            }
+        }
+
+        // Rejecting inside a scope dooms an enclosing one as any refused command does.
+        return context.Atomic((Service: this, args, mover, body, exit, reason), static (scope, s) =>
+        {
+            if (s.reason is not null)
+            {
+                return Decision.Reject(s.reason);
+            }
+
+            var (service, actor) = (s.Service, s.args.Receipt.Actor);
+            var position = s.body.Position;
+            scope.Write(service._bodies).Set(actor, s.body with
+            {
+                Position = new WorldPosition(s.exit.Position.X, s.args.Y ?? position.Y, s.exit.Position.Z),
+            });
+            scope.Write(service._navigation.Members).Set(actor, service._navigation.Actor(s.exit.Context));
+            scope.Write(service.Movers).Set(actor, s.mover with
+            {
+                Status = MovementStatus.Active,
+                Reason = MovementReason.None,
+                Connection = -1,
+                Waypoint = s.mover.Waypoint + 1,
+                FractionX = 0,
+                FractionZ = 0,
+                Since = scope.Now,
+            });
+            return Decision.Commit;
+        });
+
+        static bool At(in SpatialBody body, in NavigationBody member, in TerrainEndpoint end) =>
+            member.Contexts == 1UL << (end.Context.Value - 1) && body.Position.X == end.Position.X && body.Position.Z == end.Position.Z;
+    }
+}

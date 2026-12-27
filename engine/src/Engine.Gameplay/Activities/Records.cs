@@ -52,6 +52,7 @@ public enum BranchPhase
 /// <param name="Tickets">Never reused wait identities, kept across restarts.</param>
 /// <param name="Acquisitions">Orders held obligations; they are released in reverse.</param>
 /// <param name="Run">How many activities this actor started in this group.</param>
+/// <param name="Changed">The instant of the last start, suspension, resumption or ending.</param>
 public readonly record struct ActivityRoot(
     int Activity,
     ActivityStatus Status,
@@ -62,7 +63,8 @@ public readonly record struct ActivityRoot(
     RequestHandle Cleanup,
     long Tickets,
     long Acquisitions,
-    uint Run);
+    uint Run,
+    SimulationInstant Changed);
 
 /// <summary>Position and wait of one statically assigned branch.</summary>
 /// <param name="Node">Index into the graph's node table.</param>
@@ -121,6 +123,7 @@ public static class ActivityRejection
     public const string NotRecoverable = "activity.not-recoverable";
     public const string Faulted = "activity.fault-unacknowledged";
     public const string Stale = "activity.stale";
+    public const string Exhausted = "activity.runs-exhausted";
     public const string Nested = "activity.nested-progression";
     public const string NegativeDuration = "activity.negative-duration";
 }

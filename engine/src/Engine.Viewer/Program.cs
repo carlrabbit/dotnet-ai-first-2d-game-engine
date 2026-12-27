@@ -16,6 +16,7 @@ const string Usage = """
       window  --scene NAME [--frames N] [--out DIR]  interactive window
                                                NAME: overhead oblique rain smoke yard-overhead yard-oblique
                                                      terrain-overhead terrain-oblique
+                                                     navigation-overhead navigation-oblique
       present-check [--out FILE]                 on-screen color of a mixed frame
       input-smoke --out FILE                     native window-message input check
       audio-smoke [--out FILE]                   default playback device check
@@ -104,7 +105,9 @@ int Render(bool interactive)
     var packages = Option("--packages", string.Empty);
     var scene = name.StartsWith("yard", StringComparison.Ordinal)
         ? PhysicalScene.Demo(name, packages.Length > 0 ? packages : PhysicalScene.FindFixtures())
-        : name.StartsWith("terrain", StringComparison.Ordinal)
+        : name.StartsWith("navigation", StringComparison.Ordinal)
+            ? NavigationDemo.Demo(name, packages.Length > 0 ? packages : TerrainDemo.FindFixtures())
+            : name.StartsWith("terrain", StringComparison.Ordinal)
             ? TerrainDemo.Demo(name, packages.Length > 0 ? packages : TerrainDemo.FindFixtures())
             : DemoScenes.Load(name, packages.Length > 0 ? packages : DemoScenes.FindPackages());
     var output = options.GetValueOrDefault("--out");
