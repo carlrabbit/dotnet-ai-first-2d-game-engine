@@ -102,8 +102,10 @@ public sealed class FarmSynthesis
     public FarmSynthesis(
         SimulationCoordinator clock,
         DefinitionCatalog<ResourceDefinition> resources,
-        DefinitionCatalog<RecipeDefinition> recipes)
+        DefinitionCatalog<RecipeDefinition> recipes,
+        SynthesisReceipts? receipts = null)
     {
+        _receipts = receipts;
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(recipes);
@@ -160,14 +162,16 @@ public sealed class FarmSynthesis
             StartBody);
         Cancel = Composed.Atomic<EntityId>(
             "synthesis.cancel",
-            AccessSet.Of(Access.Write(Synthesizers), Access.Structure(Completions)),
+            AccessSet.Union(AccessSet.Of(Access.Write(Synthesizers), Access.Structure(Completions)), receipts?.Access ?? AccessSet.None),
             CancelBody);
         Complete = Composed.Atomic<EntityId>(
             "synthesis.complete",
-            AccessSet.Union(ProduceProduct.Access, AccessSet.Of(Access.Write(Synthesizers))),
+            AccessSet.Union(ProduceProduct.Access, AccessSet.Of(Access.Write(Synthesizers)), receipts?.Access ?? AccessSet.None),
             CompleteBody);
         clock.Handle(Completions, Complete);
     }
+
+    private readonly SynthesisReceipts? _receipts;
 
     public DefinitionCatalog<ResourceDefinition> Resources { get; }
 
@@ -398,6 +402,7 @@ public sealed class FarmSynthesis
 
         // False when the completion was already dispatched: clearing Pending then makes it stale.
         context.Write(Completions).Cancel(state.Pending);
+        _receipts?.Finished(context, id, state.Pending, SynthesisOutcome.Cancelled);
         synthesizers.Set(id, state with { Pending = default, Last = SynthesisOutcome.Cancelled });
         return Decision.Commit;
     }
@@ -427,6 +432,7 @@ public sealed class FarmSynthesis
         }
 
         // A blocked output is a normal end of the run: the cleanup must commit.
+        _receipts?.Finished(context, id, state.Pending, outcome);
         synthesizers.Set(id, state with
         {
             Pending = default,
