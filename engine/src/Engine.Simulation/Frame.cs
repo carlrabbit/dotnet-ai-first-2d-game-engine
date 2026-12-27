@@ -213,6 +213,26 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         return slot >= 0;
     }
 
+    /// <summary>The journal of a store this scope has touched, of whatever kind.</summary>
+    public Journal? ActiveJournalOf(Store store) =>
+        InAtomic && store.Id < _journals.Length && _journals[store.Id] is { Active: true } journal ? journal : null;
+
+    public RelationshipJournal<TSource, TTarget, TValue> RelationshipJournalFor<TSource, TTarget, TValue>(
+        RelationshipStore<TSource, TTarget, TValue> store)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget>
+        where TValue : unmanaged
+    {
+        if (store.Id >= _journals.Length)
+        {
+            Array.Resize(ref _journals, store.Id + 8);
+        }
+
+        var journal = (RelationshipJournal<TSource, TTarget, TValue>)(_journals[store.Id] ??= store.CreateJournal());
+        Activate(journal);
+        return journal;
+    }
+
     // Claims are merged, so full coverage is exactly one range.
     private static bool CoversAll(KeyRange[] ranges) => ranges.Length == 1 && ranges[0] == KeyRange.All;
 
@@ -304,7 +324,7 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
             return true;
         }
 
-        foreach (var store in World.ComponentStores)
+        foreach (var store in World.EntityStores)
         {
             store.RemoveFor(this, id);
         }

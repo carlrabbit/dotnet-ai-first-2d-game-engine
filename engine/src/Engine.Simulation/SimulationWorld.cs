@@ -67,7 +67,8 @@ public sealed class SimulationWorld
 
     internal EntityTable Entities { get; }
 
-    internal Store[] ComponentStores { get; private set; } = [];
+    /// <summary>Stores that entity destruction can change.</summary>
+    internal Store[] EntityStores { get; private set; } = [];
 
     internal CommitParticipant[] Participants { get; private set; } = [];
 
@@ -113,6 +114,18 @@ public sealed class SimulationWorld
 
         Participants = [.. Participants, participant];
     });
+
+    /// <summary>
+    /// A store of sparse directed associations, at most one value per pair. An <see cref="EntityId"/> endpoint
+    /// is <see cref="EndpointPolicy.Live"/> or <see cref="EndpointPolicy.Historical"/>, any other one
+    /// <see cref="EndpointPolicy.Domain"/>.
+    /// </summary>
+    public RelationshipStore<TSource, TTarget, TValue> RegisterRelationship<TSource, TTarget, TValue>(
+        string name, EndpointPolicy source, EndpointPolicy target)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget>
+        where TValue : unmanaged =>
+        Register(name, id => new RelationshipStore<TSource, TTarget, TValue>(this, id, name, source, target));
 
     /// <summary>
     /// Makes a coordinator the only clock authority of this world, for good. Configure it before gameplay:
@@ -504,9 +517,9 @@ public sealed class SimulationWorld
 
             store = create(_stores.Count);
             _stores.Add(store);
-            if (store.HasMembership)
+            if (store.FollowsEntities)
             {
-                ComponentStores = [.. ComponentStores, store];
+                EntityStores = [.. EntityStores, store];
             }
 
             Wire();

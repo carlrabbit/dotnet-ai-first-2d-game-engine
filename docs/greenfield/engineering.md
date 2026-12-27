@@ -30,3 +30,4 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Resolved terrain content](terrain-content.md): exchange v1, runtime consumption, static selection and measured limits (M062).
 - [Navigation and movement](navigation.md): exchange v2 domains, mesh queries, committed updates, movement, activity integration, commands and measured limits (M064).
 - [Needs and motivational state](needs.md): need authoring, progression, satisfaction, estimates, commands and measured limits (M065).
+- [Relationship storage](relationships.md): directed pair storage, endpoint policies, access, evidence, commands and measured limits (M066).
