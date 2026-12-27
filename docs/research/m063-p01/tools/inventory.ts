@@ -28,6 +28,8 @@ for (const meta of walk(dataPath("docs")).filter((f) => f.endsWith(".meta.json")
   const m = readJson(meta), file = meta.replace(/\.meta\.json$/, "");
   out.push(`| ${file.slice(dataPath().length + 1).replace(/\\/g, "/")} | ${m.url} | ${(statSync(file).size / 1024).toFixed(0)} | ${m.retrieved} |`);
 }
+const nrcs = lock["nrcs/ssurgo_hi"];
+if (nrcs) out.push(`| ${nrcs.file} | ${nrcs.page} | ${(nrcs.bytes / 1024).toFixed(0)} | ${nrcs.retrieved} |`);
 const plan = lock["owner/community_plan"];
 if (plan) out.push(`| ${plan.file} | supplied by the owner (${plan.suppliedAs}) | ${(plan.bytes / 1024).toFixed(0)} | ${plan.retrieved} |`);
 out.push("", "## Sizes", "");

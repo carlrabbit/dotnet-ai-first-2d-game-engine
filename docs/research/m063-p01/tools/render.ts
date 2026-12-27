@@ -166,8 +166,32 @@ const maps: Record<string, () => void> = {
       { heading: "LSB overall productivity (A best)" }, ...themeLegend("lsb"), { label: "Not rated (urban and other)", hatch: true },
       { heading: "Overlays" }, { label: "NRCS soil map-unit boundary", line: "#5a4634" }, { label: "ALISH 'Unique' agricultural land", line: "#6b2fa0" },
       { note: "No A or B land on the island: C 4.9%, D 22.6%, E 69.1%." },
-      { heading: "Missing" }, { note: "Soil names, properties and NRCS interpretations are NOT shown: NRCS data hosts were still unreachable at the follow-up. Letter codes are map-unit symbols; their meaning is not inferred. 58 units, joined by MUKEY when tools/soils.ts can run." },
+      { heading: "Soil units" }, { note: "Letter codes are NRCS map-unit symbols. Names and properties: review/data/soil_mapunits.csv; see maps 11 and 12." },
     ], "NRCS gSSURGO via State GIS; Land Study Bureau 1965-72; ALISH 1977");
+  },
+
+  "11-soil-surface-texture": () => {
+    const m = view();
+    themed(m, "soil_texture");
+    m.polygons(geoms("soils"), 'fill="none" stroke="#3d3128" stroke-width="0.5" stroke-opacity="0.6"');
+    m.lines(geoms("roads"), 'stroke="#222" stroke-width="0.8" stroke-opacity="0.5"');
+    outline(m);
+    single("11-soil-surface-texture", "Lānaʻi — soils: surface texture", "Texture of the top horizon of each map unit's largest component; minor components are not shown", m, [
+      { heading: "Surface texture" }, ...themeLegend("soil_texture"),
+      { note: "NRCS SSURGO survey area HI970 version 21, published 2026-10-01, mapped at 1:24,000. Representative values for planning, not a site investigation." },
+    ], "NRCS SSURGO 2026-10-01; soil polygons from State GIS; county roads");
+  },
+
+  "12-soil-capability": () => {
+    const m = view();
+    themed(m, "soil_capability");
+    m.polygons(geoms("soils"), 'fill="none" stroke="#3d3128" stroke-width="0.5" stroke-opacity="0.6"');
+    m.lines(geoms("roads"), 'stroke="#222" stroke-width="0.8" stroke-opacity="0.5"');
+    outline(m);
+    single("12-soil-capability", "Lānaʻi — soils: agricultural limitation", "NRCS non-irrigated land capability class of each map unit (dominant condition)", m, [
+      { heading: "Capability class" }, ...themeLegend("soil_capability"),
+      { note: "NRCS SSURGO survey area HI970 version 21, published 2026-10-01, mapped at 1:24,000. Representative values for planning, not a site investigation." },
+    ], "NRCS SSURGO 2026-10-01; soil polygons from State GIS; county roads");
   },
 
   "05-climate-water": () => {

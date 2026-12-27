@@ -196,6 +196,33 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 | Evergreen forest land | 59.09 | 16.2 |
 | not mapped by this source | 1.15 | 0.3 |
 
+## NRCS surface texture, dominant component — SSURGO published 2026-10-01
+
+| class | km² | % of island |
+|---|---:|---:|
+| Clay | 14.77 | 4.0 |
+| Silty clay | 82.47 | 22.6 |
+| Silty clay loam | 94.14 | 25.8 |
+| Clay loam | 0.94 | 0.3 |
+| Sand or sandy loam | 6.83 | 1.9 |
+| Very or extremely stony | 140.29 | 38.4 |
+| Bedrock | 25.61 | 7.0 |
+| Muck | 0.06 | 0.0 |
+| No horizon data | 0.00 | 0.0 |
+| outside soil survey | 0.30 | 0.1 |
+
+## NRCS non-irrigated land capability class (map unit) — SSURGO published 2026-10-01
+
+| class | km² | % of island |
+|---|---:|---:|
+| 3 severe limitations | 72.04 | 19.7 |
+| 4 very severe limitations | 59.65 | 16.3 |
+| 6 generally unsuited to cultivation | 6.03 | 1.7 |
+| 7 unsuited; grazing and similar | 191.44 | 52.4 |
+| 8 no commercial plant production | 35.94 | 9.8 |
+| Not classified | 0.00 | 0.0 |
+| outside soil survey | 0.30 | 0.1 |
+
 ## Elevation band × moisture zone
 
 | elevation | Arid | Very Dry | Moderately Dry | Seasonal Mesic | Moist Mesic | Moderately Wet | Very Wet | not mapped by this source |

@@ -70,6 +70,7 @@ State GIS layers: Lānaʻi envelope query in EPSG:3750. Full URL, checksum, attr
 | docs/metadata/pineapple_historical.pdf | https://files.hawaii.gov/dbedt/op/gis/data/pineapple_historical.pdf | 111 | 2026-12-27 |
 | docs/metadata/soils.pdf | https://files.hawaii.gov/dbedt/op/gis/data/soils.pdf | 135 | 2026-12-27 |
 | docs/metadata/veg.pdf | https://files.hawaii.gov/dbedt/op/gis/data/veg.pdf | 97 | 2026-12-27 |
+| soil/ssurgo_hi/archive/SQLite_SSURGO_HI.7z | https://nrcs.app.box.com/v/soils/file/2517014764730 | 44167 | 2026-12-27 |
 | docs/community-plan/LanaiCP_Bill4Ordinance_202508191929081650.pdf | supplied by the owner (owner's Drive Transfer folder, LanaiCP_Bill4Ordinance_202508191929081650.pdf) | 17371 | 2026-12-27 |
 
 ## Sizes
@@ -77,5 +78,5 @@ State GIS layers: Lānaʻi envelope query in EPSG:3750. Full URL, checksum, attr
 - local `vector/`: 67.0 MB (not in Git)
 - local `raster/`: 16.4 MB (not in Git)
 - local `docs/`: 154.1 MB (not in Git)
-- local `maps/`: 24.8 MB (not in Git)
-- committed `review/`: 18.2 MB
+- local `maps/`: 31.4 MB (not in Git)
+- committed `review/`: 22.4 MB

@@ -1,4 +1,7 @@
 // The single place where source attributes become map classes. Labels follow the service renderers / metadata.
+import { existsSync } from "node:fs";
+import { dataPath, readJson } from "./lib/store.ts";
+
 export type Theme = { id: string; layer: string; title: string; dated: string; classes: [label: string, color: string][]; classOf: (p: Record<string, any>) => string | null; blank?: string };
 
 const byMap = (field: string, map: Record<string, string>) => (p: Record<string, any>) => map[String(p[field])] ?? null;
@@ -29,6 +32,17 @@ export const THEMES: Theme[] = [
   { id: "cah_habitat", layer: "cah_habitat", title: "Carbon Assessment habitat status", dated: "v3.4, September 2014", classes: cahHabitat, classOf: same("description", cahHabitat) },
   { id: "lulc1976", layer: "lulc1976", title: "USGS land use / land cover", dated: "1976", classes: lulc.map(([, l, c]): [string, string] => [l, c]), classOf: byMap("landcover", Object.fromEntries(lulc.map(([k, l]) => [k, l]))) },
 ];
+
+// NRCS attributes by MUKEY, written by soils.ts. Dominant component only for texture; map-unit aggregate for capability.
+const soilRows = new Map<string, Record<string, any>>(
+  existsSync(dataPath("soil", "mapunit_table.json")) ? readJson(dataPath("soil", "mapunit_table.json")).table.map((r: any) => [r.mukey, r]) : [],
+);
+const textureClass = (t: string | undefined) =>
+  !t ? "No horizon data" : /stony silty/i.test(t) ? "Very or extremely stony" : /bedrock/i.test(t) ? "Bedrock" : /sand/i.test(t) ? "Sand or sandy loam" : /muck/i.test(t) ? "Muck" : /gravelly clay|^clay$/i.test(t) ? "Clay" : t;
+THEMES.push(
+  { id: "soil_texture", blank: "outside soil survey", layer: "soils", title: "NRCS surface texture, dominant component", dated: "SSURGO published 2026-10-01", classes: [["Clay", "#8c4a32"], ["Silty clay", "#c47f4e"], ["Silty clay loam", "#e3b779"], ["Clay loam", "#efd9a7"], ["Sand or sandy loam", "#f2e65c"], ["Very or extremely stony", "#8f8f8f"], ["Bedrock", "#4f4a46"], ["Muck", "#3f7f5f"], ["No horizon data", "#d9cfe3"]], classOf: (p) => (soilRows.has(String(p.mukey)) ? textureClass(soilRows.get(String(p.mukey))!.surf_texture) : null) },
+  { id: "soil_capability", blank: "outside soil survey", layer: "soils", title: "NRCS non-irrigated land capability class (map unit)", dated: "SSURGO published 2026-10-01", classes: [["3 severe limitations", "#8fbf5a"], ["4 very severe limitations", "#e3d36a"], ["6 generally unsuited to cultivation", "#e0a050"], ["7 unsuited; grazing and similar", "#bf6a3c"], ["8 no commercial plant production", "#7a3f35"], ["Not classified", "#c9c9c9"]], classOf: (p) => { const c = soilRows.get(String(p.mukey))?.mu_capability_nonirrigated; return !soilRows.has(String(p.mukey)) ? null : ({ "3": "3 severe limitations", "4": "4 very severe limitations", "6": "6 generally unsuited to cultivation", "7": "7 unsuited; grazing and similar", "8": "8 no commercial plant production" } as Record<string, string>)[c] ?? "Not classified"; } },
+);
 
 export const ELEVATION_BANDS: [label: string, upTo: number, color: string][] = [
   ["0-50 m", 50, "#cfe0b4"], ["50-200 m", 200, "#e4e2ad"], ["200-400 m", 400, "#e6cf8f"], ["400-600 m", 600, "#d4ab72"], ["600-800 m", 800, "#b7875f"], [">800 m", Infinity, "#8f6a55"],

@@ -2,6 +2,8 @@
 
 Non-authoritative planning research, executed 2026-12-27 for [M063](../../milestones/MILESTONE-063-geography-bench.md) P01. It does not implement the Geography Bench, and M063 stays `draft`.
 
+**Soil correction (2026-12-27):** the remaining soil gap was closed from the official NRCS Box distribution.
+
 **Follow-up (2026-12-27):** the targeted gaps from review of `eefefeb` were worked: the owner-supplied Community Plan, island-wide land cover, soil attributes and the reporting corrections. Sections below include the results. Unaffected acquisition and analysis were not repeated.
 
 ## 1. Verdict
@@ -12,7 +14,7 @@ Status of the three P01 gaps:
 
 1. **County Community Plan: closed.** The owner supplied the complete 2016 plan with its adopting ordinance and map book ([digest](review/data/community_plan.md)). Later amendments are unknown.
 2. **Island-wide land cover: closed, with limits.** The Carbon Assessment of Hawaii layers cover the island. They are a compiled and modelled classification with latest edits in 2014, not a current field survey.
-3. **NRCS soil names and properties: still open.** The 58 map units remain unnamed. NRCS hosts could not be reached.
+3. **NRCS soil names and properties: closed.** All 58 map units now have names, composition and properties from NRCS SSURGO published 2026-10-01 ([unit table](review/data/soil_mapunits.csv)).
 
 ## 2. Review artifacts
 
@@ -21,15 +23,17 @@ Status of the three P01 gaps:
 | [01 topography](review/maps/01-topography.png) | DEM, contours, watercourses, GNIS names |
 | [02 settlement and infrastructure](review/maps/02-settlement-infrastructure.png) | roads, harbours, airport, facilities, town zoning inset |
 | [03 agriculture history](review/maps/03-agriculture-history.png) | pineapple 1937 and 1978–80; 2015/2020 commercial agriculture |
-| [04 soils and land rating](review/maps/04-soils-land-rating.png) | NRCS units, Land Study Bureau rating, ALISH |
+| [04 soils and land rating](review/maps/04-soils-land-rating.png) | NRCS unit symbols, Land Study Bureau rating, ALISH |
 | [05 climate and water](review/maps/05-climate-water.png) | moisture zones, rainfall, watercourses, aquifers |
 | [06 vegetation and reserves](review/maps/06-vegetation-reserves.png) | upland survey, preserves, wetlands, unknown coverage |
 | [07 regional overview](review/maps/07-regional-overview.png) | state districts, plantation footprint, candidate locations |
 | [08 candidate locations](review/maps/08-candidate-locations.png) | eight local views |
 | [09 land cover](review/maps/09-land-cover.png) | Carbon Assessment general units, island-wide (new) |
 | [10 habitat status](review/maps/10-habitat-status.png) | degree of disturbance, island-wide (new) |
+| [11 soil surface texture](review/maps/11-soil-surface-texture.png) | top horizon of the largest component (new) |
+| [12 soil capability](review/maps/12-soil-capability.png) | NRCS non-irrigated capability class (new) |
 
-Tables: [community plan digest](review/data/community_plan.md), [area summaries](review/data/area_summaries.md), [alignment checks](review/data/alignment.md), [source inventory](review/data/source_inventory.md), [candidate measurements](review/data/candidates.json), [tool output examples](review/data/examples.md), [dependencies and licences](review/data/dependencies.md). Exact URLs, checksums, editions and attributions: [sources.lock.json](sources.lock.json).
+Tables: [soil map units](review/data/soil_mapunits.csv), [community plan digest](review/data/community_plan.md), [area summaries](review/data/area_summaries.md), [alignment checks](review/data/alignment.md), [source inventory](review/data/source_inventory.md), [candidate measurements](review/data/candidates.json), [tool output examples](review/data/examples.md), [dependencies and licences](review/data/dependencies.md). Exact URLs, checksums, editions and attributions: [sources.lock.json](sources.lock.json).
 
 ## 3. Geography
 
@@ -40,6 +44,24 @@ Moisture is the strongest island-wide contrast: Arid 45%, Very Dry 31%, Moderate
 ### Land cover
 
 Carbon Assessment general units (map 09): alien dry forest 128 km² (mostly the detailed unit kiawe dry forest and shrubland), alien dry grassland 90 km², alien dry shrub 67 km², native dry shrub 33 km², native wet forest 13 km², developed 14 km², bare 7 km², agriculture 0.5 km². 40.6 km² of the 68.4 km² of 1978–80 pineapple land is now classed dry grassland, 12.0 km² dry shrubland and 6.0 km² dry forest. Habitat status (map 10): native dominated 27 km², native and alien mix 238 km², heavily disturbed 77 km², bare or under 5% vegetation 23 km².
+
+### Soils
+
+Source: NRCS SSURGO, survey area HI970 version 21 (established 2026-09-11, published 2026-10-01), mapped at 1:24,000. All values are modern survey records, not the 1972 publication.
+
+- **Surface texture** (largest component, top horizon; map 11): very or extremely stony 140 km² (38%), silty clay loam 94, silty clay 82, bedrock 26, clay 15, sand or sandy loam 7.
+- **Common units:** very stony land, plain and eroded (rVS, rVT2; about 33,000 acres together), rock land, Koele–Badland complex, rock outcrop, then the Molokai, Lahaina, Waihuna and Uwala series on the plateau and basin.
+- **Drainage:** 51 of 58 units well drained, 4 excessively, 1 poorly (Olokui, on the wet summit), 2 not recorded.
+- **Agriculture** (non-irrigated capability class; map 12): class 3, 72 km²; class 4, 60; class 6, 6; class 7, 191; class 8, 36. No class 1 or 2. 23 units are prime farmland if irrigated; none is prime without it.
+- **Building and roads:** the dominant component is rated very limited for local roads in 52 units and somewhat limited in 5. These are screening ratings, not engineering findings.
+
+**Reading the table.** Columns starting `mu_` are NRCS map-unit aggregates (`muaggatt`): drainage and hydrologic group are the dominant condition, slope is the dominant component's, available water storage (cm, to 25 or 150 cm) is a component-weighted average, and bedrock depth (cm) is the shallowest among components of at least 15%. Columns starting `dom_` describe the largest component only; `surf_` is that component's top horizon (representative value). Ratings at the end are also the largest component's. Blank means NRCS records no value, not zero. A recorded bedrock depth exists for 15 units, surface stone cover for 7.
+
+**Ambiguities.**
+- In complexes one value can hide the rest. Koele–Badland (KRL, 7–70% slopes) is class 3 although 30% of it is badland.
+- NRCS's `muacres` column disagrees with its own polygons for MmA (1,978 against 265 acres), PoB and water. Polygon areas are used.
+
+**Correspondence with the atlas geometry.** 58 of 58 MUKEYs and symbols match. On a 10 m grid 99.48% of 90,311 compared acres carry the same unit in the NRCS polygons and the state layer; 10 acres are in only one of them. The geometry was not replaced.
 
 ### Regions
 
@@ -102,18 +124,20 @@ The DEM has 1.11 km² of positive elevation outside the 1983 coastline and 24 ze
 | Source | Exact failure | Impact | Proposed narrow alternative |
 |---|---|---|---|
 | `https://www.mauicounty.gov/1685/Lanai-Community-Plan-Update` | HTTP 403, Cloudflare browser challenge. Not bypassed. | Resolved by the owner-supplied plan. Amendments after 2016 not checked. | None needed now. |
-| NRCS Soil Data Access (`sdmdataaccess.sc.egov.usda.gov`, `sdmdataaccess.nrcs.usda.gov`), `websoilsurvey.nrcs.usda.gov` | Follow-up retry: `bun tools/soils.ts` `ECONNREFUSED`; `curl` connect timeout after 21 s on all three. A GET query through a separate web-fetch service also timed out (`ETIMEDOUT`, two addresses). `www.nrcs.usda.gov` returned 403 and `www.blogs.nrcs.usda.gov` did not resolve. | All 58 units (HI970) have symbols and MUKEYs but **no names, properties or ratings**. None were inferred. | Owner downloads the HI970 soil data from Web Soil Survey where it is reachable and supplies the file; or retry `bun soils.ts` later. A downloaded file needs a small reader not yet written. |
+| NRCS Soil Data Access and Web Soil Survey hosts | Earlier attempts: connection refused or timed out. Not retried. | None now: superseded by the Box distribution. | None. |
+| `https://www.nrcs.usda.gov/.../gridded-soil-survey-geographic-gssurgo-database` | HTTP 403 to `curl` and to a separate web-fetch service. | The distribution page itself was never read, so its link to the Box folder is not confirmed. The folder is served from `nrcs.app.box.com` and owned by "FPAC Box Environment", a USDA account. | Planner may confirm the link in a browser. |
 | `https://api.census.gov/data/2023/acs/acs5/profile` | 302 to `missing_key.html`. | No direct ACS tables or margins of error. | Owner supplies a key or exports DP03/DP05; no credentials were used. |
 | `files.hawaii.gov/.../{rainfall,isohyet,vegetation,dem,usgs10mdem}.pdf` | 404 (guessed names), then 429 for further requests. | DEM, moisture, ALISH and rain gauge metadata not read. | Fetch the exact links in each layer description later. |
 
-Checked for soil attributes without success: the state soil layer and its metadata (keys and symbols only), the state geoportal search (the same services) and PacIOOS GeoServer (no Hawaiʻi soil layer found). A 1972 published soil survey is listed by NRCS, but its file could not be reached from an approved origin.
+**Soil route used.** The Box `SSURGO` folder offers Hawaiʻi as a gSSURGO file geodatabase (26 MB compressed) and an SQLite GeoPackage (43 MB compressed, 158 MB database). No island-only file was offered there. The GeoPackage was chosen because Bun reads SQLite without a new dependency; Windows `tar` extracted the `.7z`. It covers all Hawaiʻi survey areas; only HI970 rows are used. The planner should confirm that this 43 MB state file is not a "large statewide download" in the milestone's sense. The 1972 survey fallback (Internet Archive `usda-islandsHI1972`) was found but not downloaded.
 
-Also not acquired: temperature, wind and evapotranspiration; power, water-supply and telecom networks; cultural and archaeological sites; building footprints; parcels; bathymetry; DBEDT tables directly (values come through MEDB and the county report); PacIOOS (not needed). No statewide download was fetched.
+Also not acquired: temperature, wind and evapotranspiration; power, water-supply and telecom networks; cultural and archaeological sites; building footprints; parcels; bathymetry; DBEDT tables directly (values come through MEDB and the county report); PacIOOS (not needed). The only statewide files are the soil archive above and the state layers clipped to Lānaʻi by query.
 
 ## 7. Coverage, size, licensing
 
-- Local, outside Git, in `../m063-geography-data` (override with `M063_DATA`): vectors 68 MB (contours 24 MB of it), DEM 16 MB, documents 4 MB, SVG maps 21 MB. Committed review set: 19 MB.
+- Local, outside Git, in `../m063-geography-data` (override with `M063_DATA`): vectors 68 MB (contours 24 MB of it), DEM 16 MB, documents 4 MB, SVG maps 21 MB. Committed review set: 23 MB.
 - Follow-up additions: three state layers (about 26 MB, nearly all Carbon Assessment), the plan PDF (17.8 MB) and its extracted page images, all outside Git (`docs/` is now 155 MB). The three layers were re-acquired into an empty directory with identical checksums.
+- Soil correction: 43 MB archive, 220 MB with extraction, outside Git. A clean run of `soils.ts` downloaded the archive again and reproduced the unit table and lock entry byte for byte. NRCS replaces this file periodically; the script stops if the checksum changes.
 - Reproduction: a second acquisition into an empty directory gave byte-identical results for all 57 checksummed downloads and layers (same day, same service editions).
 - **Licensing:** the state download page says its contents are public domain, without warranty. No layer acquired states its own redistribution terms, so **no raw vector or raster data is committed**. Attribution is preserved per layer in the lock file. USGS, NRCS, USFWS and Census material is US federal work. The 2020 agriculture layer asks for acknowledgement of Perroy & Collier (2021); cite Giambelluca et al. (2013) for rainfall and Price et al. (2012) for moisture zones. MEDB and county report text and charts are not committed; only stated facts appear here. The Community Plan is a county publication; no redistribution statement was checked, so neither the PDF nor its map images are committed. The Carbon Assessment layers carry a USGS, US Forest Service and University of Hawaiʻi credit and no stated redistribution terms.
 
@@ -154,14 +178,14 @@ bun candidates.ts
 bun render.ts [map-id ...]          # SVG to the data store, PNG to review/maps
 bun inventory.ts                    # source inventory and licences
 bun cp_extract.ts [first last]      # text and page images from the supplied plan
-bun soils.ts                        # blocked: NRCS unreachable
+bun soils.ts                        # NRCS soil archive, unit table, geometry check (run before summarize/render)
 ```
 
 **Local frame:** EPSG:3750 (NAD83(HARN) / UTM 4N) minus E 700 000, N 2 290 000; x east, z north, metres. It is a translation only. Engine axis direction and handedness are not decided.
 
 **Method:** every polygon layer is scanline-filled onto the native DEM grid (6.1 million cells; load about 3 s, about 290 MB resident). Area tables and cross-tabs are then simple loops. Rendering takes a few seconds per map.
 
-**Limitations:** no automated tests; no type check was run (no `tsc` available, and Bun does not type-check). Raster summaries lose features thinner than 10 m, including narrow wetlands. Point sampling ignores lines and points except the nearest road and stream. Label placement is greedy and drops colliding names. The soil join is untested.
+**Limitations:** no automated tests; no type check was run (no `tsc` available, and Bun does not type-check). Raster summaries lose features thinner than 10 m, including narrow wetlands. Point sampling ignores lines and points except the nearest road and stream. Label placement is greedy and drops colliding names. Soil ratings and attributes were joined by key and not independently checked against a published report.
 
 **Disposition:**
 
@@ -185,7 +209,7 @@ Packages: `geotiff`, `proj4`, `@resvg/resvg-js` and `@turf/boolean-point-in-poly
 
 ## 11. Decisions for the planner
 
-1. Can P01 be accepted without soil names and properties? Land rating (LSB, ALISH) is held; map units are not interpreted. Otherwise the owner supplies the HI970 download or the query is retried later.
+1. Is the 43 MB Hawaiʻi soil archive acceptable under the large-download rule? It is already held outside Git and can be deleted if not.
 2. Is the 2014 Carbon Assessment enough as the atlas vegetation base, with the 1989 survey kept as dated evidence?
 3. Should plan growth areas be digitised into an authored overlay? That needs georeferencing the plan's map images, which was not done.
 4. Is excluding raw data from Git acceptable, or should redistribution terms be confirmed so compact layers can be committed?

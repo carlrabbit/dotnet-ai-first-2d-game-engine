@@ -33,6 +33,8 @@
    "cah_biome": "Dry Forest 51%, Developed 26%, Not Vegetated 13%, Dry Grassland 9%",
    "cah_habitat": "Heavily Disturbed 53%, Native / Alien Mix 38%, Bare or <5% Vegetation 6%, not mapped by this source 3%",
    "lulc1976": "Evergreen forest land 58%, Shrub and brush rangeland 36%, not mapped by this source 6%",
+   "soil_texture": "Very or extremely stony 80%, Sand or sandy loam 17%, Silty clay 3%, outside soil survey 0%",
+   "soil_capability": "7 unsuited; grazing and similar 98%, 8 no commercial plant production 2%, outside soil survey 0%",
    "nearestRoad": {
     "m": 52.096412524733125,
     "label": "HULOPOE BEACH PARK ACCESS ROAD"
@@ -77,6 +79,8 @@
    "cah_biome": "Dry Forest 55%, Not Vegetated 17%, Developed 17%, Dry Shrubland 6%",
    "cah_habitat": "Native / Alien Mix 79%, Heavily Disturbed 11%, not mapped by this source 8%, Bare or <5% Vegetation 2%",
    "lulc1976": "Shrub and brush rangeland 75%, Commercial and services 13%, Residential 8%, not mapped by this source 4%",
+   "soil_texture": "Very or extremely stony 75%, Silty clay 23%, outside soil survey 2%",
+   "soil_capability": "7 unsuited; grazing and similar 98%, outside soil survey 2%",
    "nearestRoad": {
     "m": 204.96314537781095,
     "label": "KAUMALAPAU HARBOR ACCESS ROAD"
@@ -121,6 +125,8 @@
    "cah_biome": "Dry Forest 76%, Dry Shrubland 15%, Developed 4%, Not Vegetated 2%",
    "cah_habitat": "Native / Alien Mix 92%, Heavily Disturbed 5%, Bare or <5% Vegetation 3%",
    "lulc1976": "Evergreen forest land 51%, Mixed rangeland 49%, not mapped by this source 0%",
+   "soil_texture": "Very or extremely stony 74%, Sand or sandy loam 18%, Clay loam 8%, Silty clay 1%",
+   "soil_capability": "7 unsuited; grazing and similar 92%, 4 very severe limitations 8%, outside soil survey 0%",
    "nearestRoad": {
     "m": 103.2414175424622,
     "label": "KEOMUKU BEACH TRAIL (4WD)"
@@ -165,6 +171,8 @@
    "cah_biome": "Dry Forest 83%, Developed 8%, Dry Shrubland 3%, Dry Grassland 3%",
    "cah_habitat": "Native / Alien Mix 91%, Heavily Disturbed 7%, Bare or <5% Vegetation 2%, not mapped by this source 0%",
    "lulc1976": "Evergreen forest land 99%, not mapped by this source 1%",
+   "soil_texture": "Silty clay 37%, Very or extremely stony 30%, Sand or sandy loam 30%, Bedrock 3%",
+   "soil_capability": "7 unsuited; grazing and similar 65%, 4 very severe limitations 32%, 8 no commercial plant production 3%, outside soil survey 0%",
    "nearestRoad": {
     "m": 13.744961650204388,
     "label": "KEOMUKU HIGHWAY"
@@ -209,6 +217,8 @@
    "cah_biome": "Dry Shrubland 70%, Dry Grassland 19%, Developed 6%, Dry Forest 5%",
    "cah_habitat": "Native / Alien Mix 96%, Heavily Disturbed 4%",
    "lulc1976": "Shrub and brush rangeland 82%, Cropland and pasture 16%, Evergreen forest land 2%",
+   "soil_texture": "Silty clay 95%, Silty clay loam 5%",
+   "soil_capability": "7 unsuited; grazing and similar 93%, 8 no commercial plant production 5%, 3 severe limitations 2%, 4 very severe limitations 1%",
    "nearestRoad": {
     "m": 292.017244879973,
     "label": "HII FLATS TRAIL (4WD)"
@@ -253,6 +263,8 @@
    "cah_biome": "Developed 53%, Dry Grassland 24%, Dry Forest 17%, Dry Shrubland 5%",
    "cah_habitat": "Heavily Disturbed 86%, Native / Alien Mix 13%, Bare or <5% Vegetation 1%, Native Dominated 0%",
    "lulc1976": "Other urban or built-up 39%, Cropland and pasture 30%, Residential 20%, Other agricultural land 6%",
+   "soil_texture": "Silty clay 50%, Clay 44%, Silty clay loam 6%",
+   "soil_capability": "3 severe limitations 96%, 6 generally unsuited to cultivation 4%",
    "nearestRoad": {
     "m": 134.11052787843195,
     "label": "KEOMUKU HIGHWAY"
@@ -297,6 +309,8 @@
    "cah_biome": "Dry Grassland 89%, Dry Forest 6%, Developed 5%, Dry Shrubland 0%",
    "cah_habitat": "Heavily Disturbed 100%",
    "lulc1976": "Cropland and pasture 100%",
+   "soil_texture": "Clay 53%, Silty clay loam 47%",
+   "soil_capability": "3 severe limitations 53%, 4 very severe limitations 47%",
    "nearestRoad": {
     "m": 1205.5251760521528,
     "label": "MANELE ROAD"
@@ -341,6 +355,8 @@
    "cah_biome": "Dry Shrubland 46%, Dry Forest 38%, Not Vegetated 9%, Developed 5%",
    "cah_habitat": "Native / Alien Mix 48%, Bare or <5% Vegetation 48%, Heavily Disturbed 3%, Native Dominated 1%",
    "lulc1976": "Shrub and brush rangeland 60%, Herbaceous rangeland 35%, Evergreen forest land 4%",
+   "soil_texture": "Silty clay 100%",
+   "soil_capability": "7 unsuited; grazing and similar 53%, 3 severe limitations 47%",
    "nearestRoad": {
     "m": 469.8118358225628,
     "label": "POLIHUA ROAD (4WD)"

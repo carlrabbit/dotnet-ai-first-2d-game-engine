@@ -1025,5 +1025,17 @@
   "bytes": 17787393,
   "sha256": "6626c5fae723958fda38c4e3dd70178ab6506d65c4ed985d31a9bf34db2d334e",
   "retrieved": "2026-12-27"
+ },
+ "nrcs/ssurgo_hi": {
+  "title": "NRCS SSURGO, Hawaii SQLite GeoPackage",
+  "url": "https://nrcs.app.box.com/index.php?rm=box_download_shared_file&vanity_name=soils&file_id=f_2517014764730",
+  "page": "https://nrcs.app.box.com/v/soils/file/2517014764730",
+  "file": "soil/ssurgo_hi/archive/SQLite_SSURGO_HI.7z",
+  "bytes": 45226569,
+  "sha256": "304568799f0149e675d809e6a091a5c031ee952957e4fbe1189819fb874948d1",
+  "retrieved": "2026-12-27",
+  "published": "2026-10-01 (archive _ReadMe.txt)",
+  "surveyArea": "HI970 version 21, established 09/11/2026 17:06:14",
+  "scale": "1:24000"
  }
 }
