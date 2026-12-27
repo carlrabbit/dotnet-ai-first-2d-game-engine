@@ -6,6 +6,26 @@
 
 Placeholder only; no implementation authorization. AI-first textual DSL and iterative authoring primitives materialize resolved model placements and planar semantic regions. Consume the shared [M062 exchange contract](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/blob/planning/m062-terrain-runtime-consumption/docs/greenfield/terrain-content.md). M062 owns runtime consumer; M063 owns authoring and export conformance. Reconcile contract changes with M062; no runtime heightfield. Full bench planning remains separate.
 
+## Owner-approved scope — 2026-12-27
+
+Develop the Geography Bench inside the engine repository, using TypeScript/Bun and a typed textual DSL with inspectable declarations, discoverable primitives, ordinary programmatic composition, and editable regional materialization. No separate bench repository, custom parser, persistent server or mandatory GUI. Keep source geography and algorithms outside runtime.
+
+Lānaʻi is the first persistent reference atlas, shared by runnable bench examples and independent Zombie Survival and Farm-Punk geographic starting points. Prioritize contextual knowledge (settlements, economy, historical land use, infrastructure, geographic features, soils, agriculture, water, vegetation and climate) over survey precision. Approximate 4K elevation is a reasonable starting scale, not a mandatory resolution. Preserve provenance, dates, source CRS/datum, uncertainty, licensing and acquisition instructions; distinguish real observations, historical facts and fictional interpretations. Keep reference atlas independent of game edits; no silent propagation into materialized content. Generic primitives must not assume Lānaʻi, but no second island or universal importer is required.
+
+Provide independently resolved geographic layers, named regions, selections, transformations, constraints, composition and inspection. Textual source references binary raster data where appropriate; support regional refinement without mandatory fine-resolution island-wide storage. Exact storage and library choices remain technical planning decisions. Geographic intent is not runtime elevation authority. Produce intermediate reproducible human-readable thematic maps and overlays (legends, scale, labels, extent, orientation), including reference, game-design and resolved composition/semantic views, before expensive sprite production. Native captures complement maps after production.
+
+Use small planner–implementer authoring examples to establish operative best practices, following the sprite bench modeling/review guidance. Discover existing models and inspect actual interfaces before requesting new ones. Geography briefs describe required landscape capabilities; model authors own reusable physical design. Demonstrate genuine initial model production, composition, meaningful model refinement and targeted reproduction; validate affected placements/interfaces and preserve explicitly materialized regions. Distinguish geography, model, production and tooling deficiencies. Candidate examples: coastal transition, rocky hillside, settlement preparation with navigation contexts/connections. Exact sizes and model families are not prescribed. Provide concise authoring, API/discovery, model integration and review guidance and reusable task prompts grounded in runnable examples, without duplicating the general project guide.
+
+Export exchange v2, including explicit planar materials, restrictions, contexts, connections and positive navigation domains; no inferred walkability, runtime heightfield or exported navigation mesh. Validate actual produced output using M062/M064 consumers and existing sprite producer pin. No full island production or complete game-world design required. Deliver independent editable game starting points, not two completed worlds.
+
+## Planning investigation backlog (not execution authorization)
+
+1. Verify authoritative Lānaʻi source datasets, coverage, formats, dates, licensing and reproducible acquisition. Prefer official county community plan and statewide GIS, supplemented by authoritative demographic/economic sources. Select a modest elevation raster; do not require LiDAR.
+2. Select coordinate normalization, raster/vector storage, geometry and map rendering libraries; establish concrete DSL/introspection and materialization contracts with examples.
+3. Inspect pinned sprite bench catalog, production and inspection APIs; identify actual model gaps and define small briefs and refinement evidence.
+4. Reconcile M062/M064 operative consumer source and validation, including polygon and rectangle lowering semantics, asset paths, profiles and failure behavior.
+5. Establish repository layout, guide-aligned milestone obligations, representative workloads, durable tests, review artifacts and explicit exclusions; perform planner critical review before readiness.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
