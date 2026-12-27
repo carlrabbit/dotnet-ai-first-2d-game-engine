@@ -1,7 +1,7 @@
 # Milestone — Generic sparse relationship storage
 
 **ID:** M066
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -13,8 +13,6 @@ Own coherent delivery of the milestone. Use planning as informed guidance, inves
 Provide a reusable typed directed association store under the existing simulation authority, independent of gameplay semantics.
 
 ## Architecture and invariants
-
-Follow AGENTS.md and operative greenfield engineering, simulation, temporal execution, performance and validation contracts.
 
 Follow AGENTS.md and operative greenfield engineering, simulation, temporal execution, performance and validation contracts.
 
@@ -60,3 +58,7 @@ Core storage, indexing, lifecycle, admission, journal and evidence. Exclude game
 ## Completion note
 
 Implemented 2026-12-27, awaiting planner acceptance. Operative contract: [relationship storage](../greenfield/relationships.md). Evidence, deviations and limitations: `.execution/M066.md`.
+
+## Planner closure
+
+Accepted 2026-12-27 at implementation revision `ab426374d5e3242e1e36ed018aa1d2bd5468b693`. All six obligations accepted; F01 and F01a resolved. Operative contract: `docs/greenfield/relationships.md`; validation and accepted limitations: `.execution/M066.md`.
