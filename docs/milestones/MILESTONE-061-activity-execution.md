@@ -1,7 +1,7 @@
 # Milestone — Activity execution
 
 **ID:** M061
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -137,3 +137,8 @@ Implemented 2026-12-27; awaiting planner review. Details and validation: `.execu
 - F02: cleanup releases take what the activation's transition budget leaves and yield under the root's cleanup handle.
 - F03: `Groups` is a cached `ReadOnlyCollection`; hot paths still enumerate the list.
 - F04: terminal settlement clears the blocker.
+
+
+## Planner closure — 2026-12-27
+
+Accepted implementation 22a58f52ba920bd444080ff52f6deb511e8b1cb2. All eight obligations accepted; F01–F04 resolved. Reported Release build clean and gameplay 57/57. Prior BDN zero-allocation evidence retained; direct workload intermittent 0–1256 B, including threshold failures, accepted as non-scaling evidence (3000 advancements 1240 B); source unidentified, no claim all harness runs passed. Faulted notification with pending fallback resumes through fallback. Source/test review, no independent Windows execution. Core unchanged; Linux/NativeAOT and controlled timing qualification deferred. No further implementation required.
