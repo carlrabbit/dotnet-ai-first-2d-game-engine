@@ -1,0 +1,322 @@
+[
+ {
+  "id": "A",
+  "name": "Hulopoʻe – Mānele coast",
+  "at": "19350,4750",
+  "radius": 600,
+  "kind": "coastal transition",
+  "measured": {
+   "local_m": [
+    19350,
+    4750
+   ],
+   "radius_m": 600,
+   "land_km2": 0.758,
+   "elevation_m": [
+    1,
+    51
+   ],
+   "elevation": "0-50 m 100%, 50-200 m 0%",
+   "slope": "3-8° (gentle) 56%, 0-3° (flat) 29%, 8-15° (rolling) 12%, 15-30° (steep) 3%",
+   "moisture": "Arid 98%, not mapped / none 2%",
+   "geology": "Sand and gravel 35%, Cinder and spatter 30%, Lava flows 25%, Fossiliferous breccia 9%",
+   "slud": "Urban 98%, Conservation 2%, not mapped / none 0%",
+   "alum1980": "not mapped / none 100%",
+   "pineapple1937": "not mapped / none 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "not mapped / none 99%, E 1%",
+   "alish": "not mapped / none 100%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "not mapped / none 100%",
+   "nearestRoad": {
+    "m": 52.096412524733125,
+    "label": "HULOPOE BEACH PARK ACCESS ROAD"
+   },
+   "nearestStream": {
+    "m": 257.4231926418768,
+    "label": "Hulopoe"
+   }
+  }
+ },
+ {
+  "id": "B",
+  "name": "Kaumālapaʻu harbor and cliffs",
+  "at": "Kaumalapau Harbor",
+  "radius": 500,
+  "kind": "working coast / cliff",
+  "measured": {
+   "local_m": [
+    9117,
+    9670
+   ],
+   "radius_m": 500,
+   "land_km2": 0.363,
+   "elevation_m": [
+    0,
+    90
+   ],
+   "elevation": "0-50 m 66%, 50-200 m 34%",
+   "slope": "8-15° (rolling) 42%, 15-30° (steep) 40%, 3-8° (gentle) 15%, >30° (cliff) 3%",
+   "moisture": "Arid 96%, not mapped / none 4%",
+   "geology": "Lava flows 94%, Fossiliferous breccia 5%, not mapped / none 1%",
+   "slud": "Urban 61%, Rural 23%, Conservation 17%, not mapped / none 0%",
+   "alum1980": "not mapped / none 100%",
+   "pineapple1937": "not mapped / none 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "not mapped / none 61%, E 39%",
+   "alish": "not mapped / none 100%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "not mapped / none 89%, Game management area 11%",
+   "nearestRoad": {
+    "m": 204.96314537781095,
+    "label": "KAUMALAPAU HARBOR ACCESS ROAD"
+   },
+   "nearestStream": {
+    "m": 182.2470663120418,
+    "label": "Kaumalapau Gl"
+   }
+  }
+ },
+ {
+  "id": "C",
+  "name": "Lōpā – east shore",
+  "at": "Loko Lōpā",
+  "radius": 600,
+  "kind": "low windward shore, fishpond",
+  "measured": {
+   "local_m": [
+    27981,
+    11650
+   ],
+   "radius_m": 600,
+   "land_km2": 0.584,
+   "elevation_m": [
+    1,
+    72
+   ],
+   "elevation": "0-50 m 88%, 50-200 m 12%",
+   "slope": "8-15° (rolling) 46%, 3-8° (gentle) 35%, 0-3° (flat) 17%, 15-30° (steep) 2%",
+   "moisture": "Arid 100%",
+   "geology": "Lava flows 79%, Sand and gravel 19%, not mapped / none 2%",
+   "slud": "Urban 72%, Agricultural 18%, Rural 7%, Conservation 2%",
+   "alum1980": "not mapped / none 100%",
+   "pineapple1937": "not mapped / none 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "not mapped / none 74%, D 23%, E 3%",
+   "alish": "not mapped / none 81%, Other 19%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "not mapped / none 100%",
+   "nearestRoad": {
+    "m": 103.2414175424622,
+    "label": "KEOMUKU BEACH TRAIL (4WD)"
+   },
+   "nearestStream": {
+    "m": 111.92232528995547,
+    "label": ""
+   }
+  }
+ },
+ {
+  "id": "D",
+  "name": "Maunalei Gulch mouth, north shore",
+  "at": "Maunalei Gulch",
+  "radius": 600,
+  "kind": "alluvial coast at a gulch mouth",
+  "measured": {
+   "local_m": [
+    20032,
+    22727
+   ],
+   "radius_m": 600,
+   "land_km2": 0.919,
+   "elevation_m": [
+    1,
+    57
+   ],
+   "elevation": "0-50 m 96%, 50-200 m 4%",
+   "slope": "0-3° (flat) 48%, 3-8° (gentle) 37%, 8-15° (rolling) 10%, 15-30° (steep) 5%",
+   "moisture": "Arid 100%, not mapped / none 0%",
+   "geology": "Sand and gravel 64%, Lava flows 32%, Consolidated sand 4%, not mapped / none 0%",
+   "slud": "Agricultural 61%, Rural 37%, Conservation 2%",
+   "alum1980": "not mapped / none 100%",
+   "pineapple1937": "not mapped / none 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "E 100%",
+   "alish": "not mapped / none 67%, Other 33%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "not mapped / none 67%, Game management area 33%",
+   "nearestRoad": {
+    "m": 13.744961650204388,
+    "label": "KEOMUKU HIGHWAY"
+   },
+   "nearestStream": {
+    "m": 118.36661844738234,
+    "label": "Maunalei Gl"
+   }
+  }
+ },
+ {
+  "id": "E",
+  "name": "Steep hillside east-northeast of town",
+  "at": "18650,15350",
+  "radius": 400,
+  "kind": "rocky hillside near a road",
+  "measured": {
+   "local_m": [
+    18650,
+    15350
+   ],
+   "radius_m": 400,
+   "land_km2": 0.503,
+   "elevation_m": [
+    607,
+    779
+   ],
+   "elevation": "600-800 m 100%",
+   "slope": "15-30° (steep) 56%, 8-15° (rolling) 21%, >30° (cliff) 19%, 3-8° (gentle) 4%",
+   "moisture": "Moist Mesic 86%, Seasonal Mesic 9%, Moderately Wet 5%",
+   "geology": "Lava flows 100%",
+   "slud": "Conservation 100%",
+   "alum1980": "not mapped / none 100%",
+   "pineapple1937": "not mapped / none 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "E 100%",
+   "alish": "not mapped / none 100%",
+   "vegetation": "Surveyed, unit unassigned 48%, Mesic native-tree forest (M:nt) 41%, Wet ohia forest (W:Me,nt) 9%, Dry native shrub, scattered (D:ns) 2%",
+   "reserves": "not mapped / none 100%",
+   "nearestRoad": {
+    "m": 187.14720895298979,
+    "label": "MUNRO TRAIL (4WD)"
+   },
+   "nearestStream": {
+    "m": 32.778974077354334,
+    "label": "Maunalei Gl"
+   }
+  }
+ },
+ {
+  "id": "F",
+  "name": "Kōʻele – north edge of Lānaʻi City",
+  "at": "16550,15100",
+  "radius": 600,
+  "kind": "settlement preparation",
+  "measured": {
+   "local_m": [
+    16550,
+    15100
+   ],
+   "radius_m": 600,
+   "land_km2": 1.131,
+   "elevation_m": [
+    494,
+    555
+   ],
+   "elevation": "400-600 m 100%",
+   "slope": "3-8° (gentle) 49%, 0-3° (flat) 44%, 8-15° (rolling) 6%, 15-30° (steep) 1%",
+   "moisture": "Moderately Dry 100%",
+   "geology": "Lava flows 73%, Sand and gravel 27%",
+   "slud": "Urban 70%, Rural 20%, Agricultural 10%",
+   "alum1980": "not mapped / none 78%, Pineapple 22%",
+   "pineapple1937": "not mapped / none 81%, Pineapple 1937 19%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "not mapped / none 64%, C 22%, D 14%, E 0%",
+   "alish": "Unique 52%, not mapped / none 48%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "not mapped / none 100%",
+   "nearestRoad": {
+    "m": 134.11052787843195,
+    "label": "KEOMUKU HIGHWAY"
+   },
+   "nearestStream": {
+    "m": 61.226771055429374,
+    "label": "Paliamano Gl"
+   }
+  }
+ },
+ {
+  "id": "G",
+  "name": "Pālāwai Basin",
+  "at": "Pālāwai Basin",
+  "radius": 900,
+  "kind": "former plantation fields",
+  "measured": {
+   "local_m": [
+    16803,
+    9998
+   ],
+   "radius_m": 900,
+   "land_km2": 2.546,
+   "elevation_m": [
+    334,
+    359
+   ],
+   "elevation": "200-400 m 100%",
+   "slope": "0-3° (flat) 94%, 3-8° (gentle) 6%",
+   "moisture": "Very Dry 100%",
+   "geology": "Sand and gravel 92%, Lava flows 8%",
+   "slud": "Agricultural 100%",
+   "alum1980": "Pineapple 100%",
+   "pineapple1937": "Pineapple 1937 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "D 74%, C 18%, not mapped / none 9%",
+   "alish": "Unique 100%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "not mapped / none 100%",
+   "nearestRoad": {
+    "m": 1205.5251760521528,
+    "label": "MANELE ROAD"
+   },
+   "nearestStream": {
+    "m": 481.22612041544045,
+    "label": "Kalulu"
+   }
+  }
+ },
+ {
+  "id": "H",
+  "name": "Kānepuʻu uplands",
+  "at": "Kānepuʻu",
+  "radius": 600,
+  "kind": "dry upland / preserve",
+  "measured": {
+   "local_m": [
+    9942,
+    19084
+   ],
+   "radius_m": 600,
+   "land_km2": 1.131,
+   "elevation_m": [
+    509,
+    542
+   ],
+   "elevation": "400-600 m 100%",
+   "slope": "0-3° (flat) 77%, 3-8° (gentle) 22%, 8-15° (rolling) 1%",
+   "moisture": "Very Dry 99%, Moderately Dry 1%",
+   "geology": "Lava flows 100%",
+   "slud": "Conservation 100%",
+   "alum1980": "not mapped / none 100%",
+   "pineapple1937": "not mapped / none 100%",
+   "ag2015": "not mapped / none 100%",
+   "ag2020": "not mapped / none 100%",
+   "lsb": "D 57%, E 43%",
+   "alish": "not mapped / none 62%, Other 38%",
+   "vegetation": "not mapped / none 100%",
+   "reserves": "Game management area 83%, TNC preserve 17%",
+   "nearestRoad": {
+    "m": 469.8118358225628,
+    "label": "POLIHUA ROAD (4WD)"
+   },
+   "nearestStream": {
+    "m": 580.5574721305265,
+    "label": ""
+   }
+  }
+ }
+]

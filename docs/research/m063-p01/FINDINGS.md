@@ -1,0 +1,168 @@
+# M063 P01 — Lānaʻi reference atlas acquisition investigation
+
+Non-authoritative planning research, executed 2026-12-27 for [M063](../../milestones/MILESTONE-063-geography-bench.md) P01. It does not implement the Geography Bench, and M063 stays `draft`.
+
+## 1. Verdict
+
+Lānaʻi works as a reference atlas. The state GIS alone supplies a numeric 10 m DEM and 41 island vector layers that co-register well, all small enough to hold in memory. It covers terrain, names, roads and facilities, land use, plantation history, climate zones and water.
+
+Three gaps need a planner or owner decision before the atlas can be called contextually complete:
+
+1. **County Community Plan: not acquired.** It is the preferred source for settlement, planning and history.
+2. **NRCS soil attributes and interpretations: not acquired.** Only map-unit geometry and keys are held.
+3. **No island-wide vegetation or land cover.** The acquired survey covers 5.5% of the island.
+
+## 2. Review artifacts
+
+| Map | Content |
+|---|---|
+| [01 topography](review/maps/01-topography.png) | DEM, contours, watercourses, GNIS names |
+| [02 settlement and infrastructure](review/maps/02-settlement-infrastructure.png) | roads, harbours, airport, facilities, town zoning inset |
+| [03 agriculture history](review/maps/03-agriculture-history.png) | pineapple 1937 and 1978–80; 2015/2020 commercial agriculture |
+| [04 soils and land rating](review/maps/04-soils-land-rating.png) | NRCS units, Land Study Bureau rating, ALISH |
+| [05 climate and water](review/maps/05-climate-water.png) | moisture zones, rainfall, watercourses, aquifers |
+| [06 vegetation and reserves](review/maps/06-vegetation-reserves.png) | upland survey, preserves, wetlands, unknown coverage |
+| [07 regional overview](review/maps/07-regional-overview.png) | state districts, plantation footprint, candidate locations |
+| [08 candidate locations](review/maps/08-candidate-locations.png) | eight local views |
+
+Tables: [area summaries](review/data/area_summaries.md), [alignment checks](review/data/alignment.md), [source inventory](review/data/source_inventory.md), [candidate measurements](review/data/candidates.json), [tool output examples](review/data/examples.md), [dependencies and licences](review/data/dependencies.md). Exact URLs, checksums, editions and attributions: [sources.lock.json](sources.lock.json).
+
+## 3. Geography
+
+Land area is 365.4 km², about 27 × 22 km. The highest DEM cell is 1,031 m (Lānaʻihale) and the mean is 316 m. 53% of the island slopes 8° or less; 21% slopes more than 15°. 91% is mapped as lava flows.
+
+Moisture is the strongest island-wide contrast: Arid 45%, Very Dry 31%, Moderately Dry 17%, mesic or wetter 7%. About 86% of the mesic and wetter ground is above 600 m, on the ridge. Only two rainfall isohyets (25″ and 35″) are published for the island; gauges read 13″ at Kaumālapaʻu to 37″ near the ridge, from records that end in different years.
+
+### Regions
+
+These names are descriptive labels written for this investigation, not administrative areas.
+
+| Region | What the data shows |
+|---|---|
+| Central plateau and town | Lānaʻi City at about 500 m on gentle ground: a tight street grid with business, public, park, residential and one industrial zone. |
+| Pālāwai Basin and Miki | Flat (94% ≤ 3° in the sampled circle), Very Dry, former pineapple, state Agricultural district. The airport lies on its western side. |
+| Lānaʻihale ridge | Steep, dissected, Conservation district, the only wet ground and the only surveyed native forest. Reached by the 4WD Munro Trail. |
+| Northeast shore and gulches | Arid coast below deep gulches; narrow Rural strip; Keōmuku Highway descends to it, then a 4WD shore track. |
+| East shore (Keōmuku–Lōpā) | Arid low shore with fishponds and an Urban-district strip although little is mapped as built. |
+| Northwest plateau and Kānepuʻu | Dry, gently sloping, Conservation, TNC dryland preserve fragments, 4WD tracks only. |
+| South coast (Mānele–Hulopoʻe) | Resort, small-boat harbour, golf, beach, Manele CDP. |
+| Southwest sea cliffs and Kaumālapaʻu | Cliffed arid coast; the commercial harbour sits in a notch, linked to town by Kaumālapaʻu Highway. |
+
+## 4. History, economy and infrastructure
+
+Observed or published facts, with their dates:
+
+- **Plantation footprint:** 54.2 km² in 1937, 68.4 km² in 1978–80 (50.5 km² common to both). The county report's "18,000 acres" (72.8 km²) is consistent with the later figure. The operation closed permanently in 1992.
+- **After pineapple:** 2020 commercial agriculture is 0.42 km². 64.4 km² of the 1978–80 fields is still in the state Agricultural district. That land rates D (50.2 km²) or C (13.7 km²); the island has no A or B land.
+- **Ownership:** about 98% of the island has been held by one owner (Larry Ellison / Pūlama Lānaʻi) since 2012. About 117 km of the 184 km road network is recorded as private or company-owned.
+- **Population (decennial):** 3,091 (1950), 2,115 (1960), 2,119 (1980), 2,426 (1990), 3,193 (2000), 3,135 (2010), 3,367 (2020). The two census places hold 3,339 of the 2020 total, nearly all in Lānaʻi City.
+- **Employment (ACS 2023 five-year estimates, MEDB chart, total 1,636):** accommodation, food, arts and entertainment 712; professional and business 263; education and health 240; public administration 134; construction 107; agriculture, forestry, fishing and mining 30; the rest 150.
+- **Visitors by air (chart reading, approximate):** peak about 105,000 (1997), about 84,000 (2019), about 18,000 (2020), about 68,000 (2022–23).
+- **Infrastructure:** one airport; one commercial harbour (Kaumālapaʻu) and one small-boat harbour (Mānele); one K–12 school; a critical access hospital; police and fire stations; three wastewater facilities; two golf courses; two resort hotels (213 and 96 units), one 11-unit hotel and seven small vacation rentals. The county report says the water system is privately owned.
+- **Community statements, not measurements:** the report's focus group lists one barge a week, scarce affordable housing, a single-employer economy and limited aquifer recharge as concerns.
+- **Proposals, not observed:** a 100-acre agriculture park, a 200-acre industrial park, airport expansion, and a developer projection of about 6,000 residents within 20 years (Community Plan 2016 as quoted by the county report).
+
+Relationships useful to both games: freight enters at Kaumālapaʻu and passengers at the airport and Mānele, all converging on one town by the Kaumālapaʻu and Mānele roads. Food, fuel and materials are therefore import dependencies. The large flat idle plantation land sits between the town, airport and harbour, while water and the ridge watershed are the binding constraint. This paragraph is inference.
+
+## 5. Data quality and source conflicts
+
+| Finding | Evidence | Handling |
+|---|---|---|
+| Stream permanence conflicts | DAR (2008) marks 280 km perennial. NHD (2022) records no perennial flowline; it has 729 km intermittent. The county report cites a lack of surface water. | Maps show NHD watercourses with no perennial flow. |
+| Vegetation levels disagree | The medium level marks 11 km² "Unknown" where the general level names units, and gives "scattered" for a unit the general level calls closed or open forest. | General level used. |
+| A GNIS point is misplaced | "Keomuku (historical)" is plotted beside Kōʻele, about 10 km west of Keōmuku Beach on the east shore. | Historical entries are not labelled. |
+| Hospital size conflicts | The county report says both 24 beds and 14 staffed beds; the state facility layer says capacity 4. | Not reconciled; do not use a bed count. |
+| Labour figures differ by series | 2021: report job count 1,600 (excludes agriculture); MEDB labour force chart about 2,000. | Different measures; keep separate. |
+| 2020 population | Decennial 3,367; ACS 2,888. | Use decennial for counts. |
+| DEM vertical datum | Neither the image service nor the metadata found states it. | Record as unknown; heights are relative planning values. |
+| Historical pineapple layer | Metadata says final QA/QC was not performed; its outline is visibly generalised. | Shown as an outline only. |
+| 2015/2020 offset | Metadata says the earlier 3–12 m offset was corrected by republishing. | Current service editions used. |
+
+**Alignment** ([details](review/data/alignment.md)): GNIS latitude/longitude transformed with proj4 differs from served EPSG:3750 geometry by 1.5–1.6 m, so NAD83(HARN) ≈ WGS84 is adequate here and axis order is confirmed. No coastline-to-DEM shift is detectable at 10 m. The 1983 contours differ from the DEM by a median of 0.1 m (10–90%: −2.4 to 2.6 m, maximum 28 m). All 14,786 road vertices fall on land. Raster and exact vector areas agree within 0.003 km².
+
+The DEM has 1.11 km² of positive elevation outside the 1983 coastline and 24 zero cells inside it. The coastline is used as the land mask.
+
+## 6. Acquisition failures and gaps
+
+| Source | Exact failure | Impact | Proposed narrow alternative |
+|---|---|---|---|
+| `https://www.mauicounty.gov/1685/Lanai-Community-Plan-Update` | HTTP 403, Cloudflare browser challenge (`bun` fetch; `robots.txt` too). Not bypassed. | No plan, amendments or their maps and history. | Owner downloads the adopted 2016 plan and amendments in a browser into `m063-geography-data/docs/community-plan/`; `lib/pdf.ts` extracts the text. |
+| `https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest` | `ECONNREFUSED` from `bun tools/soils.ts`; `curl` connect timeout after 21 s, three attempts. `sdmdataaccess.nrcs.usda.gov` and `websoilsurvey.*` also timed out. | No soil names, properties or suitability ratings. | Run `bun soils.ts` from another network. It joins the 58 MUKEYs and writes a CSV; it has never run against the live service. |
+| `https://api.census.gov/data/2023/acs/acs5/profile` | 302 to `missing_key.html`. | No direct ACS tables or margins of error. | Owner supplies a key or exports DP03/DP05; no credentials were used. |
+| `files.hawaii.gov/.../{rainfall,isohyet,vegetation,dem,usgs10mdem}.pdf` | 404 (guessed names), then 429 for further requests. | DEM, moisture, ALISH and rain gauge metadata not read. | Fetch the exact links in each layer description later. |
+
+Also not acquired: temperature, wind and evapotranspiration; power, water-supply and telecom networks; cultural and archaeological sites; building footprints; parcels; bathymetry; DBEDT tables directly (values come through MEDB and the county report); PacIOOS (not needed). No statewide download was fetched.
+
+## 7. Coverage, size, licensing
+
+- Local, outside Git, in `../m063-geography-data` (override with `M063_DATA`): vectors 41 MB (contours 24 MB of it), DEM 16 MB, documents 4 MB, SVG maps 21 MB. Committed review set: 14 MB.
+- Reproduction: a second acquisition into an empty directory gave byte-identical results for all 57 checksummed downloads and layers (same day, same service editions).
+- **Licensing:** the state download page says its contents are public domain, without warranty. No layer acquired states its own redistribution terms, so **no raw vector or raster data is committed**. Attribution is preserved per layer in the lock file. USGS, NRCS, USFWS and Census material is US federal work. The 2020 agriculture layer asks for acknowledgement of Perroy & Collier (2021); cite Giambelluca et al. (2013) for rainfall and Price et al. (2012) for moisture zones. MEDB and county report text and charts are not committed; only stated facts appear here.
+
+## 8. Candidate landscape locations and model requirements
+
+Measured circles are in [candidates.json](review/data/candidates.json). Model requirements are inferences from terrain and land-use evidence. Nothing was checked against imagery or the sprite catalogue, and no model was made.
+
+| Id | Location | Measured | Landscape capabilities a model author would need |
+|---|---|---|---|
+| A | Hulopoʻe–Mānele coast | 1–51 m, mostly ≤ 8°, sand, cinder, lava, fossil breccia | water edge, sand beach, rock shelf, low cliff, breakwater, road, dry shrub |
+| B | Kaumālapaʻu harbour | 0–90 m, 40% at 15–30° | cliff faces at several heights, quay, switchback road, fill |
+| C | Lōpā east shore | 1–72 m, arid | flat shore, fishpond wall, shallow water, 4WD track, dry gulch |
+| D | Maunalei Gulch mouth | 1–57 m, half ≤ 3°, alluvium and sand | gravel fan, dry streambed, shore road, scrub |
+| E | Steep hillside ENE of town | 607–779 m, 75% over 15° | rocky slopes, ledges, gully, forest cover, contouring track |
+| F | Kōʻele, town north edge | 494–555 m, 93% ≤ 8° | graded ground, roads and junctions, building pads, gully crossing, lawn and tree edges |
+| G | Pālāwai Basin | 334–359 m, 94% ≤ 3° | field soil, furrows, field tracks, fences, drainage, small farm structures |
+| H | Kānepuʻu uplands | 509–542 m, flat | dry forest patches, bare red ground, preserve fence, 4WD track |
+
+For M063's three example types: **coastal transition** A (C is a simpler variant), **rocky hillside** E, **settlement preparation with navigation contexts and connections** F. G is the natural Farm-Punk starting point.
+
+## 9. Exploratory tools
+
+From [tools/](tools/), with Bun 1.4.5:
+
+```sh
+bun install --frozen-lockfile
+bun acquire.ts                      # layers, DEM, documents; --force to refetch
+bun inspect.ts [layer ...]          # schema, CRS, coverage, value domains
+bun sample.ts point "Lānaʻihale"    # or lon,lat or local x,z
+bun sample.ts region "Pālāwai Basin" 900
+bun summarize.ts                    # area and cross-layer tables
+bun overlay.ts                      # alignment and consistency checks
+bun candidates.ts
+bun render.ts [map-id ...]          # SVG to the data store, PNG to review/maps
+bun inventory.ts                    # source inventory and licences
+bun soils.ts                        # blocked: NRCS unreachable
+```
+
+**Local frame:** EPSG:3750 (NAD83(HARN) / UTM 4N) minus E 700 000, N 2 290 000; x east, z north, metres. It is a translation only. Engine axis direction and handedness are not decided.
+
+**Method:** every polygon layer is scanline-filled onto the native DEM grid (6.1 million cells; load about 3 s, about 290 MB resident). Area tables and cross-tabs are then simple loops. Rendering all maps takes about 30 s.
+
+**Limitations:** no automated tests; no type check was run (no `tsc` available, and Bun does not type-check). Raster summaries lose features thinner than 10 m, including narrow wetlands. Point sampling ignores lines and points except the nearest road and stream. Label placement is greedy and drops colliding names. The soil join is untested.
+
+**Disposition:**
+
+| Tool | Assessment |
+|---|---|
+| `lib/arcgis`, `lib/store`, `lib/frame`, `lib/raster`, `lib/rasterize`, `lib/tabulate`, `lib/geom` | Reuse candidates; small and generic apart from the origin constant. |
+| `lib/map`, `lib/png` | Reuse as a starting point; add tests and better label handling. |
+| `sources.ts`, `themes.ts`, `lib/stack` | Keep the declarative idea; redesign as typed atlas layer declarations (class, date, provenance, unknown). |
+| `render.ts`, `candidates.ts`, `overlay.ts`, `inventory.ts` | One-off investigation scripts; keep for reference, do not promote. |
+
+Packages: `geotiff`, `proj4`, `@resvg/resvg-js` and `@turf/boolean-point-in-polygon` did real work. `@turf/intersect` was used once, to validate the raster method. `pdfjs-dist` was used only for documents. `@turf/area`, `bbox` and `centroid`, `shapefile` and `fflate` were not installed. `@turf/area` is spherical and must not be used on projected coordinates.
+
+## 10. Recommendations for the permanent bench
+
+1. **Raster:** keep the 10 m DEM GeoTIFF as the referenced source, outside Git with a checksum. No tiling or finer island-wide data is needed: the grid fits in memory. Derive slope and class grids on demand; cache them as typed arrays only if profiling calls for it.
+2. **Vector:** keep acquired GeoJSON in native EPSG:3750 as the traceable source and apply the frame translation on read. Drop the contour layer from the atlas after this review, since the DEM supersedes it. Convert to integer centimetres only at exchange export.
+3. **Layer model:** each layer should carry source, edition date, observation date, class mapping, and an explicit unknown state distinct from "none". Vegetation, soils and 2020 agriculture each mean something different by an empty cell.
+4. **Sources of truth:** keep observed layers read-only. Put game interpretations, and resolutions of source conflicts, in separate authored overlays that cite the layer they reinterpret.
+5. **Map primitives:** an extent-to-pixel view, class raster, polygon, line and symbol layers, hatched unknown, labels, legend, scale bar, north arrow and local grid were sufficient. SVG with resvg needs no other rendering dependency.
+6. **Geometry operations:** raster cross-tabulation plus point-in-polygon covered every analysis here. Add polygon boolean operations only when materialization needs vector output.
+
+## 11. Decisions for the planner
+
+1. Will the owner supply the Community Plan PDFs, or should M063 proceed with county zoning and state districts as the planning evidence?
+2. Should the soil join be retried from another network before P01 is accepted?
+3. Is an island-wide land-cover source wanted? The state "Carbon Assessment of Hawaii" land-cover layers are within an approved origin; they were not acquired or assessed.
+4. Is excluding raw data from Git acceptable, or should redistribution terms be confirmed so compact layers can be committed?
