@@ -25,6 +25,7 @@ This document indexes planned and completed implementation milestones.
 | M060 | [Capability composition](milestones/MILESTONE-060-capability-composition.md) | Complete |
 | M061 | [Activity execution](milestones/MILESTONE-061-activity-execution.md) | Complete |
 | M062 | [Terrain runtime consumption and planar world semantics](milestones/MILESTONE-062-terrain-runtime-consumption.md) | Complete |
+| M065 | [Needs and motivational state](milestones/MILESTONE-065-needs.md) | Draft |
 
 ## Current milestone documents
 
