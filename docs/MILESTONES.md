@@ -26,6 +26,7 @@ This document indexes planned and completed implementation milestones.
 | M061 | [Activity execution](milestones/MILESTONE-061-activity-execution.md) | Complete |
 | M062 | [Terrain runtime consumption and planar world semantics](milestones/MILESTONE-062-terrain-runtime-consumption.md) | Complete |
 | M065 | [Needs and motivational state](milestones/MILESTONE-065-needs.md) | Complete |
+| M066 | [Generic sparse relationship storage](milestones/MILESTONE-066-relationship-storage.md) | Complete |
 
 ## Current milestone documents
 

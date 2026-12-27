@@ -14,6 +14,7 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Capability composition](greenfield/capability-composition.md): typed definitions, composed gameplay operations, quantities, lifecycle and capability discovery for `engine/` work only.
 - [Activity execution](greenfield/activity-execution.md): activity graphs, continuation, waits, lifecycle, cleanup, recovery and execution groups for `engine/` work only.
 - [Needs and motivational state](greenfield/needs.md): definitions, progression, satisfaction, temporary conditions, estimates and prediction for `engine/` work only.
+- [Relationship storage](greenfield/relationships.md): directed pairs, endpoint lifecycle, whole-store access, transactions and relationship evidence for `engine/` work only.
 
 ## Current spec documents
 

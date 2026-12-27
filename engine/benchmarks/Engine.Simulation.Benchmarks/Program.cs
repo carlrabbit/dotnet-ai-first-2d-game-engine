@@ -15,6 +15,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*Activity*' --job short          activity step and branch progression
 //   need-temporal [--window N]                 warmed needs allocation and retention evidence
 //   --filter '*NeedOperation*' --job short     need evaluation and composed meal
+//   relationships [--out file.json]           warmed sparse relationship allocation and retention evidence
+//   --filter '*Relationship*' --job short     pair lookup, update, replacement and hub traversal
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -48,6 +50,11 @@ if (args.Length > 0 && args[0] == "activity-temporal")
 if (args.Length > 0 && args[0] == "need-temporal")
 {
     return NeedTemporal.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "relationships")
+{
+    return RelationshipCharacterization.Run(args[1..]);
 }
 
 var representative = args.Length > 0 && args[0] == "representative";
