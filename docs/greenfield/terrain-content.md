@@ -18,7 +18,23 @@ Definitions reference existing producer package directories relative to manifest
 
 Regions are half-open rectangles with min < max on each axis. Multiple rectangles compose a region. Restrictions union within context; different material IDs may not overlap with positive area within same context; same-material overlap allowed. Missing material returns absent, missing restriction false, neither implies traversal permission. Contexts are explicit, may overlap spatially; ground is required. Connections preserve direction, endpoints and model placement Y for optional presentation; no automatic pathfinding or implied terrain elevation. No endpoint walkability inference. Material identifiers are opaque game-authored IDs. Reject unknown references, duplicates, malformed required fields, invalid numeric values, unsupported schema, invalid extents and unsafe paths before publishing any scene. Empty arrays allowed except contexts. Runtime may compact IDs and build derived indexes. No runtime dependency on bench or TypeScript. No public compatibility promise; coordinate changes between milestones through planner. M062 owns consumer and fixture validation, M063 owns authoring and export conformance; M063 need not exist to execute M062.
 
-Version 2 adds positive navigation domains and nothing else; see [navigation](navigation.md#exchange-version-2). The runtime accepts 1 and 2, and version 1 supplies no domain.
+Version 2 adds positive navigation domains and nothing else; see [navigation](navigation.md#exchange-version-2). The runtime accepts 1 to 3, and version 1 supplies no domain.
+
+## Exchange version 3
+
+Version 2 plus two required arrays, either of which may be empty. Everything else keeps its meaning, and versions 1 and 2 load as before with no physical content.
+
+```json
+{
+ "physicalDefinitions":[{"id":"cliff-face","package":"assets/cliff-survey","timeIndex":0,"orientationIndex":0,"bakedYaw":0,
+   "roles":{"vision":{"map":"ground","minY":0,"maxY":3},"movement":null}}],
+ "physicalPlacements":[{"id":"cliff-001","definition":"cliff-face","x":1200,"y":0,"z":800,"yaw":90}]
+}
+```
+
+IDs are unique within each array; placements refer only to physical definitions and need no visual placement. Package paths are confined like visual ones. Indices are nonnegative, `bakedYaw` in [0, 360) and equal to the sample's rotation. A null role is explicitly empty; otherwise it names a produced map and a local interval in metres with `minY < maxY`. Several contributions are several placements.
+
+`TerrainContent.Load` checks these declarations only and opens no package. `TerrainPhysicalLoader.Load` resolves and validates them, all or nothing; see [knowledge and perception](knowledge-perception.md#static-physical-content). A host that only renders does not call it, so a rendered scene is not evidence that its physical content is valid.
 
 ## Runtime consumption (M062)
 

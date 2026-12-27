@@ -85,6 +85,7 @@ Whether an overlap forbids anything is the game's decision. There is no automati
 | `QueryRadius(center, radius, results, categories)` | Bodies whose bounds come within a horizontal distance, at any elevation. |
 | `FindOverlaps(candidate, role, otherRole, results, ignore, categories)` | Narrow phase: bodies whose `otherRole` geometry shares positive volume with the candidate's `role` geometry. |
 | `TryGetBounds(id, out bounds)` | Conservative world bounds of one body. |
+| `IsObstructed(from, to, role, scratch, ...)`, `TryFindObstruction` | Whether a finite segment runs through role geometry; semantics in [knowledge and perception](knowledge-perception.md#segment-obstruction), which also adds sensory queries (M067). |
 
 `AllCategories` matches every body, including one without categories.
 
@@ -146,4 +147,4 @@ Candidate counts follow local density, not population. The setup times are singl
 
 ## Limitations
 
-Windows x64 only; Linux and NativeAOT are unqualified. No terrain geometry (resolved terrain is [content](terrain-content.md), not spatial bodies), pathfinding, perception, movement controllers, continuous collision, physics, support propagation, parent/child transforms, picking, persistence or streaming. Geometry is 2D occupancy with one elevation interval per role. The index is a single-level grid without geographic locking: any writer of a spatial store excludes its queries. The importer does not reject symbolic links inside a package directory, and validates but does not use per-instance root transforms (their quaternions are not checked for unit length).
+Windows x64 only; Linux and NativeAOT are unqualified. No terrain geometry (resolved terrain is [content](terrain-content.md), not spatial bodies), pathfinding, movement controllers, continuous collision, physics, support propagation, parent/child transforms, picking, persistence or streaming. Geometry is 2D occupancy with one elevation interval per role. The index is a single-level grid without geographic locking: any writer of a spatial store excludes its queries. The importer does not reject symbolic links inside a package directory, and validates but does not use per-instance root transforms (their quaternions are not checked for unit length).
