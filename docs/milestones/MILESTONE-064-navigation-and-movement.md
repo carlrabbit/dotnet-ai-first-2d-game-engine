@@ -48,3 +48,7 @@ Remaining before ready: agree bounded domain contract and context binding, settl
 ## Owner approval — 2026-12-27
 
 Owner accepts the technical recommendations and resolves the remaining product decisions: positive authored polygonal navigation domains coordinated with M063; approximate material-weighted routing with actual game-authored material speed applied during movement; explicit context connections with game-authored execution semantics. No requirement for globally optimal continuous weighted paths, inferred elevation, or automatic activity planning. Retain the combined M064 scope and horde exclusions. Technical contract reconciliation, dependency pin qualification, lifecycle design, obligation ledger and readiness review remain planner work; draft is not execution authority.
+
+## Contract reconciliation
+
+The [M064 planning contract](../greenfield/navigation-planning.md) specifies exchange v2 and navigation/movement/activity semantics. It supersedes unresolved alternatives in the earlier planning notes. M063 draft receives the same exchange section. Dependency pin, final acceptance, ledger and readiness review remain pending.
