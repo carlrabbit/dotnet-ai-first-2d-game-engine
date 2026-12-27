@@ -12,13 +12,26 @@ internal static class NavigationCharacterization
 {
     public static int Run(string[] args)
     {
+        if (args.Contains("--retention"))
+        {
+            return Write(args, new { retention = new[] { Retention(false), Retention(true) }, environment = Host() });
+        }
+
         var report = new
         {
             sparse = Sparse(),
             dense = new[] { Dense(6400), Dense(3200), Dense(1600) },
             movement = new[] { Movement(100, false), Movement(1000, false), Movement(100, true), Movement(1000, true) },
-            environment = new { Environment.OSVersion.VersionString, Environment.ProcessorCount, runtime = Environment.Version.ToString() },
+            environment = Host(),
         };
+        return Write(args, report);
+    }
+
+    private static object Host() =>
+        new { Environment.OSVersion.VersionString, Environment.ProcessorCount, runtime = Environment.Version.ToString() };
+
+    private static int Write(string[] args, object report)
+    {
         var text = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
         Console.WriteLine(text);
         var at = Array.IndexOf(args, "--out");
@@ -29,6 +42,56 @@ internal static class NavigationCharacterization
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Exploration that keeps reaching new ground: routes of about 100 m, each 150 m further along a lattice of
+    /// 2,500 places, three times over. Retention is read between queries.
+    /// </summary>
+    private static object Retention(bool dense)
+    {
+        const long Budget = 4L << 20;
+        const int Queries = 7_500, Places = 50;
+        var world = new NavigationWorkload(800_000, 800_000, regionBudget: Budget);
+        var crates = dense ? world.Crates(60_000, 60_000, 800) : 0;
+        var query = new NavigationQuery();
+        var points = new List<object>();
+        var clock = Stopwatch.StartNew();
+        var (succeeded, most) = (0, 0L);
+        for (var i = 0; i < Queries; i++)
+        {
+            var step = dense ? 1_000 : 15_000;
+            int x = 500 + (i % Places * step), z = 500 + (i / Places % Places * step);
+            succeeded += world.Find(world.At(x, z), world.At(x + 7_000, z + 7_000), query) == RouteStatus.Success ? 1 : 0;
+            var statistics = world.Navigation.Statistics;
+            most = Math.Max(most, statistics.RetainedBytes);
+            if ((i + 1) % 1_250 == 0)
+            {
+                points.Add(new
+                {
+                    queries = i + 1,
+                    statistics.Regions,
+                    statistics.RegionSlots,
+                    statistics.RetainedBytes,
+                    statistics.RegionsBuilt,
+                    statistics.RegionsEvicted,
+                    heapBytes = GC.GetTotalMemory(forceFullCollection: true),
+                    queryCapacity = query.Capacity,
+                });
+            }
+        }
+
+        return new
+        {
+            domain = dense ? "crates every 8 m over 600 x 600 m" : "8 x 8 km without structures",
+            budgetBytes = Budget,
+            crates,
+            succeeded,
+            queries = Queries,
+            mostRetainedBytesBetweenQueries = most,
+            seconds = Math.Round(clock.Elapsed.TotalSeconds, 1),
+            checkpoints = points,
+        };
     }
 
     private static object Construct(NavigationWorkload world, NavigationQuery query, NavPoint from, NavPoint to)

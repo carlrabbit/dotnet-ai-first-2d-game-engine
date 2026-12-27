@@ -15,7 +15,7 @@ internal sealed class NavigationWorkload
     private readonly Operation<NavigationQuery, RouteStatus> _find;
     private (NavPoint From, NavPoint To) _ends;
 
-    public NavigationWorkload(int width, int depth, int regionSize = 3200)
+    public NavigationWorkload(int width, int depth, int regionSize = 3200, long regionBudget = 64L << 20)
     {
         var path = Path.Combine(Path.GetTempPath(), $"nav-bench-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
@@ -58,7 +58,7 @@ internal sealed class NavigationWorkload
         Clock = world.Coordinate();
         _bodies = world.RegisterSpatial("bodies", _catalog);
         Navigation = NavigationService.Compose(
-            world, content, _bodies, [new NavigationProfile { Name = "walker", Domains = ["land"], Radius = Radius, ObstructionRole = "ground" }], new NavigationOptions(regionSize));
+            world, content, _bodies, [new NavigationProfile { Name = "walker", Domains = ["land"], Radius = Radius, ObstructionRole = "ground" }], new NavigationOptions(regionSize, RegionBudget: regionBudget));
         Movement = MovementService.Compose(
             Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150 }]);
         Ground = content.Context("ground");

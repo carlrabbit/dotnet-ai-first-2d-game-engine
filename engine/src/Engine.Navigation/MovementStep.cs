@@ -327,7 +327,7 @@ public sealed partial class MovementService
     {
         reason = MovementReason.None;
         if (_routes.TryGetValue(actor, out route!) && route.Serial == mover.Route && route.Token == mover.Token &&
-            _navigation.IsCurrent(context, policy.Profile, route.Dependencies.AsSpan(0, route.DependencyCount)))
+            _navigation.Revalidate(context, policy.Profile, route.Dependencies.AsSpan(0, route.DependencyCount)))
         {
             return true;
         }

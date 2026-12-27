@@ -12,18 +12,25 @@ public sealed partial class MovementService
     /// </summary>
     public Operation<MovementAcquire, CommitResult> Acquire { get; private set; } = null!;
 
-    /// <summary>Moves along a direction; a zero vector stops.</summary>
+    /// <summary>Starts a new request along a direction; a zero vector stops. Needs the current control only.</summary>
     public Operation<MoveDirection, CommitResult> Direction { get; private set; } = null!;
 
+    /// <summary>Starts a new request to a goal. Needs the current control only.</summary>
     public Operation<MoveDestination, CommitResult> Destination { get; private set; } = null!;
 
-    /// <summary>Ends the request's progression, keeping control.</summary>
+    /// <summary>
+    /// Ends the named request's progression, keeping control. A replaced request is refused as stale; one that
+    /// already ended keeps its outcome.
+    /// </summary>
     public Operation<MovementReceipt, CommitResult> Cancel { get; private set; } = null!;
 
-    /// <summary>Gives control up. A receipt that is no longer current releases nothing and succeeds.</summary>
+    /// <summary>
+    /// Gives control up. A receipt that is no longer current releases nothing and succeeds. Control a live
+    /// activity run holds is refused: its activity releases it.
+    /// </summary>
     public Operation<MovementReceipt, CommitResult> Release { get; private set; } = null!;
 
-    /// <summary>The actor's current receipt; token zero when nothing controls it.</summary>
+    /// <summary>The receipt of the actor's current request; token zero when nothing controls it.</summary>
     public Operation<EntityId, MovementReceipt> Current { get; private set; } = null!;
 
     public Operation<MovementReceipt, MovementState> Inspect { get; private set; } = null!;
@@ -56,7 +63,7 @@ public sealed partial class MovementService
             }
 
             var still = length == 0;
-            return Change(context, args.Receipt, (mover, now) => Started(mover, now) with
+            return Change(context, args.Receipt, exact: false, (mover, now) => Requested(mover, now) with
             {
                 Intent = still ? MovementIntent.None : MovementIntent.Direction,
                 Status = still ? MovementStatus.Idle : MovementStatus.Active,
@@ -69,7 +76,7 @@ public sealed partial class MovementService
             });
         });
         Destination = Composed.Atomic<MoveDestination>("movement.destination", ControlAccess, (context, args) =>
-            Change(context, args.Receipt, (mover, now) => Started(mover, now) with
+            Change(context, args.Receipt, exact: false, (mover, now) => Requested(mover, now) with
             {
                 Intent = MovementIntent.Destination,
                 Status = MovementStatus.Active,
@@ -79,32 +86,45 @@ public sealed partial class MovementService
             }));
         Cancel = Composed.Atomic<MovementReceipt>("movement.cancel", ControlAccess, (context, receipt) =>
         {
-            var result = Change(context, receipt, (mover, now) => Started(mover, now) with
+            // Cancelling is the outcome of this request, not a new one.
+            var result = Change(context, receipt, exact: true, (mover, now) => mover.Terminal
+                ? mover
+                : Started(mover, now) with
+                {
+                    Intent = MovementIntent.None,
+                    Status = MovementStatus.Cancelled,
+                    Terminal = true,
+                    FractionX = 0,
+                    FractionZ = 0,
+                });
+            if (result.RejectionReason is null)
             {
-                Intent = MovementIntent.None,
-                Status = MovementStatus.Cancelled,
-                Terminal = true,
-                FractionX = 0,
-                FractionZ = 0,
-            });
-            Retire(receipt.Actor);
+                Retire(receipt.Actor);
+            }
+
             return result;
         });
         Release = Composed.Atomic<MovementReceipt>("movement.release", ControlAccess, (context, receipt) =>
         {
-            if (context.IsAlive(receipt.Actor) && context.Read(Movers).TryGet(receipt.Actor, out var mover) && mover.Token == receipt.Token)
+            if (context.IsAlive(receipt.Actor) && context.Read(Movers).TryGet(receipt.Actor, out var mover) &&
+                mover.Token == receipt.Token && mover.Status != MovementStatus.Released)
             {
+                if (mover.Owner.Group >= 0 && Alive(context, receipt.Actor, mover.Owner))
+                {
+                    return Decision.Reject(MovementRejection.Held);
+                }
+
                 Drop(context, receipt.Actor, in mover);
             }
 
             return Decision.Commit;
         });
         Current = Operation.Define<EntityId, MovementReceipt>("movement.current", read, (context, actor) =>
-            new MovementReceipt(
-                actor,
-                context.Read(Movers).TryGet(actor, out var mover) && mover.Status != MovementStatus.Released ? mover.Token : 0));
+            context.Read(Movers).TryGet(actor, out var mover) && mover.Status != MovementStatus.Released
+                ? new MovementReceipt(actor, mover.Token, mover.Request)
+                : new MovementReceipt(actor, 0, 0));
         Inspect = Operation.Define<MovementReceipt, MovementState>("movement.inspect", read, (context, receipt) =>
-            context.Read(Movers).TryGet(receipt.Actor, out var mover) && mover.Token == receipt.Token && mover.Status != MovementStatus.Released
+            context.Read(Movers).TryGet(receipt.Actor, out var mover) && Names(receipt, in mover)
                 ? new MovementState(mover.Status, mover.Reason, mover.Terminal, mover.Intent, mover.Connection, mover.Transition)
                 : new MovementState(MovementStatus.Superseded, MovementReason.None, true, MovementIntent.None, -1, 0));
         CompleteTransition = Operation.Define<TransitionCompletion, CommitResult>("movement.complete-transition", transition, Complete);
@@ -142,10 +162,18 @@ public sealed partial class MovementService
         Since = now,
     };
 
-    private Decision Change(SimContext context, MovementReceipt receipt, Func<Mover, SimulationInstant, Mover> change)
+    /// <summary>A new intent: the previous request's receipts stop observing anything.</summary>
+    private static Mover Requested(in Mover mover, SimulationInstant now) => Started(mover, now) with { Request = mover.Request + 1 };
+
+    private static bool Names(in MovementReceipt receipt, in Mover mover) =>
+        mover.Token == receipt.Token && mover.Request == receipt.Request && mover.Status != MovementStatus.Released;
+
+    private Decision Change(
+        SimContext context, MovementReceipt receipt, bool exact, Func<Mover, SimulationInstant, Mover> change)
     {
         if (!context.IsAlive(receipt.Actor) || !context.Read(Movers).TryGet(receipt.Actor, out var mover) ||
-            mover.Token != receipt.Token || mover.Status == MovementStatus.Released || !Alive(context, receipt.Actor, mover.Owner))
+            mover.Token != receipt.Token || (exact && mover.Request != receipt.Request) || mover.Status == MovementStatus.Released ||
+            !Alive(context, receipt.Actor, mover.Owner))
         {
             return Decision.Reject(MovementRejection.Stale);
         }
@@ -177,6 +205,7 @@ public sealed partial class MovementService
         {
             Owner = owner,
             Token = old.Token + 1,
+            Request = old.Request + 1,
             Transition = old.Transition,
             Policy = policy,
             Status = MovementStatus.Idle,
@@ -202,6 +231,7 @@ public sealed partial class MovementService
         context.Write(Movers).Set(actor, new Mover
         {
             Token = mover.Token,
+            Request = mover.Request,
             Transition = mover.Transition,
             Policy = mover.Policy,
             Status = MovementStatus.Released,
@@ -213,8 +243,7 @@ public sealed partial class MovementService
     private string? Pending(SimContext context, MovementReceipt receipt, long transition, out Mover mover, out SimulationInstant changed)
     {
         (mover, changed) = (default, default);
-        if (!context.IsAlive(receipt.Actor) || !context.Read(Movers).TryGet(receipt.Actor, out mover) ||
-            mover.Token != receipt.Token || mover.Status == MovementStatus.Released)
+        if (!context.IsAlive(receipt.Actor) || !context.Read(Movers).TryGet(receipt.Actor, out mover) || !Names(receipt, in mover))
         {
             return MovementRejection.Stale;
         }

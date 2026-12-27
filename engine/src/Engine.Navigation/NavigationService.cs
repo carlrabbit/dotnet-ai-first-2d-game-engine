@@ -5,8 +5,8 @@ namespace Engine.Navigation;
 
 /// <summary>
 /// The world local navigation of one terrain content: derived, actor independent meshes built lazily by
-/// region, shared by profiles of equal geometry, and replaced when committed structural bodies change. It
-/// holds no authoritative state. Its stores' writers and readers are serialized by admission; its own lock
+/// region, shared by profiles of equal geometry, replaced when committed structural bodies change and dropped
+/// least recently used first beyond the retention budget. It holds no authoritative state. Its stores' writers and readers are serialized by admission; its own lock
 /// only serializes concurrent readers of the cache.
 /// </summary>
 public sealed partial class NavigationService
@@ -23,6 +23,11 @@ public sealed partial class NavigationService
     private long _revision;
     private long _built;
     private long _invalidated;
+    private long _evicted;
+    private long _retained;
+    private long _uses;
+    private readonly long _budget;
+    private readonly List<(long Used, int Geometry, int Context, long Key)> _oldest = [];
 
     private NavigationService(
         TerrainContent content,
@@ -38,6 +43,7 @@ public sealed partial class NavigationService
         Members = members;
         _inputs = [bodies, members];
         RegionSize = options.RegionSize;
+        _budget = options.RegionBudget;
         PortalSpacing = options.PortalSpacing > 0 ? options.PortalSpacing : Math.Clamp(options.RegionSize / 4, 1, 800);
         ReadAccess = AccessSet.Of(Access.Read(bodies), Access.Read(members));
         for (var i = 0; i < content.Connections.Count; i++)
@@ -61,6 +67,9 @@ public sealed partial class NavigationService
     /// <summary>The authoritative context associations; register bodies here.</summary>
     public ComponentStore<NavigationBody> Members { get; }
 
+    /// <summary>Structural footprint changes remembered for judging held routes.</summary>
+    public const int ChangeHistory = 256;
+
     public int RegionSize { get; }
 
     public int PortalSpacing { get; }
@@ -74,12 +83,13 @@ public sealed partial class NavigationService
         {
             lock (_gate)
             {
-                int regions = 0, failed = 0;
-                long triangles = 0, portals = 0, walls = 0, bytes = 0;
+                int regions = 0, failed = 0, slots = 0;
+                long triangles = 0, portals = 0, walls = 0;
                 foreach (var geometry in _geometries)
                 {
                     foreach (var cache in geometry.Regions)
                     {
+                        slots += cache.EnsureCapacity(0);
                         foreach (var region in cache.Values)
                         {
                             regions++;
@@ -87,12 +97,12 @@ public sealed partial class NavigationService
                             triangles += region.Triangles;
                             portals += region.Links.Length;
                             walls += region.Walls.Length;
-                            bytes += region.Bytes;
                         }
                     }
                 }
 
-                return new NavigationStatistics(regions, _built, _invalidated, failed, triangles, portals, walls, bytes);
+                return new NavigationStatistics(
+                    regions, _built, _invalidated, failed, triangles, portals, walls, _retained, _evicted, slots);
             }
         }
     }
@@ -114,6 +124,7 @@ public sealed partial class NavigationService
         ArgumentNullException.ThrowIfNull(profiles);
         options ??= new NavigationOptions();
         ArgumentOutOfRangeException.ThrowIfLessThan(options.RegionSize, 100);
+        ArgumentOutOfRangeException.ThrowIfNegative(options.RegionBudget);
         if (bodies.Index is not SpatialIndex index)
         {
             throw new SimulationException("spatial.unindexed", $"'{bodies.Name}' was not registered as a spatial store.");
@@ -179,11 +190,24 @@ public sealed partial class NavigationService
         Admit(context);
         lock (_gate)
         {
-            return Search(context, _profiles[profile], start, goal, query);
+            query.Stamp = _profiles[profile].Geometry.Changed;
+            try
+            {
+                return Search(context, _profiles[profile], start, goal, query);
+            }
+            finally
+            {
+                query.ReleaseRegions();
+                Evict();
+            }
         }
     }
 
-    /// <summary>Whether every region the query's route crosses is still the one it was found in.</summary>
+    /// <summary>
+    /// Whether no committed structural change has reached a region the route crosses since it was found. Dropping
+    /// cached regions does not make a route stale. A route older than the last
+    /// <see cref="ChangeHistory"/> changes is taken to be stale.
+    /// </summary>
     public bool IsCurrent(SimContext context, int profile, ReadOnlySpan<RouteDependency> dependencies)
     {
         Admit(context);
@@ -192,7 +216,7 @@ public sealed partial class NavigationService
             var geometry = _profiles[profile].Geometry;
             foreach (ref readonly var d in dependencies)
             {
-                if (!geometry.Regions[d.Context].TryGetValue(Key(d.X, d.Z), out var region) || region.Revision != d.Revision)
+                if (!geometry.Unchanged(in d))
                 {
                     return false;
                 }
@@ -200,6 +224,29 @@ public sealed partial class NavigationService
 
             return true;
         }
+    }
+
+    /// <summary>
+    /// <see cref="IsCurrent"/> for a held route, which also moves it up to now, so that each change is looked at
+    /// once and a route nothing reaches never ages out.
+    /// </summary>
+    internal bool Revalidate(SimContext context, int profile, Span<RouteDependency> dependencies)
+    {
+        if (!IsCurrent(context, profile, dependencies))
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            var now = _profiles[profile].Geometry.Changed;
+            foreach (ref var d in dependencies)
+            {
+                d = d with { Revision = now };
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -211,11 +258,21 @@ public sealed partial class NavigationService
         Admit(context);
         lock (_gate)
         {
-            return Clear(context, _profiles[profile], Ordinal(terrain), x0, z0, x1, z1);
+            try
+            {
+                return Clear(context, _profiles[profile], Ordinal(terrain), x0, z0, x1, z1);
+            }
+            finally
+            {
+                Evict();
+            }
         }
     }
 
-    /// <summary>Drops every derived region, also failed ones, which are then tried again on demand.</summary>
+    /// <summary>
+    /// Drops every derived region, also failed ones, which are then tried again on demand. Held routes stay
+    /// current: nothing structural changed.
+    /// </summary>
     public void Trim()
     {
         lock (_gate)
@@ -228,6 +285,10 @@ public sealed partial class NavigationService
                     cache.TrimExcess();
                 }
             }
+
+            _retained = 0;
+            _oldest.Clear();
+            _oldest.TrimExcess();
         }
     }
 
@@ -314,6 +375,7 @@ public sealed partial class NavigationService
         var cache = geometry.Regions[ordinal];
         if (cache.TryGetValue(Key(x, z), out var region))
         {
+            region.LastUsed = ++_uses;
             return region;
         }
 
@@ -331,9 +393,58 @@ public sealed partial class NavigationService
         }
 
         region = Derive(context, geometry, domain, ordinal, originX, originZ, halo);
+        region.LastUsed = ++_uses;
         cache.Add(Key(x, z), region);
         _built++;
+        _retained += region.Bytes;
         return region;
+    }
+
+    /// <summary>
+    /// Between operations only, so that no search loses a region it is walking. Drops down to seven eighths of
+    /// the budget, so that the ordering is not repeated for every region built at the limit.
+    /// </summary>
+    private void Evict()
+    {
+        if (_retained <= _budget)
+        {
+            return;
+        }
+
+        _oldest.Clear();
+        for (var g = 0; g < _geometries.Count; g++)
+        {
+            var regions = _geometries[g].Regions;
+            for (var c = 0; c < regions.Length; c++)
+            {
+                foreach (var (key, region) in regions[c])
+                {
+                    _oldest.Add((region.LastUsed, g, c, key));
+                }
+            }
+        }
+
+        _oldest.Sort(static (a, b) => a.Used.CompareTo(b.Used));
+        foreach (var (_, g, c, key) in _oldest)
+        {
+            if (_retained <= _budget - (_budget / 8))
+            {
+                break;
+            }
+
+            _evicted += Drop(_geometries[g].Regions[c], key) ? 1 : 0;
+        }
+    }
+
+    private bool Drop(Dictionary<long, Region> cache, long key)
+    {
+        if (!cache.Remove(key, out var region))
+        {
+            return false;
+        }
+
+        _retained -= region.Bytes;
+        return true;
     }
 
     private Region Derive(SimContext context, Geometry2D geometry, Geometry domain, int ordinal, long originX, long originZ, int halo)
@@ -436,7 +547,10 @@ public sealed partial class NavigationService
         return from <= to;
     }
 
-    /// <summary>Drops the regions a changed structural footprint can influence, under the publishing claim.</summary>
+    /// <summary>
+    /// Records a changed structural footprint and drops the cached regions it can influence, under the publishing
+    /// claim.
+    /// </summary>
     private void Invalidate(ulong contexts, uint categories, in SpatialBounds bounds)
     {
         foreach (var geometry in _geometries)
@@ -449,6 +563,9 @@ public sealed partial class NavigationService
             var halo = RegionBuilder.Halo(geometry.Radius);
             int x0 = RegionOf((double)bounds.MinX - halo), x1 = RegionOf((double)bounds.MaxX + halo);
             int z0 = RegionOf((double)bounds.MinZ - halo), z1 = RegionOf((double)bounds.MaxZ + halo);
+
+            // Also for regions not cached now: a held route may cross them.
+            geometry.Record(new Change(contexts, x0, x1, z0, z1));
             for (var c = 0; c < geometry.Regions.Length; c++)
             {
                 var cache = geometry.Regions[c];
@@ -463,7 +580,7 @@ public sealed partial class NavigationService
                     {
                         for (var z = z0; z <= z1; z++)
                         {
-                            _invalidated += cache.Remove(Key(x, z)) ? 1 : 0;
+                            _invalidated += Drop(cache, Key(x, z)) ? 1 : 0;
                         }
                     }
                 }
@@ -474,8 +591,7 @@ public sealed partial class NavigationService
                         int x = (int)(key >> 32), z = (int)key;
                         if (x >= x0 && x <= x1 && z >= z0 && z <= z1)
                         {
-                            cache.Remove(key);
-                            _invalidated++;
+                            _invalidated += Drop(cache, key) ? 1 : 0;
                         }
                     }
                 }
@@ -583,7 +699,41 @@ public sealed partial class NavigationService
         public Geometry?[] Domains { get; } = domains;
 
         public Dictionary<long, Region>[] Regions { get; } = [.. domains.Select(_ => new Dictionary<long, Region>())];
+
+        private readonly Change[] _changes = new Change[ChangeHistory];
+
+        /// <summary>Structural footprints that have changed so far.</summary>
+        public long Changed { get; private set; }
+
+        public void Record(Change change)
+        {
+            _changes[Changed % ChangeHistory] = change;
+            Changed++;
+        }
+
+        public bool Unchanged(in RouteDependency region)
+        {
+            if (Changed - region.Revision is < 0 or > ChangeHistory)
+            {
+                return false;
+            }
+
+            for (var i = region.Revision; i < Changed; i++)
+            {
+                ref readonly var c = ref _changes[i % ChangeHistory];
+                if ((c.Contexts & (1UL << region.Context)) != 0 &&
+                    region.X >= c.X0 && region.X <= c.X1 && region.Z >= c.Z0 && region.Z <= c.Z1)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
+
+    /// <summary>The regions one changed footprint reaches, by region index.</summary>
+    private readonly record struct Change(ulong Contexts, int X0, int X1, int Z0, int Z1);
 
     private sealed record Profile(
         NavigationProfile Source, Geometry2D Geometry, double[] Costs, double DefaultCost, double MinimumCost, int[] Connections)

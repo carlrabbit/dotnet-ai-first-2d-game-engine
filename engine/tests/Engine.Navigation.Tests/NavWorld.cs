@@ -218,8 +218,11 @@ internal sealed class NavWorld
     {
         var receipt = Acquire(actor, policy);
         Clock.Execute(Movement.Destination, new MoveDestination(receipt, goal));
-        return receipt;
+        return Current(actor);
     }
+
+    /// <summary>The receipt of the actor's current request.</summary>
+    public MovementReceipt Current(EntityId actor) => Clock.Execute(Movement.Current, actor);
 
     public MovementState Inspect(MovementReceipt receipt) => Clock.Execute(Movement.Inspect, receipt);
 

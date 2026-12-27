@@ -52,7 +52,11 @@ public sealed record NavigationProfile
 
 /// <param name="RegionSize">Edge of a derived mesh region in centimetres.</param>
 /// <param name="PortalSpacing">Longest stretch of a portal served by one search node; 0 takes 800, or a quarter of a smaller region.</param>
-public sealed record NavigationOptions(int RegionSize = 3200, int PortalSpacing = 0);
+/// <param name="RegionBudget">
+/// Bytes of derived mesh kept between operations, over all profiles and contexts; the least recently used
+/// regions beyond it are dropped and derived again when needed. One operation may exceed it while it runs.
+/// </param>
+public sealed record NavigationOptions(int RegionSize = 3200, int PortalSpacing = 0, long RegionBudget = 64L << 20);
 
 public enum RouteStatus
 {
@@ -86,4 +90,6 @@ public readonly record struct NavigationStatistics(
     long Triangles,
     long Portals,
     long ConstraintSegments,
-    long RetainedBytes);
+    long RetainedBytes,
+    long RegionsEvicted,
+    int RegionSlots);

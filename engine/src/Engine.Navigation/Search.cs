@@ -357,16 +357,16 @@ public sealed partial class NavigationService
 
     private void Depend(NavigationQuery query, Region region)
     {
+        var (x, z) = ((int)Math.Round(region.OriginX / RegionSize), (int)Math.Round(region.OriginZ / RegionSize));
         foreach (var known in query.Depends)
         {
-            if (known.Revision == region.Revision)
+            if (known.Context == region.Context && known.X == x && known.Z == z)
             {
                 return;
             }
         }
 
-        query.Depends.Add(new RouteDependency(
-            region.Context, (int)Math.Round(region.OriginX / RegionSize), (int)Math.Round(region.OriginZ / RegionSize), region.Revision));
+        query.Depends.Add(new RouteDependency(region.Context, x, z, query.Stamp));
     }
 
     /// <summary>

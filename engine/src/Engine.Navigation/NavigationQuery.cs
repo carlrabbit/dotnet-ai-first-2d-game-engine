@@ -2,7 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace Engine.Navigation;
 
-/// <summary>One derived region a route was found in.</summary>
+/// <summary>One region a route was found in.</summary>
+/// <param name="Revision">
+/// How many structural changes its geometry had seen. Dropping and deriving the region again changes nothing.
+/// </param>
 public readonly record struct RouteDependency(int Context, int X, int Z, long Revision);
 
 /// <summary>
@@ -19,6 +22,9 @@ public sealed class NavigationQuery
     internal readonly List<RouteWaypoint> Points = [];
     internal readonly List<RouteDependency> Depends = [];
     internal LinkEnd[] Ends = [];
+
+    /// <summary>The structural change count the running search reads.</summary>
+    internal long Stamp;
 
     /// <summary>The waypoints after the start, ending at the goal. Empty unless the last search succeeded.</summary>
     public ReadOnlySpan<RouteWaypoint> Waypoints => CollectionsMarshal.AsSpan(Points);
@@ -43,6 +49,13 @@ public sealed class NavigationQuery
         Portals.TrimExcess();
         Points.TrimExcess();
         Depends.TrimExcess();
+    }
+
+    /// <summary>Lets go of the regions a finished search walked, so that idle scratch keeps none alive.</summary>
+    internal void ReleaseRegions()
+    {
+        Nodes.Clear();
+        Array.Clear(Ends);
     }
 
     internal void Clear()

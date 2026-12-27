@@ -49,15 +49,16 @@ public class ContractTests
         world.Clock.Execute(world.Movement.Direction, new MoveDirection(receipt, 0, 0));
         world.Run(1);
         await Assert.That(world.Position(actor)).IsEqualTo((200, 100));
-        await Assert.That(world.Inspect(receipt).Status).IsEqualTo(MovementStatus.Idle);
+        await Assert.That(world.Inspect(world.Current(actor)).Status).IsEqualTo(MovementStatus.Idle);
 
         world.Clock.Execute(world.Movement.Destination, new MoveDestination(receipt, world.At(900, 100)));
         world.Run(1);
-        world.Clock.Execute(world.Movement.Cancel, receipt);
+        var request = world.Current(actor);
+        world.Clock.Execute(world.Movement.Cancel, request);
         world.Run(1);
         await Assert.That(world.Position(actor)).IsEqualTo((300, 100));
-        await Assert.That(world.Inspect(receipt).Status).IsEqualTo(MovementStatus.Cancelled);
-        await Assert.That(world.Inspect(receipt).Terminal).IsTrue();
+        await Assert.That(world.Inspect(request).Status).IsEqualTo(MovementStatus.Cancelled);
+        await Assert.That(world.Inspect(request).Terminal).IsTrue();
     }
 
     [Test]

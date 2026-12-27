@@ -27,6 +27,7 @@ public sealed class ActivityMovement
         (Acquire, Release, Go, Current, Settled, Outcome) = (acquire, release, go, current, settled, outcome);
     }
 
+    /// <summary>Takes control for the actor's run. A run already holding it is refused and keeps it.</summary>
     public Operation<ActivityMover, CommitResult> Acquire { get; }
 
     /// <summary>Releases only what this run holds, also while the activity is ending.</summary>
@@ -34,6 +35,7 @@ public sealed class ActivityMovement
 
     public Operation<ActivityDestination, CommitResult> Go { get; }
 
+    /// <summary>The receipt of the request this run last made with <see cref="Go"/>.</summary>
     public Operation<EntityId, MovementReceipt> Current { get; }
 
     /// <summary>Whether the request can make no further progress.</summary>
@@ -80,9 +82,20 @@ public sealed partial class MovementService
 
         return new ActivityMovement(
             Composed.Atomic<ActivityMover>($"{prefix}.acquire", ControlAccess, (context, args) =>
-                Owner(context, args.Actor, out var owner) && Running(context, args.Actor, in owner, out _)
-                    ? TryAcquire(context, args.Actor, args.Policy, owner)
-                    : Decision.Reject(MovementRejection.NotRunning)),
+            {
+                if (!Owner(context, args.Actor, out var owner) || !Running(context, args.Actor, in owner, out _))
+                {
+                    return Decision.Reject(MovementRejection.NotRunning);
+                }
+
+                // Overlapping scopes of one run would release each other's control, so there is only ever one.
+                if (context.Read(Movers).TryGet(args.Actor, out var held) && held.Status != MovementStatus.Released && held.Owner == owner)
+                {
+                    return Decision.Reject(MovementRejection.Held);
+                }
+
+                return TryAcquire(context, args.Actor, args.Policy, owner);
+            }),
             Composed.Atomic<ActivityMover>($"{prefix}.release", ControlAccess, (context, args) =>
             {
                 if (Owner(context, args.Actor, out var owner) && context.Read(Movers).TryGet(args.Actor, out var mover) &&
@@ -94,12 +107,29 @@ public sealed partial class MovementService
                 return Decision.Commit;
             }),
             Composed.Atomic<ActivityDestination>($"{prefix}.go", ControlAccess, (context, args) =>
-                Owner(context, args.Actor, out var owner) && context.Read(Movers).TryGet(args.Actor, out var mover) && mover.Owner == owner
-                    ? Destination.Invoke(context, new MoveDestination(new MovementReceipt(args.Actor, mover.Token), args.Goal)) is { Reason: { } refused }
-                        ? Decision.Reject(refused)
-                        : Decision.Commit
-                    : Decision.Reject(MovementRejection.Stale)),
-            Current,
+            {
+                if (!Owner(context, args.Actor, out var owner) || !context.Read(Movers).TryGet(args.Actor, out var mover) || mover.Owner != owner)
+                {
+                    return Decision.Reject(MovementRejection.Stale);
+                }
+
+                var control = new MovementReceipt(args.Actor, mover.Token, mover.Request);
+                if (Destination.Invoke(context, new MoveDestination(control, args.Goal)) is { Reason: { } refused })
+                {
+                    return Decision.Reject(refused);
+                }
+
+                // Noted in the commit that makes the request, so that a redirection after it cannot be taken for it.
+                var movers = context.Write(Movers);
+                var made = movers.Get(args.Actor);
+                movers.Set(args.Actor, made with { Sent = made.Request });
+                return Decision.Commit;
+            }),
+            Operation.Define<EntityId, MovementReceipt>($"{prefix}.sent", Current.Access, (context, actor) =>
+                Owner(context, actor, out var owner) && context.Read(Movers).TryGet(actor, out var mover) &&
+                mover.Status != MovementStatus.Released && mover.Owner == owner
+                    ? new MovementReceipt(actor, mover.Token, mover.Sent)
+                    : new MovementReceipt(actor, 0, 0)),
             Operation.Define<MovementReceipt, bool>($"{prefix}.settled", Inspect.Access, (context, receipt) =>
                 Inspect.Invoke(context, receipt).Terminal),
             Operation.Define<MovementReceipt, MovementStatus>($"{prefix}.outcome", Inspect.Access, (context, receipt) =>

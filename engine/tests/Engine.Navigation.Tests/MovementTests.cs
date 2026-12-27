@@ -74,7 +74,7 @@ public class MovementTests
         world.Run(3);
         // The step that would cross is refused whole: 1 km of intended travel never passes the fence.
         await Assert.That(world.Position(actor).Z).IsLessThanOrEqualTo(970);
-        await Assert.That(world.Inspect(receipt).Reason).IsEqualTo(MovementReason.Obstructed);
+        await Assert.That(world.Inspect(world.Current(actor)).Reason).IsEqualTo(MovementReason.Obstructed);
     }
 
     [Test]
@@ -176,6 +176,6 @@ public class MovementTests
         world.Clock.Execute(world.Movement.Direction, new MoveDirection(receipt, 0, 1));
         world.Run(20);
         await Assert.That(world.Position(actor).Z).IsBetween(960, 970);
-        await Assert.That(world.Inspect(receipt).Reason).IsEqualTo(MovementReason.Obstructed);
+        await Assert.That(world.Inspect(world.Current(actor)).Reason).IsEqualTo(MovementReason.Obstructed);
     }
 }

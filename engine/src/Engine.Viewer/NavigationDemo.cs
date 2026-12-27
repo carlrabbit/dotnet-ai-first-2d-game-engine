@@ -21,7 +21,7 @@ public sealed class NavigationDemo
     private readonly ComponentStore<SpatialBody> _bodies;
     private readonly NavigationService _navigation;
     private readonly MovementService _movement;
-    private readonly MovementReceipt _receipt;
+    private readonly MovementReceipt _receipt; // Of the one destination request.
     private Yaw _facing;
 
     private NavigationDemo(TerrainScene scene, PhysicalCatalog catalog, SpritePackage walker)
@@ -61,8 +61,9 @@ public sealed class NavigationDemo
             return id;
         });
         Require(_clock.Execute(_movement.Acquire, new MovementAcquire(Actor, 0)));
+        var control = _clock.Execute(_movement.Current, Actor);
+        Require(_clock.Execute(_movement.Destination, new MoveDestination(control, new NavPoint(content.Context("upper"), Goal.X, Goal.Z))));
         _receipt = _clock.Execute(_movement.Current, Actor);
-        Require(_clock.Execute(_movement.Destination, new MoveDestination(_receipt, new NavPoint(content.Context("upper"), Goal.X, Goal.Z))));
     }
 
     public static (int X, int Z) Start => (-400, -200);

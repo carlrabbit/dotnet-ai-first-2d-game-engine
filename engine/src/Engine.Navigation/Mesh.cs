@@ -27,7 +27,11 @@ internal sealed class Region
 
     public required double Size { get; init; }
 
+    /// <summary>Unique per derivation; identifies this instance within one search.</summary>
     public required long Revision { get; init; }
+
+    /// <summary>When it was last asked for, to choose what to drop. Written under the cache's lock.</summary>
+    public long LastUsed { get; set; }
 
     public int Context { get; init; }
 
@@ -52,16 +56,24 @@ internal sealed class Region
 
     public int Triangles => Material.Length;
 
-    public long Bytes =>
-        ((long)Vx.Length * 16) + (Material.Length * 4L) + (First.Length * 4L) + (Links.Length * 40L) +
-        (Sides.Sum(s => (long)s.Length) * 24) + (Walls.Length * 32L) + (_cellStart.Length * 4L) + (_cellItems.Length * 4L) + 160;
+    /// <summary>Approximate retained size, fixed when the region is indexed.</summary>
+    public long Bytes { get; private set; }
 
+    /// <summary>Completes a derived region: its size, and a grid over the triangles of a busy one.</summary>
     public void Index()
     {
-        if (Triangles <= 48)
+        if (Triangles > 48)
         {
-            return;
+            Grid();
         }
+
+        Bytes = ((long)Vx.Length * 16) + (Material.Length * 4L) + (First.Length * 4L) + (Links.Length * 40L) +
+            (Sides.Sum(s => (long)s.Length) * 24) + (Walls.Length * 32L) + (_cellStart.Length * 4L) + (_cellItems.Length * 4L) +
+            (Failure?.Length * 2L ?? 0) + 256;
+    }
+
+    private void Grid()
+    {
 
         var lists = new List<int>[Cells * Cells];
         for (var t = 0; t < Triangles; t++)

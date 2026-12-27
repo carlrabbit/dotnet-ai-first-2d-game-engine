@@ -105,10 +105,12 @@ internal static class RegionBuilder
         }
         catch (Exception exception) when (exception is TopologyException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
-            return new Region
+            var failed = new Region
             {
                 OriginX = originX, OriginZ = originZ, Size = size, Context = context, Revision = revision, Failure = exception.Message,
             };
+            failed.Index();
+            return failed;
         }
     }
 
