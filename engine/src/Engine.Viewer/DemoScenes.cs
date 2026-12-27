@@ -16,6 +16,9 @@ public sealed record DemoScene(
     /// <summary>Game-owned effects of the scene; null for an opaque-only scene.</summary>
     public RainEffects? Rain { get; init; }
 
+    /// <summary>Static sprites of the scene, selected against each frame's viewport; null otherwise.</summary>
+    public StaticSpriteField? Field { get; init; }
+
     /// <summary>Game-placed baked effects of the scene; null otherwise.</summary>
     public SmokeStacks? Smoke { get; init; }
 }

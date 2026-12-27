@@ -29,6 +29,8 @@ public sealed partial class FramePreparer
     private int _height;
     private bool _complete;
     private bool _rejected;
+    private bool _fieldAdded;
+    private int _staticInstances;
 
     /// <param name="effects">The resident effect visuals; null when no effect will be submitted.</param>
     public FramePreparer(AtlasLayout atlas, EffectAtlas? effects = null)
@@ -44,7 +46,7 @@ public sealed partial class FramePreparer
     public PaletteSet? Palettes { get; private set; }
 
     /// <summary>Instances added since <c>Begin</c> (a composed character counts once).</summary>
-    public int Instances => _ids.Count;
+    public int Instances => _ids.Count + _staticInstances;
 
     public int QuadCount => Completed()._count;
 
@@ -91,6 +93,8 @@ public sealed partial class FramePreparer
         _near = float.NegativeInfinity;
         _complete = false;
         _rejected = false;
+        _fieldAdded = false;
+        _staticInstances = 0;
         BeginEffects();
     }
 
@@ -130,6 +134,35 @@ public sealed partial class FramePreparer
             Layers = instance.Layers,
             Palette = instance.Palette,
         });
+    }
+
+    /// <summary>The camera of the begun frame, reserved for its one static field.</summary>
+    internal Camera ClaimField()
+    {
+        ThrowIfRejected();
+        if (_camera is null || _complete)
+        {
+            throw new MultimediaException("scene.frame.state", "Add needs Begin and must precede Complete");
+        }
+
+        if (_fieldAdded)
+        {
+            throw new MultimediaException("scene.field.duplicate", "a frame takes one static field");
+        }
+
+        _fieldAdded = true;
+        return _camera;
+    }
+
+    internal int BegunWidth => _width;
+
+    internal int BegunHeight => _height;
+
+    /// <summary>A static field's sprite: its field already holds the ids unique and passes a negative part.</summary>
+    internal void AddStatic(in Submission submission)
+    {
+        AddPart(submission);
+        _staticInstances++;
     }
 
     /// <summary>Reserves an instance id; the parts of one composed instance share it.</summary>
@@ -292,7 +325,24 @@ public sealed partial class FramePreparer
 
     private void Validate(in Submission submission)
     {
-        var camera = _camera!;
+        ValidatePlacement(_camera!, in submission);
+        if (submission.Palette != 0 && (Palettes is null || submission.Palette < 0 || submission.Palette >= Palettes.Count))
+        {
+            throw new MultimediaException("recolor.palette.range", $"'{submission.Id}': palette {submission.Palette} is not in this frame's palette set");
+        }
+
+        if (submission.Layers is IReadOnlyList<string> list)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                _ = submission.Package.LayerIndex(list[i]);
+            }
+        }
+    }
+
+    /// <summary>The checks that need only the view: everything but palettes and layer names.</summary>
+    internal static void ValidatePlacement(Camera camera, in Submission submission)
+    {
         var package = submission.Package;
         var profile = package.Profile;
         if (!float.IsFinite(submission.Scale) || submission.Scale <= 0)
@@ -324,23 +374,9 @@ public sealed partial class FramePreparer
         {
             throw new MultimediaException("asset.selection.range", $"'{submission.Id}': direction {direction} does not exist");
         }
-
-        if (submission.Palette != 0 && (Palettes is null || submission.Palette < 0 || submission.Palette >= Palettes.Count))
-        {
-            throw new MultimediaException("recolor.palette.range", $"'{submission.Id}': palette {submission.Palette} is not in this frame's palette set");
-        }
-
-        var layers = submission.Layers;
-        if (layers is IReadOnlyList<string> list)
-        {
-            for (var i = 0; i < list.Count; i++)
-            {
-                _ = package.LayerIndex(list[i]);
-            }
-        }
     }
 
-    private static int MatchingDirection(in Submission submission, Camera camera)
+    internal static int MatchingDirection(in Submission submission, Camera camera)
     {
         var directions = submission.Package.DirectionArray;
         for (var i = 0; i < directions.Length; i++)
