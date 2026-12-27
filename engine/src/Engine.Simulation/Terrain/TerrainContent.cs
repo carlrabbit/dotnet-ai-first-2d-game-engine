@@ -2,9 +2,24 @@ using System.Collections.ObjectModel;
 
 namespace Engine.Simulation;
 
-/// <summary>A context of one <see cref="TerrainContent"/>: a planar navigation space. <c>default</c> names none.</summary>
-public readonly record struct TerrainContextId(int Value)
+/// <summary>
+/// A context of one <see cref="TerrainContent"/>: a planar navigation space. It belongs to the content
+/// that issued it and is refused by every other, including another load of the same manifest.
+/// <c>default</c> names none.
+/// </summary>
+public readonly record struct TerrainContextId
 {
+    internal TerrainContextId(long owner, int value)
+    {
+        Owner = owner;
+        Value = value;
+    }
+
+    /// <summary>The position in the owner's <see cref="TerrainContent.Contexts"/>, plus one.</summary>
+    public int Value { get; }
+
+    internal long Owner { get; }
+
     public bool IsNone => Value == 0;
 }
 
@@ -29,6 +44,9 @@ public sealed partial class TerrainContent
 {
     public const int SchemaVersion = 1;
 
+    private static long _lastIdentity;
+
+    private readonly long _identity;
     private readonly TerrainPlacement[] _placements;
     private readonly string[] _contexts;
     private readonly string[] _materials;
@@ -37,6 +55,7 @@ public sealed partial class TerrainContent
     private readonly RectIndex[] _restrictionRects;
 
     private TerrainContent(
+        long identity,
         TerrainDefinition[] definitions,
         TerrainPlacement[] placements,
         string[] contexts,
@@ -46,6 +65,7 @@ public sealed partial class TerrainContent
         RectIndex[] restrictionRects,
         TerrainConnection[] connections)
     {
+        _identity = identity;
         _placements = placements;
         _contexts = contexts;
         _contextIds = contextIds;
@@ -63,7 +83,7 @@ public sealed partial class TerrainContent
 
     public ReadOnlyCollection<TerrainPlacement> Placements { get; }
 
-    /// <summary>Context names; <see cref="TerrainContextId.Value"/> is the index plus one.</summary>
+    /// <summary>Context names, in the order of <see cref="TerrainContextId.Value"/>.</summary>
     public ReadOnlyCollection<string> Contexts { get; }
 
     /// <summary>The opaque game-authored ground material ids in use.</summary>
@@ -103,7 +123,7 @@ public sealed partial class TerrainContent
     public bool IsRestricted(TerrainContextId context, int x, int z) => _restrictionRects[Index(context)].Find(x, z) >= 0;
 
     private int Index(TerrainContextId context) =>
-        context.Value > 0 && context.Value <= _contexts.Length
+        context.Owner == _identity && context.Value > 0 && context.Value <= _contexts.Length
             ? context.Value - 1
             : throw Invalid($"context {context.Value} does not belong to this content");
 

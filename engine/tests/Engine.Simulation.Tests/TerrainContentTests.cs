@@ -73,6 +73,30 @@ public sealed class TerrainContentTests
     }
 
     [Test]
+    public async Task ContextIdsBelongToTheContentThatIssuedThem()
+    {
+        var first = Load(Valid);
+
+        // The same names and ordinals, and a different context in the same ordinal.
+        var second = Load(Valid);
+        var renamed = Load(Valid.Replace("\"bridge\"", "\"cellar\""));
+        var own = first.Context("bridge");
+
+        foreach (var foreign in (TerrainContextId[])[second.Context("bridge"), renamed.Context("cellar")])
+        {
+            await Assert.That(foreign.Value).IsEqualTo(own.Value);
+            await Assert.That(foreign).IsNotEqualTo(own);
+            await Assert.That(() => first.TryGetMaterial(foreign, 0, 0, out _)).Throws<SimulationException>();
+            await Assert.That(() => first.IsRestricted(foreign, 0, 0)).Throws<SimulationException>();
+            await Assert.That(() => first.ContextName(foreign)).Throws<SimulationException>();
+        }
+
+        await Assert.That(first.TryGetMaterial(own, 0, 0, out var material) ? material : null).IsEqualTo("planks");
+        await Assert.That(first.Connections.All(c => first.ContextName(c.From.Context).Length > 0 && first.ContextName(c.To.Context).Length > 0)).IsTrue();
+        await Assert.That(() => first.ContextName(second.Connections[0].To.Context)).Throws<SimulationException>();
+    }
+
+    [Test]
     public async Task EmptyArraysOtherThanContextsAreValid()
     {
         var content = Load("""{"schemaVersion":1,"definitions":[],"placements":[],"contexts":["ground"],"materials":[],"restrictions":[],"connections":[]}""");

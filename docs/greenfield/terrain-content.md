@@ -47,12 +47,14 @@ tests/fixtures/production/regenerate-terrain.ps1
 - `TerrainContent.Load(manifestPath)` returns the whole content or throws `terrain.invalid`. It checks every declared package path for confinement, in every profile, without opening packages.
 - `TerrainScene.Load(manifestPath, profile)` then loads the requested profile of **every** definition, used or not, one copy per directory, and requires `top` at 90 degrees or `iso` at 35 and one pixel scale. A failure yields no scene. Package and compatibility failures keep their `asset.*` and `scene.*` codes.
 - Readings of the contract that an exporter should match: the required `ground` is a context of that name; every property shown in the example is required, including `bidirectional`; unknown properties are ignored; a repeated JSON property is refused; package paths use forward slashes without `.` or `..` segments.
-- `TryGetMaterial` and `IsRestricted` take a context id and a point in centimetres. Each context has its own bounding-box trees, so identical X/Z in two contexts never mix. Warmed queries allocate nothing.
+- `TryGetMaterial` and `IsRestricted` take a context id and a point in centimetres. Each context has its own bounding-box trees, so identical X/Z in two contexts never mix. A `TerrainContextId` belongs to the content instance that issued it: any other content, including a second load of the same manifest, refuses it with `terrain.invalid`. Keep context names, not ids, across loads. Warmed queries allocate nothing.
 - Placements are content, not entities. There is no terrain body, height, slope, support, path or walkability.
 
 ### Selection
 
-`StaticSpriteField` is built once for one azimuth, elevation and pixel scale; target and zoom are free. It indexes the rectangle each sprite can draw on the camera's view plane (produced crop offsets and sizes, scale, yaw), so height and oblique projection are covered without a ground-plane assumption. Each sprite is filed once by rectangle centre; a query reaches out by the largest half extent, then tests each candidate's rectangle with 2 px of slack. A view covering more cells than are occupied walks all sprites. A frame takes one field, beside any number of ordinary instances; depth normalization then covers only what was submitted.
+`StaticSpriteField` is built once for one azimuth, elevation and pixel scale; target and zoom are free. It indexes the rectangle each sprite can draw on the camera's view plane (produced crop offsets and sizes, scale, yaw), so height and oblique projection are covered without a ground-plane assumption. Each sprite is filed once by rectangle centre; a query reaches out by the largest half extent, then tests each candidate's rectangle.
+
+The index projects in double precision, while `Camera` projects in single precision relative to its target, and the two can differ by many pixels when large oblique components cancel to a small screen position. Each test therefore allows 2 px plus 16 x 2^-24 of the sprite's distance from the target, summed per axis with the absolute basis components, and the same relative amount of the window and sprite extents. Cell traversal uses that bound for the farthest position in the field, the final test the sprite's own. Selection may keep sprites just off screen; it does not drop drawn ones. Near the target the addition is far below a pixel (under 0.1 px at 1 km and 40 px per unit, at zoom one); at 10,000 km it is hundreds of pixels, so more is selected there. Positions are already single precision when they reach the field, so hosts still choose an origin for drawing precision as before. A view covering more cells than are occupied walks all sprites. A frame takes one field, beside any number of ordinary instances; depth normalization then covers only what was submitted.
 
 ### Measurements
 
@@ -68,7 +70,9 @@ tests/fixtures/production/regenerate-terrain.ps1
 | Live GPU objects / draws | 11 / 1 | 11 / 1 | 11 / 1 | 11 / 1 |
 | Zoomed out to 0.05, submitted | 10,000 | 77,031 | 10,000 | 100,000 |
 
-Over 1,200 warmed local frames (selection, preparation and submission, panning) the measuring thread allocated 0 B with no collections. The process-wide counter read 0 B in most runs and up to 12 KB in one, from other threads. BenchmarkDotNet selection plus preparation for the iso local view: 106 us and no allocation at both 10k and 100k. Manifest load took about 0.06 to 0.09 s at 10k and 0.23 to 0.33 s at 100k.
+Over 1,200 warmed local frames (selection, preparation and submission, panning) the measuring thread allocated 0 B with no collections. The process-wide counter read 0 B in most runs and up to 12 KB in one, from other threads. BenchmarkDotNet selection plus preparation for the iso local view: 106 us and no allocation at both 10k and 100k.
+
+Re-run after the review corrections, on Direct3D 12 and Vulkan: examined and submitted counts unchanged in every column, 0 B on the measuring thread over the warmed frames with no collections, no BenchmarkDotNet allocation (about 110 us). The table's other figures are unchanged within tens of bytes for retention. Manifest load took about 0.06 to 0.09 s at 10k and 0.23 to 0.33 s at 100k.
 
 ### Limitations
 
@@ -78,4 +82,4 @@ Over 1,200 warmed local frames (selection, preparation and submission, panning) 
 - Oblique yaw shows the nearest of eight produced directions. Fractional projected placement can differ by one pixel at silhouettes; in the oblique fixtures the slab's front face covers the seam between ground rows.
 - A moved ordinary object is submitted as before, through a `SpriteInstance` record that the host creates, which allocates; the zero budget covers static selection, preparation and submission, with ordinary instances the host keeps.
 - Symbolic links inside the content directory are not rejected.
-- Vulkan allocation was not measured separately; its rendering tests passed.
+- Selection over-includes far from the camera target, by the numerical allowance above.

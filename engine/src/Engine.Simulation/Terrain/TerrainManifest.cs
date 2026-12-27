@@ -68,6 +68,7 @@ public sealed partial class TerrainContent
             definitions[index] = new TerrainDefinition(id, new ReadOnlyDictionary<string, string>(packages));
         }
 
+        var identity = Interlocked.Increment(ref _lastIdentity);
         var contexts = new string[contextArray.GetArrayLength()];
         var contextIds = new Dictionary<string, TerrainContextId>(StringComparer.Ordinal);
         foreach (var element in contextArray.EnumerateArray())
@@ -79,7 +80,7 @@ public sealed partial class TerrainContent
             }
 
             contexts[contextIds.Count] = name;
-            if (!contextIds.TryAdd(name, new TerrainContextId(contextIds.Count + 1)))
+            if (!contextIds.TryAdd(name, new TerrainContextId(identity, contextIds.Count + 1)))
             {
                 throw Invalid($"context '{name}' is declared twice");
             }
@@ -189,6 +190,7 @@ public sealed partial class TerrainContent
         }
 
         return new TerrainContent(
+            identity,
             definitions,
             placements,
             contexts,

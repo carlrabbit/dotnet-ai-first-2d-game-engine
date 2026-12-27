@@ -10,13 +10,22 @@ public readonly record struct SpriteFieldSelection(int Examined, int Submitted);
 /// Many sprites that never change, indexed once for one view so that a frame visits only those near the
 /// viewport. The index is over the rectangle each sprite can draw on the camera's view plane: its
 /// produced crop offsets and sizes, scale and yaw at its projected origin. Oblique projection and height
-/// are therefore accounted for exactly; no ground-plane assumption is made. Target and zoom are free,
-/// while azimuth, elevation and pixel scale are fixed at construction.
+/// are therefore accounted for; no ground-plane assumption is made. Target and zoom are free, while
+/// azimuth, elevation and pixel scale are fixed at construction. The index projects in double precision
+/// and the camera in single precision relative to its target, so each test is widened by a bound on that
+/// difference: selection may keep a sprite that is just off screen, never drop one that is drawn.
 /// </summary>
 public sealed class StaticSpriteField
 {
-    /// <summary>Screen pixels of slack against rounding between this index and the vertex arithmetic.</summary>
+    /// <summary>Screen pixels of fixed slack for rasterization.</summary>
     private const double MarginPixels = 2;
+
+    /// <summary>
+    /// Relative error allowed to single precision arithmetic. The camera rounds each relative component,
+    /// product and sum of its dot product, the scale and the final addition, at most seven steps of 2^-24
+    /// on any one term; the vertex stage adds a few more. Sixteen steps leaves better than a factor of two.
+    /// </summary>
+    private const double Rounding = 16.0 / (1 << 24);
 
     private const double MinimumCellPixels = 256;
 
@@ -31,6 +40,8 @@ public sealed class StaticSpriteField
     private readonly float _azimuth;
     private readonly float _elevation;
     private readonly float _pixelsPerUnit;
+    private readonly Vector3 _lowest;
+    private readonly Vector3 _highest;
 
     /// <param name="view">Azimuth, elevation and pixel scale every later frame must use.</param>
     /// <param name="sprites">
@@ -48,6 +59,8 @@ public sealed class StaticSpriteField
         _bounds = new Bounds[sprites.Count];
         var ids = new HashSet<string>(sprites.Count, StringComparer.Ordinal);
         var drawable = 0;
+        var lowest = new Vector3(float.MaxValue);
+        var highest = new Vector3(float.MinValue);
         for (var i = 0; i < sprites.Count; i++)
         {
             var sprite = sprites[i] ?? throw new ArgumentException("a sprite is null", nameof(sprites));
@@ -80,10 +93,14 @@ public sealed class StaticSpriteField
             if (!_bounds[i].IsEmpty)
             {
                 drawable++;
+                lowest = Vector3.Min(lowest, sprite.Position);
+                highest = Vector3.Max(highest, sprite.Position);
                 _reachX = Math.Max(_reachX, (_bounds[i].MaxX - (double)_bounds[i].MinX) / 2);
                 _reachY = Math.Max(_reachY, (_bounds[i].MaxY - (double)_bounds[i].MinY) / 2);
             }
         }
+
+        (_lowest, _highest) = drawable == 0 ? (default(Vector3), default(Vector3)) : (lowest, highest);
 
         // Each sprite is filed once, under the cell of its center; queries reach out by the largest half extent.
         _cell = Math.Max(MinimumCellPixels, 2 * Math.Max(_reachX, _reachY));
@@ -135,10 +152,28 @@ public sealed class StaticSpriteField
             var halfHeight = (frame.BegunHeight * 0.5 + MarginPixels) / zoom;
             var x = Dot(camera.Target, _basis.Right) * _pixelsPerUnit;
             var y = -Dot(camera.Target, _basis.Up) * _pixelsPerUnit;
-            double left = x - halfWidth, right = x + halfWidth, top = y - halfHeight, bottom = y + halfHeight;
 
-            int firstColumn = Cell(left - _reachX), lastColumn = Cell(right + _reachX);
-            int firstRow = Cell(top - _reachY), lastRow = Cell(bottom + _reachY);
+            // Rounding of the values near the viewport themselves, in the same units as the window.
+            halfWidth += Rounding * (halfWidth + _reachX);
+            halfHeight += Rounding * (halfHeight + _reachY);
+            var target = camera.Target;
+
+            // The error that grows with distance from the target, at most this much for any sprite here.
+            var farthest = new Vector3(
+                MathF.Max(MathF.Abs(_lowest.X - target.X), MathF.Abs(_highest.X - target.X)),
+                MathF.Max(MathF.Abs(_lowest.Y - target.Y), MathF.Abs(_highest.Y - target.Y)),
+                MathF.Max(MathF.Abs(_lowest.Z - target.Z), MathF.Abs(_highest.Z - target.Z)));
+            var window = new Window(
+                target,
+                x - halfWidth,
+                x + halfWidth,
+                y - halfHeight,
+                y + halfHeight,
+                Error(farthest, _basis.Right),
+                Error(farthest, _basis.Up));
+
+            int firstColumn = Cell(window.Left - window.SpreadX - _reachX), lastColumn = Cell(window.Right + window.SpreadX + _reachX);
+            int firstRow = Cell(window.Top - window.SpreadY - _reachY), lastRow = Cell(window.Bottom + window.SpreadY + _reachY);
             var examined = 0;
             var submitted = 0;
             if (((long)lastColumn - firstColumn + 1) * ((long)lastRow - firstRow + 1) > _cells.Count)
@@ -146,7 +181,7 @@ public sealed class StaticSpriteField
                 // A view wider than the content: walking the occupied cells' contents is cheaper.
                 for (var i = 0; i < _order.Length; i++)
                 {
-                    Consider(frame, _order[i], left, right, top, bottom, ref examined, ref submitted);
+                    Consider(frame, _order[i], in window, ref examined, ref submitted);
                 }
             }
             else
@@ -162,7 +197,7 @@ public sealed class StaticSpriteField
 
                         for (var i = range.Start; i < range.Start + range.Count; i++)
                         {
-                            Consider(frame, _order[i], left, right, top, bottom, ref examined, ref submitted);
+                            Consider(frame, _order[i], in window, ref examined, ref submitted);
                         }
                     }
                 }
@@ -204,11 +239,22 @@ public sealed class StaticSpriteField
             : throw new MultimediaException("scene.field.view", "the field was indexed for another azimuth, elevation or pixel scale");
     }
 
-    private void Consider(FramePreparer frame, int index, double left, double right, double top, double bottom, ref int examined, ref int submitted)
+    private void Consider(FramePreparer frame, int index, in Window window, ref int examined, ref int submitted)
     {
         examined++;
         ref readonly var bounds = ref _bounds[index];
-        if (bounds.MaxX < left || bounds.MinX > right || bounds.MaxY < top || bounds.MinY > bottom)
+        if (bounds.MaxX < window.Left - window.SpreadX || bounds.MinX > window.Right + window.SpreadX
+            || bounds.MaxY < window.Top - window.SpreadY || bounds.MinY > window.Bottom + window.SpreadY)
+        {
+            return;
+        }
+
+        // This sprite's own distance bounds its error far more tightly than the farthest one's.
+        var relative = Vector3.Abs(_items[index].Position - window.Target);
+        var errorX = Error(relative, _basis.Right);
+        var errorY = Error(relative, _basis.Up);
+        if (bounds.MaxX < window.Left - errorX || bounds.MinX > window.Right + errorX
+            || bounds.MaxY < window.Top - errorY || bounds.MinY > window.Bottom + errorY)
         {
             return;
         }
@@ -270,6 +316,16 @@ public sealed class StaticSpriteField
             : new Bounds(MathF.BitDecrement((float)minX), MathF.BitDecrement((float)minY), MathF.BitIncrement((float)maxX), MathF.BitIncrement((float)maxY));
     }
 
+    /// <summary>
+    /// How far, in view-plane pixels at zoom one, the camera's projection of a point this far from its
+    /// target can be from the exact one. Zoom scales the error and the window alike.
+    /// </summary>
+    private double Error(Vector3 distance, Vector3 axis)
+    {
+        var magnitude = ((double)distance.X * Math.Abs(axis.X)) + ((double)distance.Y * Math.Abs(axis.Y)) + ((double)distance.Z * Math.Abs(axis.Z));
+        return Rounding * magnitude * _pixelsPerUnit;
+    }
+
     private static double Dot(Vector3 a, Vector3 b) => ((double)a.X * b.X) + ((double)a.Y * b.Y) + ((double)a.Z * b.Z);
 
     private int Cell(double pixels) => (int)Math.Clamp(Math.Floor(pixels / _cell), int.MinValue / 2, int.MaxValue / 2);
@@ -278,6 +334,9 @@ public sealed class StaticSpriteField
 
     private readonly record struct Item(
         string Id, SpritePackage Package, Vector3 Position, float YawDegrees, float Scale, int Frame, int Orientation, int Direction, int Palette);
+
+    /// <summary>The viewport on the view plane, and the widest error of any sprite from its target.</summary>
+    private readonly record struct Window(Vector3 Target, double Left, double Right, double Top, double Bottom, double SpreadX, double SpreadY);
 
     private readonly record struct Bounds(float MinX, float MinY, float MaxX, float MaxY)
     {

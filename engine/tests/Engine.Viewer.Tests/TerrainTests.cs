@@ -116,6 +116,74 @@ public sealed class TerrainSelectionTests
         await Assert.That(fromOutside).IsGreaterThan(20);
     }
 
+    /// <summary>
+    /// Far from the camera target the renderer's single precision camera-relative arithmetic moves a
+    /// sprite by many pixels, most where large oblique components cancel to a small screen position.
+    /// Whatever it then puts on screen must still be selected.
+    /// </summary>
+    [Test]
+    [Arguments(0f, 0f, 1e4f)]
+    [Arguments(0f, 0f, 1e6f)]
+    [Arguments(0f, 0f, 1e7f)]
+    [Arguments(45f, 0f, 1e7f)]
+    [Arguments(0f, 2e7f, 0f)]
+    [Arguments(45f, 2e7f, 1e6f)]
+    [Arguments(315f, -1e7f, 1e7f)]
+    public async Task SelectionKeepsViewportEdgesAtLargeCoordinates(float azimuth, float anchor, float depth)
+    {
+        var package = SpritePackage.Load(Path.Combine(TerrainDemo.FindFixtures(), "assets", "cliff_iso"));
+        var view = new Camera(azimuth, 35, 40);
+        var atlas = AtlasLayout.Pack([package]);
+        var random = new Random(31);
+        var missing = 0;
+        var reaching = 0;
+        var examinedButLeftOut = 0;
+        foreach (var zoom in (float[])[0.25f, 1, 4, 16])
+        {
+            var target = new Vector3(anchor, 0, -anchor / 2);
+
+            // Spread along the view direction, then placed over and just around the viewport.
+            var sprites = Enumerable.Range(0, 4000).Select(i =>
+            {
+                var across = (float)(random.NextDouble() - 0.5) * ((Width / (40 * zoom)) + 8);
+                var up = (float)(random.NextDouble() - 0.5) * ((Height / (40 * zoom)) + 8);
+                var along = depth * (float)(0.25 + (random.NextDouble() * 0.75));
+                var position = target + (view.Basis.Right * across) + (view.Basis.Up * up) + (view.Basis.TowardCamera * along);
+                return ViewFacing.Sprite($"s{i}", package, position, new Yaw(0), view);
+            }).ToArray();
+            var field = new StaticSpriteField(view, sprites);
+            var camera = view with { Target = target, Zoom = zoom };
+            var all = new FramePreparer(atlas);
+            all.Begin(camera, Width, Height);
+            field.AddAllTo(all);
+            all.Complete();
+            var selected = new FramePreparer(atlas);
+            selected.Begin(camera, Width, Height);
+            var selection = field.AddTo(selected);
+            selected.Complete();
+            var drawn = new HashSet<string>();
+            for (var q = 0; q < selected.QuadCount; q++)
+            {
+                drawn.Add(selected[q].InstanceId);
+            }
+
+            for (var q = 0; q < all.QuadCount; q++)
+            {
+                if (Reaches(all[q].Gpu))
+                {
+                    reaching++;
+                    missing += drawn.Contains(all[q].InstanceId) ? 0 : 1;
+                }
+            }
+
+            examinedButLeftOut += selection.Examined - selection.Submitted;
+        }
+
+        await Assert.That(missing).IsEqualTo(0);
+        await Assert.That(reaching).IsGreaterThan(100);
+        await Assert.That(examinedButLeftOut).IsGreaterThan(0);
+    }
+
     [Test]
     public async Task ALocalViewExaminesAndSubmitsFarFewerThanThePopulation()
     {

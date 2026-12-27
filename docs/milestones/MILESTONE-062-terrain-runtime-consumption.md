@@ -42,4 +42,4 @@ Source review: PhysicalScene.Instances currently allocates and detaches all bodi
 Readiness review: architecture and scope coherent; existing Windows producer and native capture routes documented by M059. M063 is not a prerequisite: create genuine producer packages and hand-authored resolved v1 manifests as fixtures. No independent host execution by planner. Review accepted for execution; ledger seeded. Keep M063 snapshot synchronized if consequential contract changes are needed. No new human approval gate; native captures are planner review evidence.
 
 ## Delivery — 2026-12-27
-Implemented on the planning branch; acceptance evidence, decisions and limitations are in [the ledger](../../.execution/M062.md), the runtime contract in [terrain content](../greenfield/terrain-content.md). Planner review pending.
+Implemented on the planning branch; acceptance evidence, decisions and limitations are in [the ledger](../../.execution/M062.md), the runtime contract in [terrain content](../greenfield/terrain-content.md). Review findings F01 and F02 corrected 2026-12-27; planner re-review pending.
