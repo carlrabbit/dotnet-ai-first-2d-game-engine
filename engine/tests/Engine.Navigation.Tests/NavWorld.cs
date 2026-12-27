@@ -122,6 +122,11 @@ internal sealed class NavWorld
             State("shut", GroundMask.Create(0.5, 0, 0, 1, 12, static (_, _) => true), 0, 0),
         ]),
         Solid("person", GroundMask.FromRows(0.2, -1, -1, "##", "##"), 0),
+
+        // People of other categories, and a 1 m block of many cells.
+        Person("red", 2),
+        Person("blue", 4),
+        new PhysicalDefinition("block", [State("solid", GroundMask.Create(0.1, -5, -5, 10, 10, static (_, _) => true), 0, 0)]),
     ]);
 
     public NavWorld(
@@ -186,10 +191,10 @@ internal sealed class NavWorld
         return id;
     });
 
-    public EntityId Actor(int x, int z, string context = "ground") => Clock.Setup(c =>
+    public EntityId Actor(int x, int z, string context = "ground", string definition = "person") => Clock.Setup(c =>
     {
         var id = c.CreateEntity();
-        c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, Catalog.Id("person")));
+        c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, Catalog.Id(definition)));
         c.Write(Navigation.Members).Add(id, Navigation.Actor(Content.Context(context)));
         return id;
     });
@@ -279,6 +284,9 @@ internal sealed class NavWorld
             BakedYawDegrees = baked,
         };
     }
+
+    private static PhysicalDefinition Person(string name, uint categories) =>
+        new(name, [State("solid", GroundMask.FromRows(0.2, -1, -1, "##", "##"), 0, 0) with { Categories = categories }]);
 
     private static PhysicalDefinition Solid(string name, GroundMask mask, double centre, float baked = 0) =>
         new(name, [State("solid", centre == 0 ? mask : Centred(mask), 0, baked)]);

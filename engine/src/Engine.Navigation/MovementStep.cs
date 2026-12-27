@@ -295,7 +295,7 @@ public sealed partial class MovementService
         }
 
         _path.Add((rx, rz));
-        if (!Free(context, actor, policy, terrain))
+        if (!Free(context, actor, policy, terrain, in body))
         {
             return Stop(actor, in mover, policy, MovementReason.Obstructed, now);
         }
@@ -318,7 +318,13 @@ public sealed partial class MovementService
             next = next with { Status = MovementStatus.AwaitingTransition, Connection = entry, Transition = mover.Transition + 1 };
         }
 
-        Claim(terrain, policy.Radius);
+        // Only an actor that leaves its place sweeps: one that stays is judged as any stationary actor.
+        var own = (Filter: policy.Source.CollisionCategories, Categories: CategoriesOf(in body));
+        if (Leaves(body.Position))
+        {
+            Claim(terrain, policy.Radius, own.Filter, own.Categories);
+        }
+
         var moved = rx != body.Position.X || rz != body.Position.Z;
         return new Proposal(actor, moved ? body with { Position = new WorldPosition(rx, body.Position.Y, rz) } : null, next);
     }
@@ -415,8 +421,9 @@ public sealed partial class MovementService
     }
 
     /// <summary>Whether the whole path keeps clear of walls, committed actors and accepted sweeps.</summary>
-    private bool Free(SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain)
+    private bool Free(SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain, in SpatialBody body)
     {
+        var categories = CategoriesOf(in body);
         for (var i = 1; i < _path.Count; i++)
         {
             var (ax, az) = _path[i - 1];
@@ -424,7 +431,7 @@ public sealed partial class MovementService
             if ((ax == bx && az == bz && _path.Count > 2) ||
                 (_navigation.IsClear(context, policy.Profile, terrain, ax, az, bx, bz) &&
                  !Collides(context, actor, policy, terrain, ax, az, bx, bz) &&
-                 !Crosses(terrain, policy.Radius, ax, az, bx, bz)))
+                 !Crosses(terrain, policy.Radius, policy.Source.CollisionCategories, categories, ax, az, bx, bz)))
             {
                 continue;
             }
@@ -477,6 +484,7 @@ public sealed partial class MovementService
 
             var body = bodies.Get(other);
             double distance, separation, initial;
+            var masked = false;
             if (movers.TryGet(other, out var mover) && mover.Status != MovementStatus.Released)
             {
                 double cx = body.Position.X, cz = body.Position.Z;
@@ -486,6 +494,7 @@ public sealed partial class MovementService
             }
             else
             {
+                masked = true;
                 separation = policy.Radius;
                 distance = MaskDistance(in body, policy.CollisionRole, ax, az, bx, bz);
                 initial = starting ? MaskDistance(in body, policy.CollisionRole, own.X, own.Z, own.X, own.Z) : double.MaxValue;
@@ -493,6 +502,12 @@ public sealed partial class MovementService
 
             // Actors that already overlap may only move apart.
             if (distance < separation - 1e-6 && (initial >= separation || distance < initial - 1e-6))
+            {
+                return true;
+            }
+
+            // Inside a mask every distance is zero, so there the depth below its surface must not grow.
+            if (masked && initial <= 0 && distance <= 0 && Deepens(in body, policy.CollisionRole, own, ax, az, bx, bz))
             {
                 return true;
             }
@@ -536,11 +551,80 @@ public sealed partial class MovementService
         return best;
     }
 
+    /// <summary>
+    /// Whether a segment goes further below the surface of a body's map than <paramref name="own"/> lies. It is
+    /// sampled every centimetre and at its end; as committed positions are segment ends, depth never builds up.
+    /// </summary>
+    private bool Deepens(in SpatialBody body, int role, WorldPosition own, double ax, double az, double bx, double bz)
+    {
+        var state = _navigation.Catalog.Find(body.Definition, body.State)!;
+        var mask = state.Geometry[role].Mask!;
+        var turn = SpatialGeometry.Turn(state.BakedYaw - (double)body.Yaw.Degrees);
+        var (ox, oz) = SpatialGeometry.Rotate(turn, (double)own.X - body.Position.X, (double)own.Z - body.Position.Z);
+        var (x0, z0) = SpatialGeometry.Rotate(turn, ax - body.Position.X, az - body.Position.Z);
+        var (x1, z1) = SpatialGeometry.Rotate(turn, bx - body.Position.X, bz - body.Position.Z);
+        var limit = Depth(mask, ox, oz) + 1e-6;
+        var samples = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(((x1 - x0) * (x1 - x0)) + ((z1 - z0) * (z1 - z0)))));
+        for (var i = 1; i <= samples; i++)
+        {
+            var t = (double)i / samples;
+            if (Depth(mask, x0 + ((x1 - x0) * t), z0 + ((z1 - z0) * t)) > limit)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>How far a local point lies from the nearest free ground of a map; 0 outside its occupied cells.</summary>
+    private static double Depth(GroundMask mask, double x, double z)
+    {
+        var cell = (double)mask.CellCentimeters;
+        var column = (int)Math.Floor(x / cell) - mask.OffsetX;
+        var row = (int)Math.Floor(z / cell) - mask.OffsetZ;
+        if (!mask.IsSet(column, row))
+        {
+            return 0;
+        }
+
+        // Rings of cells around the point, until none further out can be nearer. Beyond the map all is free.
+        var best = double.MaxValue;
+        for (var ring = 1; (ring - 1) * cell < best; ring++)
+        {
+            for (var r = row - ring; r <= row + ring; r++)
+            {
+                var stride = r == row - ring || r == row + ring ? 1 : 2 * ring;
+                for (var c = column - ring; c <= column + ring; c += stride)
+                {
+                    if (mask.IsSet(c, r))
+                    {
+                        continue;
+                    }
+
+                    double left = (mask.OffsetX + c) * cell, top = (mask.OffsetZ + r) * cell;
+                    var dx = Math.Max(0, Math.Max(left - x, x - left - cell));
+                    var dz = Math.Max(0, Math.Max(top - z, z - top - cell));
+                    best = Math.Min(best, Math.Sqrt((dx * dx) + (dz * dz)));
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private uint CategoriesOf(in SpatialBody body) => _navigation.Catalog.Find(body.Definition, body.State)!.Categories;
+
+    /// <summary>The spatial query's rule: the unrestricted filter matches every body, also one without categories.</summary>
+    private static bool Matches(uint filter, uint categories) =>
+        filter == SpatialReader.AllCategories || (filter & categories) != 0;
+
     private static int Saturate(double value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
 
     private static int Cell(double value) => (int)Math.Floor(value / SweepCell);
 
-    private bool Crosses(TerrainContextId terrain, double radius, double ax, double az, double bx, double bz)
+    private bool Crosses(
+        TerrainContextId terrain, double radius, uint filter, uint categories, double ax, double az, double bx, double bz)
     {
         if (_sweeps.Count == 0)
         {
@@ -560,7 +644,8 @@ public sealed partial class MovementService
                 for (; link >= 0; link = _sweepLinks[link].Next)
                 {
                     var s = _sweeps[_sweepLinks[link].Sweep];
-                    if (s.Context == terrain.Value &&
+                    // Either side's policy is enough: an accepted path is protected from those it ignores too.
+                    if (s.Context == terrain.Value && (Matches(filter, s.Categories) || Matches(s.Filter, categories)) &&
                         Geometry2.SegmentSegment(ax, az, bx, bz, s.Ax, s.Az, s.Bx, s.Bz) < radius + s.Radius - 1e-6)
                     {
                         return true;
@@ -572,15 +657,28 @@ public sealed partial class MovementService
         return false;
     }
 
+    private bool Leaves(WorldPosition from)
+    {
+        foreach (var (x, z) in _path)
+        {
+            if (x != from.X || z != from.Z)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Records the accepted path, so that later actors cannot cross it.</summary>
-    private void Claim(TerrainContextId terrain, double radius)
+    private void Claim(TerrainContextId terrain, double radius, uint filter, uint categories)
     {
         for (var i = 1; i < _path.Count; i++)
         {
             var (ax, az) = _path[i - 1];
             var (bx, bz) = _path[i];
             var index = _sweeps.Count;
-            _sweeps.Add(new Sweep(terrain.Value, radius, ax, az, bx, bz));
+            _sweeps.Add(new Sweep(terrain.Value, radius, filter, categories, ax, az, bx, bz));
             for (var cz = Cell(Math.Min(az, bz)); cz <= Cell(Math.Max(az, bz)); cz++)
             {
                 for (var cx = Cell(Math.Min(ax, bx)); cx <= Cell(Math.Max(ax, bx)); cx++)
@@ -594,7 +692,8 @@ public sealed partial class MovementService
         }
     }
 
-    private readonly record struct Sweep(int Context, double Radius, double Ax, double Az, double Bx, double Bz);
+    private readonly record struct Sweep(
+        int Context, double Radius, uint Filter, uint Categories, double Ax, double Az, double Bx, double Bz);
 
     private readonly record struct Proposal(EntityId Actor, SpatialBody? Body, Mover Mover)
     {

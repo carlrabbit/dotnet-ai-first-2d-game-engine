@@ -100,4 +100,30 @@ public class AllocationTests
         await Assert.That(Settled(Round)).IsEqualTo(0);
         await Assert.That(world.Navigation.Statistics.MeshesBuilt).IsEqualTo(built);
     }
+
+    [Test]
+    public async Task Warm_batches_that_judge_categories_and_depth_allocate_nothing()
+    {
+        var world = new NavWorld(
+            NavWorld.Square(20_000),
+            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1, CollisionCategories = 1 }],
+            options: new NavigationOptions());
+        for (var i = 0; i < 20; i++)
+        {
+            // Half are stuck inside a block, asking to go deeper; half walk past each other's claims.
+            var (x, z) = (500 + (i % 5 * 600), 500 + (i / 5 * 600));
+            if (i < 10)
+            {
+                _ = world.Actor(x, z, definition: "block");
+                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x - 30, z)), 1, 0));
+            }
+            else
+            {
+                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x, z)), 0, 1));
+            }
+        }
+
+        world.Run(2);
+        await Assert.That(Settled(() => world.Run(0.1))).IsEqualTo(0);
+    }
 }
