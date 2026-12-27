@@ -11,6 +11,8 @@
     <PackageVersion Include="StbImageSharp" Version="2.30.15" />
     <PackageVersion Include="Microsoft.Testing.Platform" Version="2.2.3" />
     <PackageVersion Include="TUnit" Version="1.45.29" />
+    <!-- Polygon construction for navigation only; referenced by Engine.Navigation alone. BSD-3-Clause. -->
+    <PackageVersion Include="NetTopologySuite" Version="2.6.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>
 </Project>

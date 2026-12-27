@@ -18,7 +18,7 @@ public sealed class TerrainRenderingTests
 
     private static string? Backend => Environment.GetEnvironmentVariable("ENGINE_GPU_BACKEND");
 
-    private enum Surface
+    internal enum Surface
     {
         None,
         Grass,
@@ -197,7 +197,7 @@ public sealed class TerrainRenderingTests
     }
 
     /// <summary>The surface class seen through every pixel centre.</summary>
-    private static Surface[,] Trace((string Definition, WorldPosition Position, Yaw Yaw)[] placed, Camera camera)
+    internal static Surface[,] Trace((string Definition, WorldPosition Position, Yaw Yaw)[] placed, Camera camera)
     {
         var result = new Surface[Width, Height];
         var nearest = new double[Width, Height];
@@ -276,7 +276,7 @@ public sealed class TerrainRenderingTests
     }
 
     /// <summary>Compares pixels whose predicted 3x3 neighbourhood agrees, so edges are not judged.</summary>
-    private static (int Mismatched, int Compared, int Cloth) Compare(RgbaImage image, Surface[,] expected)
+    internal static (int Mismatched, int Compared, int Cloth) Compare(RgbaImage image, Surface[,] expected)
     {
         var mismatched = 0;
         var compared = 0;
@@ -310,7 +310,9 @@ public sealed class TerrainRenderingTests
     }
 
     /// <summary>Evidence images go to ignored outputs.</summary>
-    private static void Save(string name, params RgbaImage[] frames)
+    internal static void Save(string name, params RgbaImage[] frames) => Save("m062", name, frames);
+
+    internal static void Save(string milestone, string name, RgbaImage[] frames)
     {
         var at = new DirectoryInfo(TerrainDemo.FindFixtures());
         while (at is not null && !File.Exists(Path.Combine(at.FullName, "Engine.slnx")))
@@ -318,7 +320,7 @@ public sealed class TerrainRenderingTests
             at = at.Parent;
         }
 
-        var directory = Path.Combine(at!.Parent!.FullName, "artifacts", "greenfield", "m062", "frames", Backend ?? "default");
+        var directory = Path.Combine(at!.Parent!.FullName, "artifacts", "greenfield", milestone, "frames", Backend ?? "default");
         for (var i = 0; i < frames.Length; i++)
         {
             FrameCapture.Save(frames[i], Path.Combine(directory, frames.Length == 1 ? $"{name}.png" : $"{name}-{i}.png"));

@@ -12,6 +12,11 @@ internal abstract class Journal
 
     public abstract Store Store { get; }
 
+    /// <summary>Keys touched so far.</summary>
+    public virtual int Count => 0;
+
+    public virtual int KeyAt(int index) => throw new ArgumentOutOfRangeException(nameof(index));
+
     /// <summary>Validates the net changes and collects evidence. Returns a rejection reason.</summary>
     public abstract string? Prepare(Frame frame, ref int changes);
 
@@ -37,9 +42,24 @@ internal sealed class Journal<T>(Store<T> store) : Journal
 
     public override Store Store => store;
 
-    public int Count => _entries.Count;
+    public override int Count => _entries.Count;
 
-    public int KeyAt(int index) => _entries[index].Key;
+    public override int KeyAt(int index) => _entries[index].Key;
+
+    /// <summary>False when the scope has not touched the key; otherwise what it held before.</summary>
+    public bool TryBefore(int key, out bool present, out EntityId owner, out T value)
+    {
+        var at = store.TouchedRef(key);
+        if (at == 0)
+        {
+            (present, owner, value) = (false, default, default);
+            return false;
+        }
+
+        var entry = _entries[at - 1];
+        (present, owner, value) = (entry.WasPresent, entry.Owner, entry.Before);
+        return true;
+    }
 
     public void BeginDeferred()
     {

@@ -13,6 +13,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*Capability*' --job short        definition lookup and composed restock
 //   activity-temporal                         warmed activity allocation and retention evidence
 //   --filter '*Activity*' --job short          activity step and branch progression
+//   navigation [--island] [--sensitivity] [--out file.json] query, rebuild, demand and movement workloads
+//   --filter '*Navigation*' --job short        warmed route, reachability and movement batch
 //   need-temporal [--window N]                 warmed needs allocation and retention evidence
 //   --filter '*NeedOperation*' --job short     need evaluation and composed meal
 //   relationships [--out file.json]           warmed sparse relationship allocation and retention evidence
@@ -25,6 +27,11 @@ if (args.Length > 0 && args[0] == "sustained")
 if (args.Length > 0 && args[0] == "spatial")
 {
     return SpatialCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "navigation")
+{
+    return NavigationCharacterization.Run(args[1..]);
 }
 
 if (args.Length > 0 && args[0] == "temporal")

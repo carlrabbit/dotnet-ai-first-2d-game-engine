@@ -243,7 +243,7 @@ public readonly ref struct ComponentWriter<T>
     {
         ArgumentNullException.ThrowIfNull(body);
         var changed = 0;
-        var chunk = !_frame.InAtomic && _store.Index is null && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
+        var chunk = !_frame.InAtomic && !_store.IsIndexed && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
         try
         {
             var members = new EntityEnumerator<T>(_frame, _store, _access.Written);
