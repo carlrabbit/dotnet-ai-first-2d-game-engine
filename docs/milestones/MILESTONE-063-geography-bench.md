@@ -26,6 +26,23 @@ Export exchange v2, including explicit planar materials, restrictions, contexts,
 4. Reconcile M062/M064 operative consumer source and validation, including polygon and rectangle lowering semantics, asset paths, profiles and failure behavior.
 5. Establish repository layout, guide-aligned milestone obligations, representative workloads, durable tests, review artifacts and explicit exclusions; perform planner critical review before readiness.
 
+## P01 — Reference atlas acquisition investigation (planner-delegated)
+
+This is bounded planning research, not authorization to implement the Geography Bench. Planner selects sources and reviews compact evidence; implementer performs actual acquisition, extraction, normalization and analysis locally. Temporary GIS/Python tooling is allowed and does not establish permanent dependencies.
+
+Source shortlist:
+- County community plan and amendments: https://www.mauicounty.gov/1685/Lanai-Community-Plan-Update — settlements, infrastructure, history, land use, development and economic context.
+- State GIS catalog: https://planning.hawaii.gov/Gis/Download-Gis-Data-Expanded/ and https://geoportal.hawaii.gov/ — coastline, elevation, Maui roads, vegetation/land cover, water/watersheds, rainfall/climate, infrastructure and named features. Prefer modest numeric DEM, not LiDAR or color-only hillshade as numeric elevation. Contours: https://geodata.hawaii.gov/arcgis/rest/services/Elevation/MapServer/4.
+- NRCS soil polygons: https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/42 — retain map-unit keys and relevant descriptive attributes; obtain associated soil interpretations where available, do not infer suitability from names alone.
+- Historical ALUM 1978–1980: https://geoportal.hawaii.gov/datasets/HiStateGIS%3A%3Aagricultural-land-use-maps-alum/about; 2020 agricultural baseline via state catalog; metadata https://files.hawaii.gov/dbedt/op/gis/data/aglanduse_2020.pdf. Use corrected editions; metadata documents prior offsets and WGS84 versus NAD83/UTM distribution differences.
+- Economic/demographic context: https://www.medb.org/maui-sectors/lanai/ and its underlying Census/DBEDT sources. Preserve observation dates, uncertainty and small-population suppression; distinguish planning proposals from observed infrastructure.
+
+Acquire only relevant island subsets where possible; use paginated spatial service queries or island-specific downloads. Verify coverage, CRS, units, vertical datum where relevant, licensing and redistribution per source; record exact URLs, edition/retrieval dates, checksums, extraction/conversion steps, data sizes and missing information. Do not silently substitute imagery for numeric elevation, or fill unknown categories with guesses. Keep original facts distinct from game interpretations. Record local metric frame and inspect overlays for alignment. Report source conflicts rather than silently correcting them.
+
+Deliver two tiers: (1) durable atlas data/provenance and reproducible acquisition scripts, with large raw/intermediate files excluded from Git and a documented local acquisition location; commit compact reusable source artifacts only when redistribution permits; (2) planner-facing compact evidence in the M063 planning branch: source inventory, regional descriptions, economy/infrastructure relationships, coverage/quality/size report, and legible thematic maps for topography/named features, settlement/roads/infrastructure, soils/agriculture (historical and newer), vegetation/climate/water, and a combined regional overview. Include legends, scale, north, dates and unknown coverage. Target 1600–2400 px overview maps and a review collection under 25 MB where practical; not hard gates. No bulk dataset upload required for planner review. Include candidate small landscape locations and model requirements inferred from evidence, not completed game designs.
+
+Report actual tools/commands, failures, acquisition limitations, retained artifact locations, and recommendations for permanent raster/vector storage and map primitives based on observed data. No production model creation, permanent bench framework, runtime changes or full island composition in P01. Planner reviews findings before selecting technical architecture. This investigation may be delegated independently while M063 remains draft; no milestone implementation authorization.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
