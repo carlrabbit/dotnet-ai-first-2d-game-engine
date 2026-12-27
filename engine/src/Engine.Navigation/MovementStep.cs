@@ -194,6 +194,7 @@ public sealed partial class MovementService
         double x = px + mover.FractionX, z = pz + mover.FractionZ;
         var arrived = false;
         var entry = -1;
+        var entryAtTo = false;
         _path.Clear();
         _path.Add((px, pz));
         if (mover.Intent == MovementIntent.Direction)
@@ -270,6 +271,8 @@ public sealed partial class MovementService
                 {
                     // Stop at the entry; the next leg starts at the exit.
                     entry = target.Connection;
+                    var from = _navigation.Content.Connections[entry].From;
+                    entryAtTo = target.Context != from.Context || target.X != from.Position.X || target.Z != from.Position.Z;
                     break;
                 }
 
@@ -315,7 +318,10 @@ public sealed partial class MovementService
         }
         else if (entry >= 0)
         {
-            next = next with { Status = MovementStatus.AwaitingTransition, Connection = entry, Transition = mover.Transition + 1 };
+            next = next with
+            {
+                Status = MovementStatus.AwaitingTransition, Connection = entry, EntryAtTo = entryAtTo, Transition = mover.Transition + 1,
+            };
         }
 
         // Only an actor that leaves its place sweeps: one that stays is judged as any stationary actor.

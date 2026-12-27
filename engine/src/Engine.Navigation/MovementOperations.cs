@@ -145,6 +145,7 @@ public sealed partial class MovementService
                     Reason = MovementReason.TransitionRefused,
                     Terminal = true,
                     Connection = -1,
+                    EntryAtTo = false,
                     Since = context.Now,
                 });
             return Decision.Commit;
@@ -160,6 +161,7 @@ public sealed partial class MovementService
         Leg = 0,
         Waypoint = 0,
         Connection = -1,
+        EntryAtTo = false,
         Since = now,
     };
 
@@ -272,11 +274,11 @@ public sealed partial class MovementService
             body = context.Read(_bodies).Get(actor);
             var found = context.Read(_navigation.Members).TryGet(actor, out member);
 
-            // The actor must still stand at an end of the connection, in that end's context.
-            var forward = found && At(body, member, connection.From);
-            var backward = found && connection.Bidirectional && At(body, member, connection.To);
-            exit = forward ? connection.To : connection.From;
-            if (!forward && !backward)
+            // The actor must still stand at the end it entered by, in that end's context; standing at the other
+            // does not turn the transition round.
+            var entry = mover.EntryAtTo ? connection.To : connection.From;
+            exit = mover.EntryAtTo ? connection.From : connection.To;
+            if (!found || !At(body, member, entry))
             {
                 reason = MovementRejection.Moved;
             }
@@ -311,6 +313,7 @@ public sealed partial class MovementService
                 Status = MovementStatus.Active,
                 Reason = MovementReason.None,
                 Connection = -1,
+                EntryAtTo = false,
                 Leg = s.mover.Leg + 1,
                 Waypoint = 0,
                 FractionX = 0,

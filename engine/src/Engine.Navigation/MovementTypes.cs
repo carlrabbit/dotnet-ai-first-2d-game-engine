@@ -137,6 +137,12 @@ public readonly record struct Mover
     /// <summary>The awaited connection, or -1.</summary>
     public int Connection { get; init; }
 
+    /// <summary>
+    /// Whether the awaited connection was entered at its <see cref="TerrainConnection.To"/> end, against its
+    /// authored direction. False when none is awaited.
+    /// </summary>
+    public bool EntryAtTo { get; init; }
+
     /// <summary>Never reused per actor; names one pending transition.</summary>
     public long Transition { get; init; }
 

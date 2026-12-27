@@ -131,4 +131,41 @@ public class ContractTests
         await Assert.That(world.Position(actor)).IsEqualTo((600, 500));
         await Assert.That(world.Mover(actor).Status).IsEqualTo(MovementStatus.Released);
     }
+
+    [Test]
+    public async Task A_resumed_activity_still_completes_only_from_the_end_it_entered()
+    {
+        var manifest = new Manifest().Context("roof")
+            .Domain("land", "ground", Manifest.Box(0, 0, 1000, 1000))
+            .Domain("top", "roof", Manifest.Box(0, 0, 1000, 1000))
+            .Connect("up", "ground", (600, 500), "roof", (200, 500), bidirectional: true);
+        var (world, walk) = Activities(manifest, Climber());
+        var actor = Start(world, walk, world.At(800, 800, "roof"));
+        world.Run(10);
+        var receipt = world.Clock.Execute(world.Movement.Current, actor);
+        var state = world.Inspect(receipt);
+
+        CommitResult Complete() => world.Clock.Execute(
+            world.Movement.CompleteTransition, new TransitionCompletion(receipt, state.Transition));
+        void Put(int x, string context) => world.Edit(c =>
+        {
+            var bodies = c.Write(world.Bodies);
+            bodies.Set(actor, bodies.Get(actor) with { Position = new WorldPosition(x, 0, 500) });
+            c.Write(world.Navigation.Members).Set(actor, world.Navigation.Actor(world.Content.Context(context)));
+            return true;
+        });
+
+        world.Clock.Execute(world.Runtime.Suspend, actor);
+        Put(200, "roof");
+        world.Run(0.5);
+        world.Clock.Execute(world.Runtime.Resume, actor);
+        await Assert.That(Complete().Reason).IsEqualTo(MovementRejection.Moved);
+        await Assert.That(world.Position(actor)).IsEqualTo((200, 500));
+        await Assert.That(world.Mover(actor).Status).IsEqualTo(MovementStatus.AwaitingTransition);
+
+        Put(600, "ground");
+        await Assert.That(Complete().IsCommitted).IsTrue();
+        world.Run(10);
+        await Assert.That(world.Position(actor)).IsEqualTo((800, 800));
+    }
 }
