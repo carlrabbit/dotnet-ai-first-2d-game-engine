@@ -72,4 +72,4 @@ Add docs/greenfield/needs.md and scoped links in operative architecture/specs/en
 
 ## Completion note
 
-Pending implementation and planner review.
+Implemented 2026-12-27; awaiting planner review. Operative contract: [needs](../greenfield/needs.md). Details, decisions and validation: `.execution/M065.md`.

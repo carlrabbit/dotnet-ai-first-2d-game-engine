@@ -11,6 +11,7 @@
     <!-- The allocation test runs the same representative workload as the direct measurement. -->
     <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/CapabilityWorkload.cs" Link="CapabilityWorkload.cs" />
     <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/ActivityWorkload.cs" Link="ActivityWorkload.cs" />
+    <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/NeedWorkload.cs" Link="NeedWorkload.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Engine.Gameplay.Examples/Engine.Gameplay.Examples.csproj" />

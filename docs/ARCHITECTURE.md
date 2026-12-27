@@ -13,6 +13,7 @@ This document indexes structural design documents for the engine.
 - [Resolved terrain content](greenfield/terrain-content.md): immutable planar terrain content and view-indexed static sprites, apart from simulation state.
 - [Capability composition](greenfield/capability-composition.md): gameplay authoring over the core, without further state or execution authority.
 - [Activity execution](greenfield/activity-execution.md): character-bound work as records of the world, progressed through typed request queues and existing operations.
+- [Needs and motivational state](greenfield/needs.md): authored needs as typed sparse state, calculated from semantic time and satisfied by ordinary operations.
 
 ## Current architecture documents
 
