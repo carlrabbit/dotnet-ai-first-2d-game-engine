@@ -38,6 +38,8 @@ public sealed class RelationshipExportTests
         public override string ToString() => "owned";
     }
 
+    private readonly record struct Job(RequestHandle Handle);
+
     [Test]
     public async Task CustomIdentifiersThatPrintAlikeExportTheirTypedFields()
     {
@@ -69,11 +71,36 @@ public sealed class RelationshipExportTests
 
         var exported = Endpoints(evidence.Drain());
 
-        await Assert.That(exported).IsEquivalentTo(
-        [
-            ("-3", $$"""{"Owner":"{{entity}}","Slot":2}"""),
-            ($"\"{entity}\"", long.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-        ]);
+        await Assert.That(exported.Length).IsEqualTo(2);
+        await Assert.That(exported.Single(e => e.Source != "-3"))
+            .IsEqualTo(($"\"{entity}\"", long.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var wrapped = JsonDocument.Parse(exported.Single(e => e.Source == "-3").Target).RootElement;
+        await Assert.That((wrapped.GetProperty("Owner").GetProperty("Index").GetInt32(), wrapped.GetProperty("Slot").GetInt32()))
+            .IsEqualTo((entity.Index, 2));
+    }
+
+    [Test]
+    public async Task WrappedEntityIdentifiersOfDifferentWorldsStayDistinct()
+    {
+        var (first, second) = (Entity(), Entity());
+        await Assert.That((first.ToString(), second == first)).IsEqualTo((second.ToString(), false));
+
+        var exported = Export<Owned, Owned>((new(first, 1), new(first, 1)), (new(second, 1), new(first, 1)));
+
+        await AssertDistinctWorlds(exported, "Owner", "Index", "Generation", "World");
+    }
+
+    [Test]
+    public async Task RequestIdentifiersOfDifferentWorldsStayDistinctDirectlyAndWrapped()
+    {
+        var (first, second) = (Request(), Request());
+        await Assert.That((first.ToString(), second == first)).IsEqualTo((second.ToString(), false));
+
+        var direct = Export<RequestHandle, RequestHandle>((first, first), (second, first));
+        var wrapped = Export<Job, Job>((new(first), new(first)), (new(second), new(first)));
+
+        await AssertDistinctWorlds(direct, null, "Slot", "Generation", "World", "Queue");
+        await AssertDistinctWorlds(wrapped, "Handle", "Slot", "Generation", "World", "Queue");
     }
 
     [Test]
@@ -83,6 +110,35 @@ public sealed class RelationshipExportTests
         var exported = Export<char, char>(('\uD800', 'a'), ('\uD801', 'a'));
 
         await Assert.That(exported).IsEquivalentTo([("55296", "\"a\""), ("55297", "\"a\"")]);
+    }
+
+    private static EntityId Entity() => new SimulationWorld().Setup(context => context.CreateEntity());
+
+    /// <summary>The first request of the first queue of a fresh world.</summary>
+    private static RequestHandle Request()
+    {
+        var clock = new SimulationWorld().Coordinate();
+        return clock.Schedule(clock.RegisterRequests<int>("jobs"), default, 0);
+    }
+
+    /// <summary>
+    /// Two sources that differ in their world only, and the same target in both records: each identity carries
+    /// exactly the named parts, and only the world tells the sources apart.
+    /// </summary>
+    private static async Task AssertDistinctWorlds((string Source, string Target)[] exported, string? wrapper, params string[] parts)
+    {
+        await Assert.That(exported.Length).IsEqualTo(2);
+        await Assert.That(exported[0].Source).IsNotEqualTo(exported[1].Source);
+        await Assert.That(exported[0].Target).IsEqualTo(exported[1].Target);
+
+        var sources = exported.Select(e =>
+        {
+            var source = JsonDocument.Parse(e.Source).RootElement;
+            var identity = wrapper is null ? source : source.GetProperty(wrapper);
+            return identity.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt64());
+        }).ToArray();
+        await Assert.That(sources[0].Keys).IsEquivalentTo(parts);
+        await Assert.That(parts.Where(part => sources[0][part] != sources[1][part])).IsEquivalentTo(["World"]);
     }
 
     private static (string Source, string Target)[] Export<TSource, TTarget>(params (TSource Source, TTarget Target)[] pairs)

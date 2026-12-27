@@ -569,11 +569,19 @@ public static class MutationExport
 
     /// <summary>
     /// An endpoint identifier, from its value schema and never from a <c>ToString</c> of its type: a single
-    /// value for a type the schema treats as one, otherwise an object of its leaf fields.
+    /// value for a type the schema treats as one, otherwise an object of its leaf fields. Engine identities are
+    /// objects of all their parts, world included; only a direct entity endpoint, which the store guarantees to
+    /// be of its own world, keeps the string form of <c>subject</c>.
     /// </summary>
     internal static void WriteEndpoint<T>(Utf8JsonWriter writer, string name, in T value)
         where T : unmanaged
     {
+        if (typeof(T) == typeof(EntityId))
+        {
+            Write(writer, name, value);
+            return;
+        }
+
         if (ValueSchema<T>.IsScalar)
         {
             WriteIdentifier(writer, name, value);
@@ -591,14 +599,33 @@ public static class MutationExport
 
     private static void WriteIdentifier(Utf8JsonWriter writer, string name, object value)
     {
-        // A surrogate code unit is not text: every one of them would be written as the replacement character.
-        if (value is char unit && char.IsSurrogate(unit))
+        switch (value)
         {
-            writer.WriteNumber(name, unit);
-            return;
-        }
+            // Their ToString leaves the world out, and an identifier may hold one of any world.
+            case EntityId entity:
+                writer.WriteStartObject(name);
+                writer.WriteNumber("Index", entity.Index);
+                writer.WriteNumber("Generation", entity.Generation);
+                writer.WriteNumber("World", entity.World);
+                writer.WriteEndObject();
+                break;
+            case RequestHandle request:
+                writer.WriteStartObject(name);
+                writer.WriteNumber("Slot", request.Slot);
+                writer.WriteNumber("Generation", request.Generation);
+                writer.WriteNumber("World", request.World);
+                writer.WriteNumber("Queue", request.Queue);
+                writer.WriteEndObject();
+                break;
 
-        Write(writer, name, value);
+            // A surrogate code unit is not text: every one of them would be written as the replacement character.
+            case char unit when char.IsSurrogate(unit):
+                writer.WriteNumber(name, unit);
+                break;
+            default:
+                Write(writer, name, value);
+                break;
+        }
     }
 
     private static void Write(Utf8JsonWriter writer, string name, object value)
