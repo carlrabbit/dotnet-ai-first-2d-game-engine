@@ -99,6 +99,9 @@ internal sealed class NavWorld
 {
     public const int Radius = 30;
 
+    /// <summary>The finest partitioning, so that behaviour is tested across many leaves.</summary>
+    public const int Small = 8;
+
     public static readonly PhysicalCatalog Catalog = new(["ground", "hit"],
     [
         // A one metre block centred on its origin.
@@ -134,7 +137,7 @@ internal sealed class NavWorld
         Clock = World.Coordinate();
         Content = content ?? manifest.Load();
         Bodies = World.RegisterSpatial("bodies", Catalog);
-        Navigation = NavigationService.Compose(World, Content, Bodies, profiles ?? [Walker()], options ?? new NavigationOptions(1600));
+        Navigation = NavigationService.Compose(World, Content, Bodies, profiles ?? [Walker()], options ?? new NavigationOptions(Small));
         Runtime = new ActivityRuntime(Clock);
         Groups = groups?.Invoke(Clock, Runtime) ?? [];
         Movement = MovementService.Compose(
@@ -244,6 +247,15 @@ internal sealed class NavWorld
 
     public bool Clear(double x0, double z0, double x1, double z1, string profile = "walker", string context = "ground") =>
         Edit(c => Navigation.IsClear(c, Navigation.ProfileIndex(profile), Content.Context(context), x0, z0, x1, z1));
+
+    /// <summary>Builds every summary of a context.</summary>
+    public void Prepare(string context = "ground", string profile = "walker") => Edit(c =>
+    {
+        Navigation.Prepare(
+            c, Navigation.ProfileIndex(profile), Content.Context(context),
+            new SpatialArea(int.MinValue, int.MinValue, int.MaxValue, int.MaxValue));
+        return true;
+    });
 
     /// <summary>The route's length from its start, following the waypoints.</summary>
     public static double Length(NavPoint start, ReadOnlySpan<RouteWaypoint> points)

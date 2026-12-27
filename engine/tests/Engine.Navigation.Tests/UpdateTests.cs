@@ -9,7 +9,7 @@ public class UpdateTests
 
     private static (NavWorld World, NavPoint A, NavPoint B) Scene()
     {
-        var world = new NavWorld(Doorway(), options: new NavigationOptions(400));
+        var world = new NavWorld(Doorway(), options: new NavigationOptions(NavWorld.Small));
         return (world, world.At(500, 1050), world.At(1600, 1050));
     }
 
@@ -22,7 +22,7 @@ public class UpdateTests
         var (world, a, b) = Scene();
         var (before, held) = world.Find(a, b);
         var crate = world.Structure("crate", 1050, 1050);
-        var closed = world.Navigation.Statistics.RegionsInvalidated;
+        var closed = world.Navigation.Statistics.SummariesDropped;
         await Assert.That(before).IsEqualTo(RouteStatus.Success);
         await Assert.That(Current(world, held)).IsFalse();
         await Assert.That(world.Find(a, b).Status).IsEqualTo(RouteStatus.Unreachable);
@@ -37,7 +37,7 @@ public class UpdateTests
 
         // Only regions near the doorway and the new place are dropped, of the 64 covering the square.
         await Assert.That(closed).IsBetween(1, 6);
-        await Assert.That(after.RegionsInvalidated - closed).IsBetween(1, 12);
+        await Assert.That(after.SummariesDropped - closed).IsBetween(1, 12);
     }
 
     [Test]
@@ -97,7 +97,7 @@ public class UpdateTests
         }
 
         await Assert.That(failed && Current(world, held)).IsTrue();
-        await Assert.That(world.Navigation.Statistics.RegionsInvalidated).IsEqualTo(before.RegionsInvalidated);
+        await Assert.That(world.Navigation.Statistics.SummariesDropped).IsEqualTo(before.SummariesDropped);
     }
 
     [Test]
@@ -114,8 +114,8 @@ public class UpdateTests
         });
         var after = world.Find(a, b).Query;
         await Assert.That(Current(world, held)).IsTrue();
-        await Assert.That(world.Navigation.Statistics.RegionsInvalidated).IsEqualTo(before.RegionsInvalidated);
-        await Assert.That(world.Navigation.Statistics.RegionsBuilt).IsEqualTo(before.RegionsBuilt);
+        await Assert.That(world.Navigation.Statistics.SummariesDropped).IsEqualTo(before.SummariesDropped);
+        await Assert.That(world.Navigation.Statistics.SummariesBuilt).IsEqualTo(before.SummariesBuilt);
     }
 
     [Test]

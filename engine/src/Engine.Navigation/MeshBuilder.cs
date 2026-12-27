@@ -9,12 +9,12 @@ using NetTopologySuite.Triangulate.Polygon;
 namespace Engine.Navigation;
 
 /// <summary>
-/// Derives one region: free space is the profile's domain around the region minus restrictions and structural
-/// footprints, shrunk by the clearance, clipped to the region, split at material boundaries and triangulated.
-/// Everything runs in region local centimetres on a fixed precision grid; whatever cannot be verified is
+/// Derives a leaf: its free space is the profile's domain around it minus restrictions and structural
+/// footprints, shrunk by the clearance and clipped to the leaf; its mesh is that split at material boundaries
+/// and triangulated. Everything runs in leaf local centimetres on a fixed precision grid; whatever cannot be verified is
 /// refused rather than approximated.
 /// </summary>
-internal static class RegionBuilder
+internal static class MeshBuilder
 {
     /// <summary>Extra clearance of the mesh, which covers rounding a mesh point to whole centimetres.</summary>
     public const double Slack = 1.0;
@@ -31,7 +31,7 @@ internal static class RegionBuilder
     /// <summary>The mesh's clearance: offset arcs are chords, so the radius covers their sagitta.</summary>
     public static double MeshRadius(int radius) => (radius + Slack) / Math.Cos(Math.PI / (4 * QuadrantSegments));
 
-    /// <summary>How far outside a region geometry still influences it.</summary>
+    /// <summary>How far outside a leaf geometry still influences it.</summary>
     public static int Halo(int radius) => (int)Math.Ceiling(MeshRadius(radius)) + 100;
 
     public static Geometry Rectangle(double minX, double minZ, double maxX, double maxZ) => Factory.CreatePolygon(
@@ -86,54 +86,63 @@ internal static class RegionBuilder
     public static Geometry Translate(Geometry geometry, double x, double z) =>
         AffineTransformation.TranslationInstance(x, z).Transform(geometry);
 
+    /// <summary>The leaf that could not be derived: unknown, with no components.</summary>
+    public static Summary Failed(Box box, int context, long generation, int[] materials, string failure)
+    {
+        var summary = new Summary { Box = box, Context = context, Generation = generation, Materials = materials, Failure = failure };
+        summary.Measure();
+        return summary;
+    }
+
+    /// <summary>A leaf with no boundary in or near it: all of it, or nothing, without any polygon work.</summary>
+    public static Summary Uniform(Box box, int context, long generation, int[] materials, int halo, bool inside)
+    {
+        double width = box.Width, depth = box.Depth, lo = -halo, hi = width + halo, far = depth + halo;
+        var summary = !inside
+            ? new Summary { Box = box, Context = context, Generation = generation, Materials = materials }
+            : new Summary
+            {
+                Box = box,
+                Context = context,
+                Generation = generation,
+                Materials = materials,
+                Walls = [new Segment(lo, lo, hi, lo), new Segment(hi, lo, hi, far), new Segment(hi, far, lo, far), new Segment(lo, far, lo, lo)],
+                Components = [new Component([[0, 0, width, 0, width, depth, 0, depth]])],
+                Sides = [[new(0, depth, 0)], [new(0, depth, 0)], [new(0, width, 0)], [new(0, width, 0)]],
+            };
+        summary.Measure();
+        return summary;
+    }
+
+    /// <summary>
+    /// The connected components of a leaf's free space: the domain around it minus the obstacles, shrunk by the
+    /// clearance and clipped to the leaf.
+    /// </summary>
     /// <param name="domain">The domain union in world centimetres.</param>
-    /// <param name="obstacles">Restrictions and footprints around the region, already region local.</param>
-    public static Region Build(
-        long originX,
-        long originZ,
-        int size,
-        int context,
-        long revision,
-        int radius,
-        Geometry domain,
-        List<Geometry> obstacles,
-        ReadOnlySpan<TerrainRect> materials)
+    /// <param name="obstacles">Restrictions and footprints around the leaf, already leaf local.</param>
+    public static Summary Summarize(
+        Box box, int context, long generation, int[] materials, int radius, Geometry domain, List<Geometry> obstacles)
     {
         try
         {
-            return Derive(originX, originZ, size, context, revision, radius, domain, obstacles, materials);
+            return Components(box, context, generation, materials, radius, domain, obstacles);
         }
-        catch (Exception exception) when (exception is TopologyException or ArgumentException or InvalidOperationException or NotSupportedException)
+        catch (Exception exception) when (IsGeometry(exception))
         {
-            var failed = new Region
-            {
-                OriginX = originX, OriginZ = originZ, Size = size, Context = context, Revision = revision, Failure = exception.Message,
-            };
-            failed.Index();
-            return failed;
+            return Failed(box, context, generation, materials, exception.Message);
         }
     }
 
-    private static Region Derive(
-        long originX,
-        long originZ,
-        int size,
-        int context,
-        long revision,
-        int radius,
-        Geometry domain,
-        List<Geometry> obstacles,
-        ReadOnlySpan<TerrainRect> materials)
+    public static bool IsGeometry(Exception exception) =>
+        exception is TopologyException or ArgumentException or InvalidOperationException or NotSupportedException;
+
+    private static Summary Components(
+        Box box, int context, long generation, int[] materials, int radius, Geometry domain, List<Geometry> obstacles)
     {
         var halo = Halo(radius);
-        var around = Rectangle(originX - halo, originZ - halo, originX + size + halo, originZ + size + halo);
-        if (obstacles.Count == 0 && !Touches(materials, originX, originZ, size) && domain.Covers(around))
-        {
-            return Open(originX, originZ, size, context, revision, halo);
-        }
-
-        var clipped = Overlay(domain, around, SpatialFunction.Intersection);
-        var space = Translate(clipped, -originX, -originZ);
+        double width = box.Width, depth = box.Depth;
+        var around = Rectangle(box.MinX - halo, box.MinZ - halo, box.MaxX + halo, box.MaxZ + halo);
+        var space = Translate(Overlay(domain, around, SpatialFunction.Intersection), -box.MinX, -box.MinZ);
         if (!space.IsEmpty && obstacles.Count != 0)
         {
             space = Overlay(space, Union(obstacles), SpatialFunction.Difference);
@@ -148,102 +157,165 @@ internal static class RegionBuilder
             }
         }
 
-        var vx = new List<double>();
-        var vz = new List<double>();
-        var material = new List<int>();
+        var components = new List<Component>();
+        var sides = new List<SideInterval>[] { [], [], [], [] };
         if (!space.IsEmpty)
         {
             var parameters = new BufferParameters { SimplifyFactor = 0, QuadrantSegments = QuadrantSegments };
             var shrunk = BufferOp.Buffer(space, -MeshRadius(radius), parameters);
-            var free = Overlay(shrunk, Rectangle(0, 0, size, size), SpatialFunction.Intersection);
+            var free = Overlay(shrunk, Rectangle(0, 0, width, depth), SpatialFunction.Intersection);
             Verify(free, walls, radius + (Slack / 2));
-
-            // One piece per material keeps every triangle of one cost and speed.
-            var byMaterial = new SortedDictionary<int, List<Geometry>>();
-            foreach (var rect in materials)
+            for (var i = 0; i < free.NumGeometries; i++)
             {
-                if (rect.MaxX > originX && rect.MinX < originX + size && rect.MaxZ > originZ && rect.MinZ < originZ + size)
+                if (free.GetGeometryN(i) is not Polygon { IsEmpty: false } polygon || polygon.Area < 1e-3)
                 {
-                    if (!byMaterial.TryGetValue(rect.Value, out var list))
-                    {
-                        byMaterial.Add(rect.Value, list = []);
-                    }
-
-                    list.Add(Rectangle(
-                        Math.Max(0, rect.MinX - originX), Math.Max(0, rect.MinZ - originZ),
-                        Math.Min(size, rect.MaxX - originX), Math.Min(size, rect.MaxZ - originZ)));
+                    continue;
                 }
-            }
 
-            var rest = free;
-            foreach (var (value, rects) in byMaterial)
-            {
-                var area = Union(rects);
-                Pieces(Overlay(free, area, SpatialFunction.Intersection), 0, 0, size, size, value, vx, vz, material);
-                rest = Overlay(rest, area, SpatialFunction.Difference);
-            }
+                var rings = new double[1 + polygon.NumInteriorRings][];
+                rings[0] = Flatten(polygon.ExteriorRing.CoordinateSequence);
+                for (var h = 0; h < polygon.NumInteriorRings; h++)
+                {
+                    rings[h + 1] = Flatten(polygon.GetInteriorRingN(h).CoordinateSequence);
+                }
 
-            Pieces(rest, 0, 0, size, size, -1, vx, vz, material);
+                Stretches(rings[0], width, depth, components.Count, sides);
+                components.Add(new Component(rings));
+            }
         }
 
-        Connect(vx, vz, material, size, out var first, out var links, out var sides);
-        var result = new Region
+        var summary = new Summary
         {
-            OriginX = originX,
-            OriginZ = originZ,
-            Size = size,
+            Box = box,
             Context = context,
-            Revision = revision,
-            Vx = [.. vx],
-            Vz = [.. vz],
-            Material = [.. material],
-            First = first,
-            Links = links,
-            Sides = sides,
+            Generation = generation,
+            Materials = materials,
             Walls = [.. walls],
+            Components = [.. components],
+            Sides = [.. sides.Select(Joined)],
         };
-        result.Index();
-        return result;
+        summary.Measure();
+        return summary;
     }
 
-    private static bool Touches(ReadOnlySpan<TerrainRect> materials, long originX, long originZ, int size)
+    private static double[] Flatten(CoordinateSequence ring)
     {
-        foreach (var rect in materials)
+        var flat = new double[(ring.Count - 1) * 2];
+        for (var i = 0; i < ring.Count - 1; i++)
         {
-            if (rect.MaxX > originX && rect.MinX < originX + size && rect.MaxZ > originZ && rect.MinZ < originZ + size)
+            flat[i * 2] = ring.GetX(i);
+            flat[(i * 2) + 1] = ring.GetY(i);
+        }
+
+        return flat;
+    }
+
+    /// <summary>The edges of an outer ring that lie on a leaf side. Holes cannot reach one.</summary>
+    private static void Stretches(double[] ring, double width, double depth, int component, List<SideInterval>[] sides)
+    {
+        const double Near = 0.01;
+        for (var i = 0; i < ring.Length; i += 2)
+        {
+            var j = (i + 2) % ring.Length;
+            double ax = ring[i], az = ring[i + 1], bx = ring[j], bz = ring[j + 1];
+            var side = Math.Abs(ax) < Near && Math.Abs(bx) < Near ? 0
+                : Math.Abs(ax - width) < Near && Math.Abs(bx - width) < Near ? 1
+                : Math.Abs(az) < Near && Math.Abs(bz) < Near ? 2
+                : Math.Abs(az - depth) < Near && Math.Abs(bz - depth) < Near ? 3
+                : -1;
+            if (side >= 0)
             {
-                return true;
+                var (p, q) = side < 2 ? (az, bz) : (ax, bx);
+                sides[side].Add(new SideInterval(Math.Min(p, q), Math.Max(p, q), component));
+            }
+        }
+    }
+
+    /// <summary>Ordered, with the pieces of one component that a vertex merely divides joined.</summary>
+    private static SideInterval[] Joined(List<SideInterval> pieces)
+    {
+        var joined = new List<SideInterval>(pieces.Count);
+        foreach (var piece in pieces.OrderBy(p => p.Lo))
+        {
+            if (joined.Count != 0 && joined[^1].Component == piece.Component && piece.Lo - joined[^1].Hi < 0.01)
+            {
+                joined[^1] = joined[^1] with { Hi = Math.Max(joined[^1].Hi, piece.Hi) };
+            }
+            else
+            {
+                joined.Add(piece);
             }
         }
 
-        return false;
+        return [.. joined];
     }
 
-    /// <summary>A region with nothing in or near it: two triangles, without any polygon work.</summary>
-    private static Region Open(long originX, long originZ, int size, int context, long revision, int halo)
+    /// <summary>
+    /// Triangulates a summary's components, split at material boundaries. Throws what <see cref="IsGeometry"/>
+    /// accepts when the polygons cannot be covered.
+    /// </summary>
+    public static DetailMesh Detail(Summary summary, ReadOnlySpan<TerrainRect> materials)
     {
-        double[] vx = [0, size, size, 0, size, 0];
-        double[] vz = [0, 0, size, 0, size, size];
-        List<int> material = [-1, -1];
-        Connect([.. vx], [.. vz], material, size, out var first, out var links, out var sides);
-        double lo = -halo, hi = size + halo;
-        var result = new Region
+        var polygons = new Polygon[summary.Components.Length];
+        for (var c = 0; c < polygons.Length; c++)
         {
-            OriginX = originX,
-            OriginZ = originZ,
-            Size = size,
-            Context = context,
-            Revision = revision,
-            Vx = vx,
-            Vz = vz,
-            Material = [.. material],
-            First = first,
-            Links = links,
-            Sides = sides,
-            Walls = [new Segment(lo, lo, hi, lo), new Segment(hi, lo, hi, hi), new Segment(hi, hi, lo, hi), new Segment(lo, hi, lo, lo)],
+            var rings = summary.Components[c].Rings;
+            polygons[c] = Factory.CreatePolygon(Ring(rings[0]), [.. rings.Skip(1).Select(Ring)]);
+        }
+
+        Geometry free = polygons.Length == 1 ? polygons[0] : Factory.CreateMultiPolygon(polygons);
+        var box = summary.Box;
+        double width = box.Width, depth = box.Depth;
+        var vx = new List<double>();
+        var vz = new List<double>();
+        var material = new List<int>();
+
+        // One piece per material keeps every triangle of one cost and speed.
+        var byMaterial = new SortedDictionary<int, List<Geometry>>();
+        foreach (var index in summary.Materials)
+        {
+            var rect = materials[index];
+            if (rect.MaxX > box.MinX && rect.MinX < box.MaxX && rect.MaxZ > box.MinZ && rect.MinZ < box.MaxZ)
+            {
+                if (!byMaterial.TryGetValue(rect.Value, out var list))
+                {
+                    byMaterial.Add(rect.Value, list = []);
+                }
+
+                list.Add(Rectangle(
+                    Math.Max(0, rect.MinX - box.MinX), Math.Max(0, rect.MinZ - box.MinZ),
+                    Math.Min(width, rect.MaxX - box.MinX), Math.Min(depth, rect.MaxZ - box.MinZ)));
+            }
+        }
+
+        var rest = free;
+        foreach (var (value, rects) in byMaterial)
+        {
+            var area = Union(rects);
+            Pieces(Overlay(free, area, SpatialFunction.Intersection), 0, 0, width, depth, value, vx, vz, material);
+            rest = Overlay(rest, area, SpatialFunction.Difference);
+        }
+
+        Pieces(rest, 0, 0, width, depth, -1, vx, vz, material);
+        Connect(vx, vz, material, width, depth, out var first, out var links);
+        var mesh = new DetailMesh
+        {
+            Width = width, Depth = depth, Vx = [.. vx], Vz = [.. vz], Material = [.. material], First = first, Links = links,
         };
-        result.Index();
-        return result;
+        mesh.Index();
+        return mesh;
+
+        static LinearRing Ring(double[] flat)
+        {
+            var points = new Coordinate[(flat.Length / 2) + 1];
+            for (var i = 0; i < points.Length; i++)
+            {
+                var at = i * 2 % flat.Length;
+                points[i] = new Coordinate(flat[at], flat[at + 1]);
+            }
+
+            return Factory.CreateLinearRing(points);
+        }
     }
 
     /// <summary>
@@ -347,23 +419,23 @@ internal static class RegionBuilder
         List<double> vx,
         List<double> vz,
         List<int> material,
-        int size,
+        double width,
+        double depth,
         out int[] first,
-        out Link[] links,
-        out Border[][] sides)
+        out Link[] links)
     {
         const double Near = 0.01;
         var Grid = Math.Clamp((int)Math.Sqrt(vx.Count), 8, 128);
         var edges = vx.Count;
         var cells = new Dictionary<int, List<int>>();
-        int Cell(double v, int size) => Math.Clamp((int)(v / size * Grid), 0, Grid - 1);
+        int Cell(double v, double size) => Math.Clamp((int)(v / size * Grid), 0, Grid - 1);
 
         (int X0, int Z0, int X1, int Z1) Range(int e)
         {
             var b = (e - (e % 3)) + ((e + 1) % 3);
             return (
-                Cell(Math.Min(vx[e], vx[b]) - Near, size), Cell(Math.Min(vz[e], vz[b]) - Near, size),
-                Cell(Math.Max(vx[e], vx[b]) + Near, size), Cell(Math.Max(vz[e], vz[b]) + Near, size));
+                Cell(Math.Min(vx[e], vx[b]) - Near, width), Cell(Math.Min(vz[e], vz[b]) - Near, depth),
+                Cell(Math.Max(vx[e], vx[b]) + Near, width), Cell(Math.Max(vz[e], vz[b]) + Near, depth));
         }
 
         for (var e = 0; e < edges; e++)
@@ -384,7 +456,6 @@ internal static class RegionBuilder
         }
 
         var found = new List<Link>();
-        var border = new List<Border>[] { [], [], [], [] };
         var candidates = new List<int>();
         var seen = new int[edges];
         first = new int[material.Count + 1];
@@ -450,24 +521,10 @@ internal static class RegionBuilder
                         found.Add(new Link(other, ax + (dx * lo), az + (dz * lo), ax + (dx * hi), az + (dz * hi)));
                     }
                 }
-
-                var side = Math.Abs(ax) < Near && Math.Abs(vx[b]) < Near ? 0
-                    : Math.Abs(ax - size) < Near && Math.Abs(vx[b] - size) < Near ? 1
-                    : Math.Abs(az) < Near && Math.Abs(vz[b]) < Near ? 2
-                    : Math.Abs(az - size) < Near && Math.Abs(vz[b] - size) < Near ? 3
-                    : -1;
-                if (side >= 0)
-                {
-                    double lo = side < 2 ? Math.Min(az, vz[b]) : Math.Min(ax, vx[b]);
-                    double hi = side < 2 ? Math.Max(az, vz[b]) : Math.Max(ax, vx[b]);
-                    border[side].Add(new Border(t, lo, hi));
-                    found.Add(new Link(-1 - side, ax, az, vx[b], vz[b]));
-                }
             }
         }
 
         first[^1] = found.Count;
         links = [.. found];
-        sides = [.. border.Select(s => s.OrderBy(b => b.Lo).ToArray())];
     }
 }

@@ -10,7 +10,8 @@ public sealed partial class MovementService
 
     private const int SweepCell = 400;
 
-    // Derived and reused: retired with their requests, pooled, never a history.
+    // Derived and reused: retired with their requests, pooled, never a history. A buffer holds its corridor and
+    // the legs refined from the current one on, with whatever detail meshes those needed.
     private readonly Dictionary<EntityId, RouteBuffer> _routes = [];
     private readonly Stack<RouteBuffer> _pool = new();
     private readonly NavigationQuery _query = new();
@@ -47,11 +48,16 @@ public sealed partial class MovementService
         }
     }
 
-    /// <summary>Releases pooled buffers and scratch capacity.</summary>
+    /// <summary>Releases pooled buffers and scratch capacity, and the meshes live routes hold.</summary>
     public void Trim()
     {
         lock (_gate)
         {
+            foreach (var buffer in _routes.Values)
+            {
+                buffer.Drop(_navigation, int.MaxValue);
+            }
+
             _pool.Clear();
             _pool.TrimExcess();
             _query.TrimExcess();
@@ -61,6 +67,7 @@ public sealed partial class MovementService
             _sweepLinks.TrimExcess();
             _moving.TrimExcess();
             _proposals.TrimExcess();
+            _navigation.Reclaim();
         }
     }
 
@@ -70,6 +77,8 @@ public sealed partial class MovementService
         {
             if (_routes.Remove(actor, out var buffer))
             {
+                buffer.Drop(_navigation, int.MaxValue);
+                buffer.Corridor.Clear();
                 _pool.Push(buffer);
             }
         }
@@ -81,6 +90,9 @@ public sealed partial class MovementService
         lock (_gate)
         {
             Propose(context);
+
+            // The batch is over: meshes its movers no longer hold go now, not between two of them.
+            _navigation.Reclaim();
         }
 
         // Proposals were evaluated against committed state and are published together or not at all.
@@ -123,9 +135,15 @@ public sealed partial class MovementService
         _stale.Clear();
         foreach (var (actor, buffer) in _routes)
         {
-            if (!context.IsAlive(actor) || !movers.TryGet(actor, out var mover) || mover.Token != buffer.Token || mover.Terminal)
+            if (!context.IsAlive(actor) || !movers.TryGet(actor, out var mover) || mover.Token != buffer.Token ||
+                mover.Request != buffer.Request || mover.Terminal)
             {
                 _stale.Add(actor);
+            }
+            else if (mover.Status is not (MovementStatus.Active or MovementStatus.Blocked) || !Running(context, actor, mover.Owner, out _))
+            {
+                // Waiting or suspended: the corridor stays, the detail is derived again on resumption.
+                buffer.Drop(_navigation, int.MaxValue);
             }
         }
 
@@ -202,12 +220,28 @@ public sealed partial class MovementService
                     : Stop(actor, in mover, policy, reason, now);
             }
 
-            next = next with { Route = route.Serial, Waypoint = route.Serial == mover.Route ? mover.Waypoint : 0 };
-            var waypoint = next.Waypoint;
+            var same = route.Serial == mover.Route;
+            var leg = same ? mover.Leg : 0;
+            var waypoint = same ? mover.Waypoint : 0;
+            route.Drop(_navigation, leg);
+            var legs = route.Corridor.Legs.Length;
             var remaining = seconds;
-            for (var i = 0; waypoint < route.Count && i < 100_000; i++)
+            for (var i = 0; leg < legs && i < 100_000; i++)
             {
-                var target = route.Points[waypoint];
+                if (!Load(context, policy, route, leg))
+                {
+                    Retire(actor);
+                    return Stop(actor, in mover, policy, MovementReason.Unavailable, now);
+                }
+
+                var points = route.Leg(leg);
+                if (waypoint >= points.Length)
+                {
+                    (leg, waypoint) = (leg + 1, 0);
+                    continue;
+                }
+
+                var target = points[waypoint];
                 double dx = target.X - x, dz = target.Z - z;
                 var distance = Math.Sqrt((dx * dx) + (dz * dz));
                 if (distance > 1e-6)
@@ -234,19 +268,19 @@ public sealed partial class MovementService
 
                 if (target.Connection >= 0)
                 {
-                    // Stop at the entry; the waypoint after it is the exit.
+                    // Stop at the entry; the next leg starts at the exit.
                     entry = target.Connection;
                     break;
                 }
 
-                if (++waypoint < route.Count)
+                if (++waypoint < points.Length || leg + 1 < legs)
                 {
                     _path.Add((x, z));
                 }
             }
 
-            arrived = waypoint >= route.Count;
-            next = next with { Waypoint = waypoint };
+            arrived = leg >= legs;
+            next = next with { Route = route.Serial, Leg = leg, Waypoint = waypoint };
         }
 
         if (!(Math.Abs(x) < int.MaxValue && Math.Abs(z) < int.MaxValue))
@@ -315,6 +349,7 @@ public sealed partial class MovementService
         return policy.Speed(material);
     }
 
+    /// <summary>The corridor of the actor's request: the one held while it is current, else planned anew.</summary>
     private bool Route(
         SimContext context,
         EntityId actor,
@@ -327,12 +362,24 @@ public sealed partial class MovementService
     {
         reason = MovementReason.None;
         if (_routes.TryGetValue(actor, out route!) && route.Serial == mover.Route && route.Token == mover.Token &&
-            _navigation.Revalidate(context, policy.Profile, route.Dependencies.AsSpan(0, route.DependencyCount)))
+            _navigation.Revalidate(context, policy.Profile, route.Corridor, mover.Leg))
         {
             return true;
         }
 
-        var status = _navigation.Find(context, policy.Profile, new NavPoint(terrain, position.X, position.Z), mover.Goal, _query);
+        if (route is null)
+        {
+            if (!_pool.TryPop(out route!))
+            {
+                route = new RouteBuffer();
+            }
+
+            _routes.Add(actor, route);
+        }
+
+        route.Drop(_navigation, int.MaxValue);
+        var status = _navigation.Plan(
+            context, policy.Profile, new NavPoint(terrain, position.X, position.Z), mover.Goal, _query, route.Corridor);
         if (status != RouteStatus.Success)
         {
             Retire(actor);
@@ -347,17 +394,23 @@ public sealed partial class MovementService
             return false;
         }
 
-        if (route is null)
+        route.Start(++_routeSerial, mover.Token, mover.Request);
+        return true;
+    }
+
+    /// <summary>Refines the corridor's legs up to <paramref name="leg"/> into the buffer.</summary>
+    private bool Load(SimContext context, Compiled policy, RouteBuffer route, int leg)
+    {
+        while (route.End <= leg)
         {
-            if (!_pool.TryPop(out route!))
+            if (!_navigation.RefineHeld(context, policy.Profile, route.Corridor, route.End, _query, out var held))
             {
-                route = new RouteBuffer();
+                return false;
             }
 
-            _routes.Add(actor, route);
+            route.Append(_query.Waypoints, held);
         }
 
-        route.Fill(_query, ++_routeSerial, mover.Token);
         return true;
     }
 
@@ -548,36 +601,69 @@ public sealed partial class MovementService
         public static Proposal Of(EntityId actor, Mover mover) => new(actor, null, mover);
     }
 
+    /// <summary>A corridor and the waypoints of consecutive legs of it, from the current one on.</summary>
     private sealed class RouteBuffer
     {
-        public RouteWaypoint[] Points = new RouteWaypoint[8];
-        public RouteDependency[] Dependencies = new RouteDependency[4];
+        private readonly List<RouteWaypoint> _points = [];
+        private readonly List<(int Count, Summary? Held)> _loaded = [];
+        private int _first;
 
-        public int Count { get; private set; }
-
-        public int DependencyCount { get; private set; }
+        public NavigationCorridor Corridor { get; } = new();
 
         public long Serial { get; private set; }
 
         public long Token { get; private set; }
 
-        public void Fill(NavigationQuery query, long serial, long token)
+        public long Request { get; private set; }
+
+        /// <summary>The first leg not refined yet.</summary>
+        public int End => _first + _loaded.Count;
+
+        public void Start(long serial, long token, long request) => (Serial, Token, Request, _first) = (serial, token, request, 0);
+
+        public void Append(ReadOnlySpan<RouteWaypoint> points, Summary? held)
         {
-            var points = query.Waypoints;
-            var depends = query.Dependencies;
-            if (points.Length > Points.Length)
+            _points.AddRange(points);
+            _loaded.Add((points.Length, held));
+        }
+
+        public ReadOnlySpan<RouteWaypoint> Leg(int leg)
+        {
+            var start = 0;
+            for (var i = 0; i < leg - _first; i++)
             {
-                Points = new RouteWaypoint[Math.Max(points.Length, Points.Length * 2)];
+                start += _loaded[i].Count;
             }
 
-            if (depends.Length > Dependencies.Length)
+            return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_points).Slice(start, _loaded[leg - _first].Count);
+        }
+
+        /// <summary>
+        /// Lets go of the legs before <paramref name="leg"/> and their demand; past the last refined one, of all.
+        /// Refinement then continues from <paramref name="leg"/>, or from the first of what was dropped.
+        /// </summary>
+        public void Drop(NavigationService navigation, int leg)
+        {
+            var count = Math.Clamp(leg - _first, 0, _loaded.Count);
+            var points = 0;
+            for (var i = 0; i < count; i++)
             {
-                Dependencies = new RouteDependency[Math.Max(depends.Length, Dependencies.Length * 2)];
+                points += _loaded[i].Count;
+                if (_loaded[i].Held is { } held)
+                {
+                    navigation.Release(held);
+                }
             }
 
-            points.CopyTo(Points);
-            depends.CopyTo(Dependencies);
-            (Count, DependencyCount, Serial, Token) = (points.Length, depends.Length, serial, token);
+            _points.RemoveRange(0, points);
+            _loaded.RemoveRange(0, count);
+            _first += count;
+
+            // Jumping ahead of everything refined leaves nothing to skip over.
+            if (_loaded.Count == 0 && leg != int.MaxValue)
+            {
+                _first = leg;
+            }
         }
     }
 }

@@ -3,8 +3,18 @@ using Engine.Navigation;
 
 namespace Engine.Simulation.Benchmarks;
 
+/// <summary>Extras of a workload beyond one walkable rectangle.</summary>
+internal sealed record NavigationScene
+{
+    /// <summary>A roof over the whole rectangle, reached by a one way connection near the origin.</summary>
+    public bool Roof { get; init; }
+
+    /// <summary>A strip of costly ground: least X, least Z, greatest X, greatest Z.</summary>
+    public (int, int, int, int)? Mud { get; init; }
+}
+
 /// <summary>
-/// One walkable rectangle with one metre crates on a regular lattice where asked, and movers of 30 cm radius.
+/// One walkable rectangle with one metre crates where asked, a walker of 30 cm radius, a cart of 1 m, and movers.
 /// </summary>
 internal sealed class NavigationWorkload
 {
@@ -13,36 +23,48 @@ internal sealed class NavigationWorkload
     private readonly ComponentStore<SpatialBody> _bodies;
     private readonly PhysicalCatalog _catalog;
     private readonly Operation<NavigationQuery, RouteStatus> _find;
-    private (NavPoint From, NavPoint To) _ends;
+    private (NavPoint From, NavPoint To, int Profile) _ends;
 
-    public NavigationWorkload(int width, int depth, int regionSize = 3200, long regionBudget = 64L << 20)
+    public NavigationWorkload(int width, int depth, int complexity = 32, long retained = 0, NavigationScene? scene = null)
     {
+        scene ??= new NavigationScene();
+        object Domain(string id, string context) => new
+        {
+            id,
+            context,
+            polygons = new[]
+            {
+                new
+                {
+                    outer = new[] { new { x = 0, z = 0 }, new { x = width, z = 0 }, new { x = width, z = depth }, new { x = 0, z = depth } },
+                    holes = Array.Empty<object>(),
+                },
+            },
+        };
         var path = Path.Combine(Path.GetTempPath(), $"nav-bench-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
             schemaVersion = 2,
             definitions = Array.Empty<object>(),
             placements = Array.Empty<object>(),
-            contexts = new[] { "ground" },
-            materials = Array.Empty<object>(),
+            contexts = scene.Roof ? new[] { "ground", "roof" } : ["ground"],
+            materials = scene.Mud is var (x0, z0, x1, z1)
+                ? new object[] { new { context = "ground", material = "mud", minX = x0, minZ = z0, maxX = x1, maxZ = z1 } }
+                : [],
             restrictions = Array.Empty<object>(),
-            connections = Array.Empty<object>(),
-            navigationDomains = new[]
-            {
-                new
+            connections = scene.Roof
+                ? new object[]
                 {
-                    id = "land",
-                    context = "ground",
-                    polygons = new[]
+                    new
                     {
-                        new
-                        {
-                            outer = new[] { new { x = 0, z = 0 }, new { x = width, z = 0 }, new { x = width, z = depth }, new { x = 0, z = depth } },
-                            holes = Array.Empty<object>(),
-                        },
+                        id = "up",
+                        from = new { context = "ground", x = 500, y = 0, z = 500 },
+                        to = new { context = "roof", x = 500, y = 0, z = 500 },
+                        bidirectional = false,
                     },
-                },
-            },
+                }
+                : [],
+            navigationDomains = scene.Roof ? new[] { Domain("land", "ground"), Domain("top", "roof") } : [Domain("land", "ground")],
         }));
         var content = TerrainContent.Load(path);
         File.Delete(path);
@@ -54,16 +76,26 @@ internal sealed class NavigationWorkload
         _catalog = new PhysicalCatalog(
             ["ground"], [new PhysicalDefinition("crate", [State(block)]), new PhysicalDefinition("person", [State(small)])]);
 
+        var walker = new NavigationProfile
+        {
+            Name = "walker",
+            Domains = scene.Roof ? ["land", "top"] : ["land"],
+            Radius = Radius,
+            ObstructionRole = "ground",
+            Connections = scene.Roof ? ["up"] : [],
+            MaterialCosts = scene.Mud is null ? new Dictionary<string, double>() : new Dictionary<string, double> { ["mud"] = 4 },
+        };
         var world = new SimulationWorld();
         Clock = world.Coordinate();
         _bodies = world.RegisterSpatial("bodies", _catalog);
         Navigation = NavigationService.Compose(
-            world, content, _bodies, [new NavigationProfile { Name = "walker", Domains = ["land"], Radius = Radius, ObstructionRole = "ground" }], new NavigationOptions(regionSize, RegionBudget: regionBudget));
+            world, content, _bodies, [walker, walker with { Name = "cart", Radius = 100 }], new NavigationOptions(complexity, retained));
         Movement = MovementService.Compose(
             Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150 }]);
         Ground = content.Context("ground");
+        Roof = scene.Roof ? content.Context("roof") : Ground;
         _find = Operation.Define<NavigationQuery, RouteStatus>(
-            "bench.find", Navigation.ReadAccess, (context, query) => Navigation.Find(context, 0, _ends.From, _ends.To, query));
+            "bench.find", Navigation.ReadAccess, (context, query) => Navigation.Find(context, _ends.Profile, _ends.From, _ends.To, query));
     }
 
     public SimulationCoordinator Clock { get; }
@@ -74,11 +106,13 @@ internal sealed class NavigationWorkload
 
     public TerrainContextId Ground { get; }
 
+    public TerrainContextId Roof { get; }
+
     public NavPoint At(int x, int z) => new(Ground, x, z);
 
-    public RouteStatus Find(NavPoint from, NavPoint to, NavigationQuery query)
+    public RouteStatus Find(NavPoint from, NavPoint to, NavigationQuery query, int profile = 0)
     {
-        _ends = (from, to);
+        _ends = (from, to, profile);
         return Clock.Execute(_find, query);
     }
 
@@ -112,6 +146,21 @@ internal sealed class NavigationWorkload
         return count;
     }
 
+    /// <summary>A closed square of crates, 6 m across.</summary>
+    public void Enclose(int x, int z)
+    {
+        for (var i = 0; i <= 600; i += 100)
+        {
+            Crate(x - 300 + i, z - 300);
+            Crate(x - 300 + i, z + 300);
+            if (i is > 0 and < 600)
+            {
+                Crate(x - 300, z - 300 + i);
+                Crate(x + 300, z - 300 + i);
+            }
+        }
+    }
+
     /// <summary>
     /// Movers in rows 4 m apart both ways, all heading +Z: by held direction, or to a destination
     /// <paramref name="distance"/> centimetres ahead.
@@ -141,6 +190,24 @@ internal sealed class NavigationWorkload
             }
         }
     }
+
+    /// <summary>Summaries and detail meshes constructed so far.</summary>
+    public (long Areas, long Meshes) Built
+    {
+        get
+        {
+            var s = Navigation.Statistics;
+            return (s.SummariesBuilt, s.MeshesBuilt);
+        }
+    }
+
+    public long Dropped => Navigation.Statistics.SummariesDropped;
+
+    public long RetainedBytes => Navigation.Statistics.StrategicBytes + Navigation.Statistics.MeshBytes;
+
+    public object Snapshot => Navigation.Statistics;
+
+    public static int Detailed(NavigationQuery query) => query.Detailed;
 
     public void Tick() => Clock.AdvanceBy(SimulationDuration.FromMilliseconds(100));
 }

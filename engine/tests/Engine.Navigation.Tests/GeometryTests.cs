@@ -27,28 +27,17 @@ public class GeometryTests
 
     private static List<(double X, double Z)[]> Triangles(NavWorld world)
     {
-        world.Find(world.At(100, 100), world.At(2900, 2900));
         var all = new List<(double, double)[]>();
-        foreach (var region in world.Navigation.Regions())
+        foreach (var leaf in world.Navigation.Summaries().ToArray())
         {
-            for (var t = 0; t < region.Triangles; t++)
+            var mesh = world.Navigation.Inspect(leaf)!;
+            for (var t = 0; t < mesh.Triangles; t++)
             {
-                all.Add([.. Enumerable.Range(t * 3, 3).Select(i => (region.OriginX + region.Vx[i], region.OriginZ + region.Vz[i]))]);
+                all.Add([.. Enumerable.Range(t * 3, 3).Select(i => (leaf.Box.MinX + mesh.Vx[i], leaf.Box.MinZ + mesh.Vz[i]))]);
             }
         }
 
         return all;
-    }
-
-    private static void BuildAll(NavWorld world, int shift)
-    {
-        for (var x = 100; x < 3000; x += 700)
-        {
-            for (var z = 100; z < 3000; z += 700)
-            {
-                world.Find(world.At(x + shift, z - shift), world.At(x + shift, z - shift));
-            }
-        }
     }
 
     [Test]
@@ -58,25 +47,22 @@ public class GeometryTests
     public async Task Every_mesh_point_keeps_the_clearance_and_no_free_area_is_lost(int shift)
     {
         var world = Scene(out var oracle, shift);
-        BuildAll(world, shift);
-        var regions = world.Navigation.Regions().ToArray();
-        await Assert.That(regions.Count(r => r.Failure is not null)).IsEqualTo(0);
+        world.Prepare();
+        var leaves = world.Navigation.Summaries().ToArray();
+        await Assert.That(leaves.Count(r => r.Unknown)).IsEqualTo(0);
+        await Assert.That(leaves.Length).IsGreaterThan(8);
 
         var least = double.MaxValue;
         var mesh = new List<(double X, double Z)[]>();
-        foreach (var region in regions)
+        foreach (var v in Triangles(world))
         {
-            for (var t = 0; t < region.Triangles; t++)
+            mesh.Add(v);
+            for (var e = 0; e < 3; e++)
             {
-                var v = Enumerable.Range(t * 3, 3).Select(i => (X: region.OriginX + region.Vx[i], Z: region.OriginZ + region.Vz[i])).ToArray();
-                mesh.Add(v);
-                for (var e = 0; e < 3; e++)
-                {
-                    least = Math.Min(least, oracle.Sweep(v[e].X, v[e].Z, v[(e + 1) % 3].X, v[(e + 1) % 3].Z));
-                }
-
-                least = Math.Min(least, oracle.Clearance(v.Average(p => p.X), v.Average(p => p.Z)));
+                least = Math.Min(least, oracle.Sweep(v[e].X, v[e].Z, v[(e + 1) % 3].X, v[(e + 1) % 3].Z));
             }
+
+            least = Math.Min(least, oracle.Clearance(v.Average(p => p.X), v.Average(p => p.Z)));
         }
 
         // Numeric tolerance: nothing closer than the radius, one centimetre of slack being intended.
@@ -111,7 +97,7 @@ public class GeometryTests
     public async Task Triangles_do_not_share_area()
     {
         var world = Scene(out _);
-        BuildAll(world, 0);
+        world.Prepare();
         var factory = new GeometryFactory();
         var polygons = Triangles(world).Select(t => factory.CreatePolygon(
             [.. t.Append(t[0]).Select(p => new Coordinate(p.X, p.Z))])).ToArray();
@@ -203,11 +189,11 @@ public class GeometryTests
             "land", "ground",
             Manifest.Polygon([(0, 0), (1000, 0), (1000, 300), (1000, 700), (1000, 1000), (0, 1000)]),
             Manifest.Polygon([(1000, 250), (2200, 250), (2200, 800), (1000, 800), (1000, 500)]));
-        var world = new NavWorld(manifest, options: new NavigationOptions(300));
+        var world = new NavWorld(manifest, options: new NavigationOptions(NavWorld.Small));
         world.Structure("crate", 1500, 500);
         var (status, query) = world.Find(world.At(100, 100), world.At(2100, 700));
         await Assert.That(status).IsEqualTo(RouteStatus.Success);
-        await Assert.That(query.Dependencies.Length).IsGreaterThan(6);
+        await Assert.That(query.Dependencies.Length).IsGreaterThan(2);
         double x = 100, z = 100;
         var clear = true;
         foreach (var p in query.Waypoints.ToArray())
@@ -220,15 +206,16 @@ public class GeometryTests
     }
 
     [Test]
-    public async Task Geometry_beyond_a_region_still_takes_its_clearance_from_it()
+    public async Task Geometry_beyond_a_leaf_still_takes_its_clearance_from_it()
     {
-        var manifest = NavWorld.Square();
-        var world = new NavWorld(manifest, options: new NavigationOptions(1600));
-        world.Structure("crate", 1660, 800); // Its west face is 10 cm past the region border at 1600.
-        world.Find(world.At(100, 800), world.At(100, 800));
-        await Assert.That(world.Clear(1579, 800, 1579, 800)).IsTrue();
-        await Assert.That(world.Clear(1590, 800, 1590, 800)).IsFalse();
-        var region = world.Navigation.Regions().Single(r => r.OriginX == 0 && r.OriginZ == 0);
-        await Assert.That(region.Locate(1590, 800, 0.5, out _)).IsEqualTo(-1);
+        var world = new NavWorld(NavWorld.Square());
+        world.Structure("crate", 1560, 800); // Its west face is 10 cm past the first split at 1500.
+        world.Structure("crate", 2500, 2500);
+        world.Prepare();
+        await Assert.That(world.Clear(1479, 800, 1479, 800)).IsTrue();
+        await Assert.That(world.Clear(1490, 800, 1490, 800)).IsFalse();
+        var leaf = world.Navigation.Summaries().Single(r => r.Box.MaxX == 1500 && r.Box.MinZ <= 800 && r.Box.MaxZ > 800);
+        var mesh = world.Navigation.Inspect(leaf)!;
+        await Assert.That(mesh.Locate(1490 - leaf.Box.MinX, 800 - leaf.Box.MinZ, 0.5)).IsEqualTo(-1);
     }
 }

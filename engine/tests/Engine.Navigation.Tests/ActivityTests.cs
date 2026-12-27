@@ -124,4 +124,25 @@ public class ActivityTests
         harness.World.Run(10);
         await Assert.That(harness.World.Position(actor)).IsEqualTo((100, 700));
     }
+
+    [Test]
+    public async Task Suspension_gives_up_detail_and_resumption_derives_it_again()
+    {
+        var harness = Build(NavWorld.Square().Restrict("ground", 1400, 300, 1500, 3000));
+        var world = harness.World;
+        var actor = harness.Start(200, 1500, 2800, 1500);
+        world.Run(8);
+        await Assert.That(world.Navigation.Statistics.Meshes).IsGreaterThan(0);
+
+        harness.Control(world.Runtime.Suspend, actor);
+        world.Run(1);
+        await Assert.That(world.Navigation.Statistics.Meshes).IsEqualTo(0);
+        var where = world.Position(actor);
+
+        harness.Control(world.Runtime.Resume, actor);
+        world.Run(80);
+        await Assert.That(world.Position(actor)).IsNotEqualTo(where);
+        await Assert.That(harness.Status(actor)).IsEqualTo(ActivityStatus.Completed);
+        await Assert.That(world.Navigation.Statistics.Meshes).IsEqualTo(0);
+    }
 }

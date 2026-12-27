@@ -26,7 +26,7 @@ public class ContractTests
         await Assert.That(world.Find(ga, ga).Status).IsEqualTo(RouteStatus.Success);
         await Assert.That(world.Find(gb, gb).Status).IsEqualTo(RouteStatus.InvalidStart);
 
-        var before = world.Navigation.Statistics.RegionsInvalidated;
+        var before = world.Navigation.Statistics.SummariesDropped;
         world.Edit(c =>
         {
             var bodies = c.Write(world.Bodies);
@@ -35,7 +35,7 @@ public class ContractTests
             bodies.Set(crate, body);
             return true;
         });
-        await Assert.That(world.Navigation.Statistics.RegionsInvalidated).IsEqualTo(before);
+        await Assert.That(world.Navigation.Statistics.SummariesDropped).IsEqualTo(before);
     }
 
     [Test]

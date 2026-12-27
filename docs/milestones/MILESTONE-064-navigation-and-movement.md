@@ -1,7 +1,7 @@
 # Milestone — Navigation and movement
 
 **ID:** M064
-**State:** ready (A01 amendment)
+**State:** complete
 **Type:** feature
 
 ## Goal

@@ -13,7 +13,7 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*Capability*' --job short        definition lookup and composed restock
 //   activity-temporal                         warmed activity allocation and retention evidence
 //   --filter '*Activity*' --job short          activity step and branch progression
-//   navigation [--out file.json]              sparse and dense meshes, rebuild locality, 100/1000 movers
+//   navigation [--island] [--sensitivity] [--out file.json] query, rebuild, demand and movement workloads
 //   --filter '*Navigation*' --job short        warmed route, reachability and movement batch
 if (args.Length > 0 && args[0] == "sustained")
 {

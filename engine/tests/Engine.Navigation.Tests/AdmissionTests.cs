@@ -14,7 +14,7 @@ public class AdmissionTests
     [Test]
     public async Task A_writer_claiming_only_part_of_an_input_store_cannot_write_it()
     {
-        var world = new NavWorld(NavWorld.Square(), options: new NavigationOptions(Region));
+        var world = new NavWorld(NavWorld.Square(), options: new NavigationOptions(NavWorld.Small));
         var crates = new[] { world.Structure("crate", 200, 200), world.Structure("crate", 1800, 1800) };
         var members = world.Navigation.Members;
 
@@ -44,14 +44,10 @@ public class AdmissionTests
     [Test]
     public async Task Parallel_writers_of_either_input_never_overlap_and_lose_no_invalidation()
     {
-        var world = new NavWorld(NavWorld.Square(3200), options: new NavigationOptions(Region));
+        var world = new NavWorld(NavWorld.Square(3200), options: new NavigationOptions(NavWorld.Small));
         var members = world.Navigation.Members;
         var crates = Enumerable.Range(0, 8).Select(i => world.Structure("crate", 200 + (i * Region), 200)).ToArray();
-        world.Find(world.At(100, 600), world.At(3100, 600));
-        foreach (var i in Enumerable.Range(0, 8))
-        {
-            world.Find(world.At(100 + (i * Region), 100), world.At(100 + (i * Region), 100));
-        }
+        world.Prepare();
 
         // Even writers change poses, odd writers change associations; every third one is rolled back.
         Operation<(int, EntityId), CommitResult> Writer(bool bodies) => Composed.Atomic<(int Index, EntityId Id)>(
@@ -85,7 +81,7 @@ public class AdmissionTests
 
         var (moves, detaches) = (Writer(true), Writer(false));
         (inside, most) = (0, 0);
-        var before = world.Navigation.Statistics.RegionsInvalidated;
+        var before = world.Navigation.Statistics.SummariesDropped;
         using var batch = new ExecutionBatch();
         for (var i = 0; i < crates.Length; i++)
         {
@@ -97,8 +93,9 @@ public class AdmissionTests
         await Assert.That(result.Failed).IsEqualTo(0);
         await Assert.That(most).IsEqualTo(1);
 
-        // Six commits (2 and 5 are rolled back), each in its own column of regions.
-        await Assert.That(world.Navigation.Statistics.RegionsInvalidated - before).IsGreaterThanOrEqualTo(6);
+        // Six commits (2 and 5 are rolled back). A leaf already dropped is not dropped twice, so what each
+        // commit left behind is judged by the clearance below.
+        await Assert.That(world.Navigation.Statistics.SummariesDropped - before).IsGreaterThanOrEqualTo(3);
         for (var i = 0; i < crates.Length; i++)
         {
             // A detached crate no longer obstructs; a moved or rolled back one still does where it is.

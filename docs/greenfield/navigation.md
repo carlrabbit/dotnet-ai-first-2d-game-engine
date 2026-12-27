@@ -1,15 +1,15 @@
 # Navigation and movement
 
-Operative contract of `Engine.Navigation`, delivered by [M064](../milestones/MILESTONE-064-navigation-and-movement.md). The requirements it was built to are in [navigation planning](navigation-planning.md). Geography is planar X/Z in centimetres; model Y is never read as terrain height.
+Operative contract of `Engine.Navigation`, delivered by [M064](../milestones/MILESTONE-064-navigation-and-movement.md) and its amendment A01. The requirements it was built to are in [navigation planning](navigation-planning.md). Geography is planar X/Z in centimetres; model Y is never read as terrain height.
 
 ## Layout and commands
 
 | Path | Content |
 |---|---|
-| `src/Engine.Navigation` | mesh derivation, queries, movement, the activity subactivity. References Simulation, Gameplay and NetTopologySuite |
+| `src/Engine.Navigation` | partitioning, mesh derivation, queries, movement, the activity subactivity. References Simulation, Gameplay and NetTopologySuite |
 | `src/Engine.Simulation/Terrain` | exchange version 2: navigation domains and their validation |
 | `src/Engine.Viewer/NavigationDemo.cs` | the rendered journey, scenes `navigation-overhead` and `navigation-oblique` |
-| `tests/Engine.Navigation.Tests` | behaviour, geometry oracle, warmed allocation |
+| `tests/Engine.Navigation.Tests` | behaviour, geometry oracle, partition equivalence, demand lifetime, warmed allocation |
 | `tests/fixtures/terrain/navigation.json` | the version 2 form of the terrain fixture |
 
 From `engine/`:
@@ -20,8 +20,7 @@ dotnet test --project tests/Engine.Navigation.Tests -c Release
 dotnet test --project tests/Engine.Navigation.Tests -c Release -- --treenode-filter "/*/*/MovementTests/*"
 dotnet test --project tests/Engine.Viewer.Tests -c Release -- --treenode-filter "/*/*/Navigation*/*"
 dotnet run -c Release --project src/Engine.Viewer -- capture --scene navigation-oblique --frames 22 --out ../artifacts/greenfield/m064/capture-oblique
-dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation --out ../artifacts/greenfield/m064/characterization.json
-dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation --retention --out ../artifacts/greenfield/m064/retention.json
+dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation --island --sensitivity --out ../artifacts/greenfield/m064/characterization.json
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --filter '*Navigation*' --job short --artifacts ../artifacts/greenfield/m064/bdn
 ```
 
@@ -34,7 +33,7 @@ dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --fil
 ## Composition
 
 ```csharp
-var navigation = NavigationService.Compose(world, content, bodies, profiles, new NavigationOptions());
+var navigation = NavigationService.Compose(world, content, bodies, profiles, new NavigationOptions()); // PartitionComplexity 32, RetainedDetailBytes 0
 var movement = MovementService.Compose(navigation, coordinator, interval, policies, activityGroups);
 var walkTo = group.Add(movement.ForActivity(group).Define("walk-to", pollInterval)); // before Runtime.Seal
 ```
@@ -45,19 +44,35 @@ var walkTo = group.Add(movement.ForActivity(group).Define("walk-to", pollInterva
 
 ## Geometry
 
-Each profile derives square regions (default 32 m) lazily: the domain union around the region, minus restrictions and structural masks (exact occupied cells, baked yaw), shrunk by the clearance, clipped to the region, split at material boundaries and triangulated in region local coordinates on a 0.001 cm grid. Triangles and portals cover positive shared length only, so point contact never connects. Regions with nothing in or near them are two triangles without any polygon work. A region that cannot be verified or built is unavailable, not partial.
+Geometry is derived in two layers, lazily, per shared profile geometry and context.
 
-**Tolerances.** For a profile radius `r` the mesh keeps `(r + 1) / cos(pi/16)` from every obstruction: 1 cm covers rounding poses to whole centimetres, the factor covers offset arcs drawn as chords. A passage must therefore be wider than about `2.04 r + 2.04` cm (63.2 cm for `r` = 30) to appear in routes, although a circle of radius `r` would fit from `2r`. Poses and movement are validated exactly against the unshrunk boundaries with radius `r` (slack 1e-6 cm), and endpoints within the mesh margin are accepted.
+**Partition.** A rectangle over the context's domains is halved on its longer side, at a whole centimetre, while what it has to hold weighs more than `NavigationOptions.PartitionComplexity` (default 32; a boundary edge counts 1, a restriction, material rectangle or structure 4) and at least one half sheds some of it. A side shorter than twice the halo is not cut. Open ground of any size stays one leaf; obstacles are closed in on. The threshold only tunes construction: nothing is refused for exceeding it and no passage has a minimum width because of it. A change splits or joins only where the weight changes, so the shape follows present content, not history.
+
+**Summary** (the strategic layer). Each leaf holds the free space of its rectangle: the domain union around it, minus restrictions and structural masks (exact occupied cells, baked yaw), shrunk by the clearance, clipped to the leaf. Every connected polygon (holes kept) is a component, with the positive-length intervals it covers on each side of the rectangle. Components of neighbouring leaves are connected where those intervals overlap with positive length, however unequal the leaves; point contact never connects. The leaf also keeps the unshrunk boundaries near it, against which poses and straight segments are checked. A leaf that cannot be verified or built is unknown, never empty.
+
+**Detail mesh.** The components, split at material boundaries and triangulated in leaf local coordinates on a 0.001 cm grid. It is derived only where a segment between two points of a component cannot be walked straight, or crosses material of another cost.
+
+**Tolerances.** For a profile radius `r` the free space keeps `(r + 1) / cos(pi/16)` from every obstruction: 1 cm covers rounding poses to whole centimetres, the factor covers offset arcs drawn as chords. A passage must therefore be wider than about `2.04 r + 2.04` cm (63.2 cm for `r` = 30) to appear in routes, although a circle of radius `r` would fit from `2r`. Poses and movement are validated exactly against the unshrunk boundaries with radius `r` (slack 1e-6 cm), and endpoints within the mesh margin are accepted.
 
 ## Queries
 
-`navigation.Find(context, profile, start, goal, query)` answers `Success`, `NoDomain`, `InvalidStart`, `InvalidGoal`, `Unreachable` or `Unavailable`; nothing is snapped. It takes no entity. The caller owns `NavigationQuery`, which holds waypoints, connection steps, the regions the route crosses (`IsCurrent`) and all scratch; warmed queries over unchanged geometry allocate nothing.
+`navigation.Find(context, profile, start, goal, query)` answers `Success`, `NoDomain`, `InvalidStart`, `InvalidGoal`, `Unreachable` or `Unavailable`; nothing is snapped. It takes no entity. The caller owns `NavigationQuery`, which holds waypoints, connection steps, the leaves the route crosses (`IsCurrent`) and all scratch (`Capacity`, `TrimExcess`, `ReleaseDerived`).
 
-A* runs over portal stretches of at most 8 m with material weighted costs, with a distance bound only while no connection is permitted, then the corridor is pulled straight. Routes are good, not provably shortest; in open ground the tests hold them within 10% of the straight line. There is no search budget: proving a goal unreachable explores, and derives, the whole connected part.
+`Find` is two steps that are also offered apart, for long journeys:
+
+| Call | Does |
+|---|---|
+| `Plan(context, profile, start, goal, query, corridor)` | the strategic search: which leaf components are crossed, and where. Answers every status; needs no mesh |
+| `Refine(context, profile, corridor, leg, query)` | the waypoints of one leg. `false` when the corridor is stale or the leg's mesh cannot be derived: plan again |
+| `Prepare(context, profile, terrain, area)` | optional: builds the partition and summaries of an area ahead of use |
+
+The strategic search is A* over crossing points of the shared intervals (toward the goal, the middle, and near the ends of stretches over 2 m), with costs estimated along straight lines weighted by material, a distance bound only while no connection is permitted, and connections as directed edges. Crossing points are then pulled taut through the chosen intervals, except across legs with differing material cost. Both legs beside a crossing use the same point. Routes are good, not provably shortest.
+
+`Unreachable` needs every component reachable from the start to have been examined and none to be unknown; otherwise the answer is `Unavailable`. A mesh that cannot be derived excludes its leaf and another corridor is tried; with none, `Unavailable`. When a profile permits no connections, a search that exhausts a connected part labels it, and later questions across it are answered at once until something changes. There is no search budget.
 
 ## Committed updates
 
-A commit participant over the body and membership stores compares old and new structural state (entity, pose, definition, state, contexts, classification) and drops exactly the regions whose halo the old or new footprint reaches; rollback and net no change drop nothing, and actor movement never does. Consequences for authors:
+A commit participant over the body and membership stores compares old and new structural state (entity, pose, definition, state, contexts, classification) and drops exactly the summaries, and their meshes, of the leaves whose halo the old or new footprint reaches; rollback and net no change drop nothing, and actor movement never does. Publication only marks and drops: it constructs no geometry. Consequences for authors:
 
 - an operation that writes either store must also claim the other (`navigation.ReadAccess` or a whole store claim), otherwise it is refused with `access.undeclared` before mutating;
 - queries are committed only: inside an atomic scope with staged structural changes they throw `navigation.staged`;
@@ -65,15 +80,20 @@ A commit participant over the body and membership stores compares old and new st
 
 The first rule is also what makes invalidation safe under parallel execution. The participant keeps one buffer from collecting to publishing; every writer of either store claims that store whole and reads the other whole, so any two such operations conflict (`AccessSet.ConflictsWith`), writers of disjoint entities included, and admission is held from before the body until publication ends (`Frame.Claimed`, `Frame.Commit`, `AdmissionGate`). `AdmissionTests` holds both halves.
 
-Dropped regions are rebuilt by the next query that needs them.
+Dropped leaves are built, split or joined by the next search that reaches them.
 
-## Retention and route validity
+## Lifetime and route validity
 
-Derived regions of all profiles and contexts share `NavigationOptions.RegionBudget` (default 64 MiB). After a query or `IsClear` that leaves more than that, the least recently used regions are dropped until seven eighths of it remain. Nothing is dropped during a search, so one operation can exceed the budget while it runs, by what it reaches. A finished query keeps no region alive, whatever its scratch capacity. Set the budget above what the active movers and queries cross: a smaller one still answers correctly, and derives the same regions again and again at the cost in the measurements below. A failed region is dropped like any other and is then tried again when next asked for.
+| Data | Lives |
+|---|---|
+| partition and summaries | with the domain: kept until a structural change reaches them. They grow with the complexity of what was explored, not with its area (`Statistics.StrategicBytes`) |
+| detail meshes | while demanded: during a query, and while a mover holds the leg it is walking. Movers in one leaf share its mesh |
+| query and corridor scratch | with its owner; `TrimExcess` gives it back |
+| mover route data | with the movement request |
 
-The budget counts region data (`Statistics.RetainedBytes`). It does not count the cache's own tables (`RegionSlots`, which stop growing with the largest population held), the compiled input geometry, or caller scratch.
+A mover releases its mesh when it moves on to another leg, and when its request is replaced, cancelled or ends, its actor is destroyed, or its activity is suspended. Unheld meshes are dropped at the end of the operation or movement batch. By default nothing unheld is kept. A host may set `NavigationOptions.RetainedDetailBytes` to keep the most recently used unheld meshes up to that many bytes; it never evicts a held mesh and changes no answer. `Trim()` drops every unheld mesh and forgets failed derivations, which are then tried again.
 
-A route does not depend on what is cached. Each profile geometry records the footprint of every committed structural change, cached there or not, and `IsCurrent` is false only when one of those reaches a region the route crosses. Dropping regions, and `Trim()`, which drops all of them, leave routes current. The record keeps the last `NavigationService.ChangeHistory` (256) footprints (a moved structure records two): a caller's route older than that is taken to be stale. Movement moves its own routes forward every step, so only more than 256 footprints between two steps make movers search again.
+A route depends on its leaves, each identified by rectangle and generation, not on any mesh. `IsCurrent` is false once one of them was changed, split or joined, so any number of changes elsewhere never stales a route and no history can overflow. A partition is settled when next searched: until then a leaf that only awaits a join still counts as the one the route was found in.
 
 ## Movement
 
@@ -99,41 +119,60 @@ A run holds movement once. A second `Acquire` while it does is refused with `mov
 
 ## Measurements
 
-Windows 11, 8 logical processors, .NET 10.0.15, shared machine. Times are diagnostic.
+Windows 11, 8 logical processors, .NET 10.0.15, Release, shared machine. Times are diagnostic. "Before" is the uniform 32 m region implementation at `6defcdb`, measured with the same workloads.
 
-| Workload | Construction | Retained mesh | Warm work |
+| Workload | Before | Now |
+|---|---|---|
+| open 29 x 21 km, 2 km route: derived, allocated | 227 regions, 6.4 MB | 1 leaf, no mesh, 72 kB |
+| walled-in goal in 2 x 2 km (`Unreachable`) | 109,519 expansions, 3,969 regions, 120 MB | 1,177 expansions, 70 leaves, no mesh, 8 MB |
+| walled-in goal in 29 x 21 km | not measured | 605 expansions, 34 leaves, no mesh, 6 MB |
+| 2 x 2 km, a crate every 40 m, 2.8 km route: expansions, allocated cold | 62,332, 182 MB | 138, 94 MB |
+| 200 x 200 m, a crate every 4 m: walker, cart cold allocation | 1.3 GB, 1.3 GB | 149 MB, 219 MB |
+| same, retained between queries | 17.5 MB | 1.2 MB strategic |
+| 100 x 100 m, a crate every 4 m: cold | 24,308 expansions, 337 MB, 0.8 to 1.2 s | 218 expansions, 69 MB, 0.25 to 0.5 s |
+| one crate added there | 36 MB | 9 MB, 4 leaves rebuilt |
+| same query repeated, default | 40 B, 6 ms | 6.5 MB, 70 to 170 ms (19 meshes derived again) |
+| same, `RetainedDetailBytes` 4 MiB | | 40 B, 2 ms |
+| 400 m wall with a 3 m gate, repeated open query | 40 B, 2 ms | 129 kB, 45 to 60 ms |
+
+BenchmarkDotNet (short job, MemoryDiagnoser), a repeated route with a crate every 8 m:
+
+| Length | Before | Now, default | Now, 4 MiB retained |
 |---|---|---|---|
-| 29 x 21 km domain, routes of 100 m, 500 m, 2 km | 9, 28, 182 regions; 0.16, 0.56, 5.0 MB allocated | 219 regions, 162 kB | 2 km query about 3 ms, no allocation |
-| 100 x 100 m, 576 one metre crates (one per 4 m), 32 m regions | 12 regions, about 0.8 s, 326 MB transient | 13,170 triangles, 27,460 portals, 2.1 MB | 136 m query about 6 ms, 24,000 expansions, no allocation |
-| one crate added there | 1 region dropped and rebuilt, about 80 ms, 36 MB transient | | moving a crate drops 2 |
+| 10 m | 19 us, 0 B | 2.3 ms, 293 kB | 22 us, 0 B |
+| 120 m | 1.1 ms, 0 B | 28 ms, 3.1 MB | 0.29 ms, 0 B |
 
-BenchmarkDotNet (short job, MemoryDiagnoser): a route in a crate every 8 m takes 19 us at 10 m and 1.1 ms at 120 m, without allocation.
+Warmed reachability (`Plan`), routes whose legs go straight and movement batches allocate nothing on the caller thread.
 
-Movement, one actor per 16 m2, 600 warmed batches, process wide:
+Partition threshold, 100 x 100 m dense case (cold allocation, repeat allocation, route cost): 16: 57 MB, 3.8 MB, 14,117; 32: 69 MB, 6.5 MB, 14,045; 64: 70 MB, 11.7 MB, 15,530; 128: 112 MB, 35 MB, 15,478; 256: 142 MB, 52 MB, 15,778.
+
+Movement, 600 warmed batches, process wide:
 
 | Movers | Intent | Per batch | Allocated in all 600 batches | Retained growth |
 |---|---|---|---|---|
-| 100 | direction | 0.45 ms | 0 B | 0 |
-| 1000 | direction | 1.4 ms | 1,680 B | 0 |
+| 100 | direction | 0.57 ms | 0 B | 0 |
+| 1000 | direction | 1.5 ms | 1,680 B | 0 |
 | 100 | destination | 0.18 ms | 1,680 B | 0 |
 | 1000 | destination | 1.6 ms | 1,680 B | 0 |
+| 100 | destination, among crates every 8 m | 0.31 ms (before: 0.12 ms) | 1,680 B (before: 3,912 B) | 0 |
 
-No garbage collection ran. The small process wide totals do not grow with movers; the caller thread tests measure exactly zero. BenchmarkDotNet's movement cases report 0.5 to 0.9 kB per batch; their movers are not prewarmed and keep reaching underived ground, which is the likely source.
+Changing demand, routes of about 100 m, all succeeding:
 
-Sustained exploration with a 4 MiB budget: 7,500 routes of about 100 m, three passes over 2,500 places, checked every 1,250 routes. All succeed.
-
-| Workload | Most retained between queries | Regions held, table slots | Built, dropped | Managed heap after full collection |
+| Workload | Per query | Kept strategic | Peak mesh | Managed heap after full collection |
 |---|---|---|---|---|
-| 8 x 8 km without structures | 4,193,840 B | about 5,000, 8,419 from the first check on | 60,474, 55,584 | 5.5 MB, then 6.0 to 6.1 MB |
-| 600 x 600 m, a crate every 8 m | 4,188,312 B | about 62, 89 throughout | 3,802, 3,740 | 8.4 MB throughout |
+| 8 x 8 km without structures, 7,500 routes | 0.04 ms (before 0.28) | 472 B | 0 | 0.46 MB flat (before 22 MB) |
+| 600 x 600 m, a crate every 8 m, 2,187 routes in three passes | 17 ms (before 2.7) | 1.5 MB, complete after the first pass | 239 kB | 5.6 MB flat (before 12 MB) |
 
 ## Limitations
 
-- Region derivation is the expensive part: it runs on the thread of the first query that needs the region and allocates heavily where structures are dense. There is no background build or prewarm API.
+- All derivation is synchronous, on the thread of the first search that needs it. `Prepare` moves summary construction, not meshes. There is no background build and no incremental search.
+- Meshes are not kept by default, so repeating a full route over obstructed ground derives them again (0.3 to 25 ms each, growing with boundary points) and allocates. A host that repeats routes sets `RetainedDetailBytes`; movement holds its own demand.
+- A strategic expansion considers every crossing of its leaf, so a large open leaf bordering many small ones makes searches along it cost up to the square of their number: about 20 us per expansion in the gate case.
+- Proving a goal unreachable for the first time examines every component reachable from the start. Profiles with connections do not remember the answer.
+- Summaries are kept for what was ever explored until it changes; there is no bound on them other than the content's complexity.
+- Corridor costs are straight line estimates, and routes are not pulled taut across differing material costs: a route can be longer than the best one, and has more waypoints than before.
 - Routes and reachability are conservative by the margin above.
-- No crowd avoidance, sliding, flow fields, hierarchy, persistence or streaming.
-- A working set larger than the region budget is derived again and again, synchronously.
-- More than 256 structural footprints between two movement steps make every held route stale.
+- No crowd avoidance, sliding, flow fields, persistence or streaming.
 - Elevation is ignored: a structure obstructs its contexts at any height.
 - Verified on Windows with Direct3D 12. Vulkan, Linux and NativeAOT are not verified.
 

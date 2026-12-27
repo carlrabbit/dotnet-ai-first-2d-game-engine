@@ -3,7 +3,10 @@ using Engine.Navigation;
 
 namespace Engine.Simulation.Benchmarks;
 
-/// <summary>Warmed queries over an already derived mesh: 100 m square with a crate every 8 m.</summary>
+/// <summary>
+/// Repeated full routes over unchanged ground: 100 m square with a crate every 8 m. Without retention the
+/// meshes of obstructed legs are derived again each time.
+/// </summary>
 [MemoryDiagnoser]
 public class NavigationQueryBenchmarks
 {
@@ -14,10 +17,14 @@ public class NavigationQueryBenchmarks
     [Params(10, 120)]
     public int Metres { get; set; }
 
+    /// <summary>Bytes of unheld meshes the host chooses to keep; none by default.</summary>
+    [Params(0, 4 << 20)]
+    public long Retained { get; set; }
+
     [GlobalSetup]
     public void Setup()
     {
-        _world = new NavigationWorkload(10_000, 10_000);
+        _world = new NavigationWorkload(10_000, 10_000, retained: Retained);
         _world.Crates(10_000, 10_000, 800);
         Route();
     }

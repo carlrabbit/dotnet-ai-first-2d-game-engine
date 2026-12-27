@@ -50,13 +50,15 @@ public sealed record NavigationProfile
     public double ConnectionCost { get; init; }
 }
 
-/// <param name="RegionSize">Edge of a derived mesh region in centimetres.</param>
-/// <param name="PortalSpacing">Longest stretch of a portal served by one search node; 0 takes 800, or a quarter of a smaller region.</param>
-/// <param name="RegionBudget">
-/// Bytes of derived mesh kept between operations, over all profiles and contexts; the least recently used
-/// regions beyond it are dropped and derived again when needed. One operation may exceed it while it runs.
+/// <param name="PartitionComplexity">
+/// Detail a partition leaf aims not to exceed: domain edges, plus four for each restriction, material rectangle
+/// and structural body in reach. A tuning of construction cost, never a limit on what can be reached.
 /// </param>
-public sealed record NavigationOptions(int RegionSize = 3200, int PortalSpacing = 0, long RegionBudget = 64L << 20);
+/// <param name="RetainedDetailBytes">
+/// Bytes of detail mesh the host keeps although nothing holds them, latest used first. By default none. What is
+/// held is kept whatever this says.
+/// </param>
+public sealed record NavigationOptions(int PartitionComplexity = 32, long RetainedDetailBytes = 0);
 
 public enum RouteStatus
 {
@@ -71,7 +73,7 @@ public enum RouteStatus
     InvalidGoal,
     Unreachable,
 
-    /// <summary>A region the answer depends on could not be derived.</summary>
+    /// <summary>A leaf the answer depends on could not be derived.</summary>
     Unavailable,
 }
 
@@ -82,14 +84,24 @@ public enum RouteStatus
 /// </param>
 public readonly record struct RouteWaypoint(TerrainContextId Context, double X, double Z, int Connection);
 
+/// <summary>
+/// Derived state now held, and counts of what was made and dropped. Summaries are the strategic data; meshes
+/// are the detail held on demand.
+/// </summary>
 public readonly record struct NavigationStatistics(
-    int Regions,
-    long RegionsBuilt,
-    long RegionsInvalidated,
-    int RegionsFailed,
+    int Nodes,
+    int Summaries,
+    long SummariesBuilt,
+    long SummariesDropped,
+    int Failed,
+    long Splits,
+    long Joins,
+    long Components,
+    long ConstraintSegments,
+    long StrategicBytes,
+    long MeshesBuilt,
+    int Meshes,
     long Triangles,
     long Portals,
-    long ConstraintSegments,
-    long RetainedBytes,
-    long RegionsEvicted,
-    int RegionSlots);
+    long MeshBytes,
+    long PeakMeshBytes);

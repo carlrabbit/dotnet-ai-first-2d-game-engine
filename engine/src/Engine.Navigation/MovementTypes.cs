@@ -123,9 +123,13 @@ public readonly record struct Mover
 
     public double FractionZ { get; init; }
 
-    /// <summary>The derived route <see cref="Waypoint"/> counts in.</summary>
+    /// <summary>The derived corridor <see cref="Leg"/> and <see cref="Waypoint"/> count in.</summary>
     public long Route { get; init; }
 
+    /// <summary>The leg of the corridor being walked.</summary>
+    public int Leg { get; init; }
+
+    /// <summary>The next waypoint of that leg.</summary>
     public int Waypoint { get; init; }
 
     public int Blocked { get; init; }

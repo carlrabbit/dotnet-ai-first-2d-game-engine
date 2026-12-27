@@ -1,30 +1,65 @@
 using System.Runtime.InteropServices;
+using Engine.Simulation;
 
 namespace Engine.Navigation;
 
-/// <summary>One region a route was found in.</summary>
-/// <param name="Revision">
-/// How many structural changes its geometry had seen. Dropping and deriving the region again changes nothing.
+/// <summary>One leaf a route was found in.</summary>
+/// <param name="Generation">
+/// Which construction of that leaf. Dropping and deriving detail meshes changes nothing; a structural change
+/// that reaches the leaf replaces it.
 /// </param>
-public readonly record struct RouteDependency(int Context, int X, int Z, long Revision);
+public readonly record struct RouteDependency(int Context, long MinX, long MinZ, long MaxX, long MaxZ, long Generation);
+
+/// <summary>A straight statement of one part of a journey: cross one leaf from a point to a point.</summary>
+/// <param name="Connection">
+/// When zero or more, the leg ends at the entry of that <see cref="TerrainContent.Connections"/> element and the
+/// next leg starts at its exit.
+/// </param>
+/// <param name="Component">The connected free part of the leaf that the leg stays in.</param>
+public readonly record struct CorridorLeg(
+    TerrainContextId Context, double FromX, double FromZ, double ToX, double ToZ, int Connection, RouteDependency Leaf, int Component);
+
+/// <summary>
+/// Caller owned strategic route: the leaves to cross and where to cross between them. It is compact, holds no
+/// mesh, and is detailed a leg at a time with <see cref="NavigationService.Refine"/>.
+/// </summary>
+public sealed class NavigationCorridor
+{
+    internal readonly List<CorridorLeg> List = [];
+
+    /// <summary>The structural change count the corridor was last found good at.</summary>
+    internal long Epoch;
+
+    public ReadOnlySpan<CorridorLeg> Legs => CollectionsMarshal.AsSpan(List);
+
+    public int Capacity => List.Capacity;
+
+    public void Clear() => List.Clear();
+
+    public void TrimExcess() => List.TrimExcess();
+}
 
 /// <summary>
 /// Caller owned search scratch and result. It grows when a search needs it and keeps its capacity, so warmed
-/// queries allocate nothing. Not to be shared between concurrent queries.
+/// searches of the corridor allocate nothing. Not to be shared between concurrent queries.
 /// </summary>
 public sealed class NavigationQuery
 {
     internal readonly List<SearchNode> Nodes = [];
-    internal readonly Dictionary<NodeKey, int> Index = [];
+    internal readonly Dictionary<StrategicKey, int> Index = [];
     internal readonly PriorityQueue<int, double> Open = new();
     internal readonly List<int> Path = [];
+    internal readonly List<Summary> Near = [];
+    internal readonly List<Segment> Gates = [];
     internal readonly List<Segment> Portals = [];
+    internal readonly List<(double X, double Z)> Corners = [];
+    internal readonly List<MeshNode> MeshNodes = [];
+    internal readonly Dictionary<(int From, int To, int Piece), int> MeshIndex = [];
+    internal readonly PriorityQueue<int, double> MeshOpen = new();
     internal readonly List<RouteWaypoint> Points = [];
     internal readonly List<RouteDependency> Depends = [];
+    internal readonly NavigationCorridor Corridor = new();
     internal LinkEnd[] Ends = [];
-
-    /// <summary>The structural change count the running search reads.</summary>
-    internal long Stamp;
 
     /// <summary>The waypoints after the start, ending at the goal. Empty unless the last search succeeded.</summary>
     public ReadOnlySpan<RouteWaypoint> Waypoints => CollectionsMarshal.AsSpan(Points);
@@ -34,10 +69,13 @@ public sealed class NavigationQuery
     /// <summary>Approximate material weighted cost of the last successful route.</summary>
     public double Cost { get; internal set; }
 
-    /// <summary>Search nodes the last search expanded.</summary>
+    /// <summary>Strategic nodes the last search expanded.</summary>
     public int Expanded { get; internal set; }
 
-    public int Capacity => Nodes.Capacity;
+    /// <summary>Triangle nodes the last search expanded to detail its legs.</summary>
+    public int Detailed { get; internal set; }
+
+    public int Capacity => Nodes.Capacity + MeshNodes.Capacity;
 
     public void TrimExcess()
     {
@@ -46,41 +84,56 @@ public sealed class NavigationQuery
         Index.TrimExcess();
         Open.TrimExcess();
         Path.TrimExcess();
+        Near.TrimExcess();
+        Gates.TrimExcess();
         Portals.TrimExcess();
+        Corners.TrimExcess();
+        MeshNodes.TrimExcess();
+        MeshIndex.TrimExcess();
+        MeshOpen.TrimExcess();
         Points.TrimExcess();
         Depends.TrimExcess();
+        Corridor.TrimExcess();
     }
 
-    /// <summary>Lets go of the regions a finished search walked, so that idle scratch keeps none alive.</summary>
-    internal void ReleaseRegions()
+    /// <summary>Lets go of the leaves a finished search walked, so that idle scratch keeps none alive.</summary>
+    internal void ReleaseDerived()
     {
         Nodes.Clear();
+        Near.Clear();
+        MeshNodes.Clear();
         Array.Clear(Ends);
     }
 
     internal void Clear()
     {
-        Nodes.Clear();
+        ReleaseDerived();
         Index.Clear();
         Open.Clear();
         Path.Clear();
+        Gates.Clear();
         Portals.Clear();
+        Corners.Clear();
+        MeshIndex.Clear();
+        MeshOpen.Clear();
         Points.Clear();
         Depends.Clear();
+        Corridor.Clear();
         Cost = 0;
         Expanded = 0;
+        Detailed = 0;
     }
 }
 
-/// <summary>A place reached through a portal: a triangle entered at a point.</summary>
+/// <summary>A component reached through a portal, entered at a point.</summary>
 internal struct SearchNode
 {
-    public Region? Region; // Null marks the goal.
-    public int Triangle;
+    public Summary? Leaf; // Null marks the goal.
+    public int Component;
     public int Context;
     public double X;
     public double Z;
-    public Segment Portal; // The whole shared stretch, right end then left, in world coordinates.
+    public Segment Gate; // The whole shared stretch crossed, right end then left, in world coordinates.
     public int Parent;
     public double G;
 
@@ -91,8 +144,19 @@ internal struct SearchNode
     public bool Closed;
 }
 
-internal readonly record struct NodeKey(long To, int ToTriangle, long From, int FromTriangle, int Piece);
+internal struct MeshNode
+{
+    public int Triangle; // -1 marks the goal.
+    public double X;
+    public double Z;
+    public Segment Portal;
+    public int Parent;
+    public double G;
+    public bool Closed;
+}
 
-/// <summary>One usable direction of a permitted connection, located in the current meshes.</summary>
+internal readonly record struct StrategicKey(long To, int ToComponent, long From, int FromComponent, int Own, int Other, int Candidate);
+
+/// <summary>One usable direction of a permitted connection, located in the current partitions.</summary>
 internal readonly record struct LinkEnd(
-    int Connection, Region From, int FromTriangle, double FromX, double FromZ, Region To, int ToTriangle, double ToX, double ToZ);
+    int Connection, Summary From, int FromComponent, double FromX, double FromZ, Summary To, int ToComponent, double ToX, double ToZ);

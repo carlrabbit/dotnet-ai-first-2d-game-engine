@@ -21,15 +21,21 @@ public class AllocationTests
     }
 
     [Test]
-    public async Task Warm_route_and_reachability_queries_allocate_nothing()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Warm_reachability_and_retained_routes_allocate_nothing(bool full)
     {
         var manifest = NavWorld.Square().Restrict("ground", 1000, 0, 1100, 2500).Restrict("ground", 2000, 500, 2100, 3000);
-        var world = new NavWorld(manifest, options: new NavigationOptions(400));
+        // A full route through obstructed leaves needs their meshes: without holding or retaining them it
+        // derives them again. The corridor, which answers reachability, needs none.
+        var world = new NavWorld(manifest, options: new NavigationOptions(NavWorld.Small, RetainedDetailBytes: full ? 1 << 20 : 0));
         world.Structure("crate", 1500, 1500);
         var query = new NavigationQuery();
+        var corridor = new NavigationCorridor();
         var (a, b) = (world.At(100, 100), world.At(2900, 2900));
         var find = Operation.Define<NavigationQuery, RouteStatus>(
-            "test.find", world.Navigation.ReadAccess, (context, q) => world.Navigation.Find(context, 0, a, b, q));
+            "test.find", world.Navigation.ReadAccess,
+            (context, q) => full ? world.Navigation.Find(context, 0, a, b, q) : world.Navigation.Plan(context, 0, a, b, q, corridor));
         await Assert.That(world.Clock.Execute(find, query)).IsEqualTo(RouteStatus.Success);
         await Assert.That(Settled(() => world.Clock.Execute(find, query))).IsEqualTo(0);
     }
@@ -39,7 +45,7 @@ public class AllocationTests
     [Arguments(true)]
     public async Task Warm_movement_batches_allocate_nothing(bool destinations)
     {
-        var world = new NavWorld(NavWorld.Square(20_000), options: new NavigationOptions(3200));
+        var world = new NavWorld(NavWorld.Square(20_000), options: new NavigationOptions());
         for (var i = 0; i < 40; i++)
         {
             var actor = world.Actor(200 + (i % 8 * 300), 200 + (i / 8 * 300));

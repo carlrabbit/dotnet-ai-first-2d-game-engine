@@ -94,7 +94,7 @@ public class RouteTests
     [Test]
     public async Task Open_ground_is_crossed_nearly_straight_from_and_to_any_side_or_corner()
     {
-        var world = new NavWorld(NavWorld.Square(6400), options: new NavigationOptions(1600));
+        var world = new NavWorld(NavWorld.Square(6400), options: new NavigationOptions(NavWorld.Small));
 
         // Lattice points lie on region borders, region corners and the diagonals of open regions.
         int[] lattice = [400, 800, 1600, 2000, 3200, 4000, 4800, 6000];
