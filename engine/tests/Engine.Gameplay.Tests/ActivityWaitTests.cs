@@ -100,6 +100,41 @@ public sealed class ActivityWaitTests
     }
 
     [Test]
+    public async Task RecoveryRefusesAHealthyWaitAndRevivesOneWhoseNotificationFaulted()
+    {
+        var lab = new ActivityLab(l => Activity.Define<LabJob>("lab.gate", b => b
+            .Command(l.Bump, static (actor, _) => actor)
+            .WaitFor(l.GateOpen())
+            .Command(l.Bump, static (actor, _) => actor)));
+        var (actor, gate) = (lab.Actor(), lab.NewGate());
+        lab.Start(actor, gate);
+        lab.Run();
+        var registered = lab.Runtime.Recover(actor).Reason;
+        // A handled notification that found nothing leaves the wait as healthy as before.
+        lab.Clock.Execute(lab.Nudge, lab.State(gate).Listener);
+        lab.Run();
+        var reevaluated = (lab.Runtime.Recover(actor).Reason, lab.Group.Storage.Pending);
+
+        lab.Change(gate, g => g with { Explode = true });
+        lab.Do(lab.Open, gate);
+        var faulted = lab.Run();
+        lab.Clock.Acknowledge();
+        lab.Change(gate, g => g with { Explode = false });
+        var stranded = (lab.Run().Dispatched, lab.Status(actor), lab.Of(actor).Value, lab.Inspect(actor)!.Branches[0].WakePending);
+        var recovered = lab.Runtime.Recover(actor);
+        var duplicate = lab.Runtime.Recover(actor).Reason;
+        var run = lab.Run();
+
+        await Assert.That((registered, reevaluated)).IsEqualTo(
+            (ActivityRejection.NotRecoverable, (ActivityRejection.NotRecoverable, 0)));
+        await Assert.That(faulted.Status).IsEqualTo(AdvanceStatus.Faulted);
+        await Assert.That(stranded).IsEqualTo((0, ActivityStatus.Running, 1L, false));
+        await Assert.That((recovered.IsCommitted, duplicate)).IsEqualTo((true, ActivityRejection.NotRecoverable));
+        await Assert.That((run.Dispatched, lab.Status(actor), lab.Of(actor).Value)).IsEqualTo((1, ActivityStatus.Completed, 2L));
+        await Assert.That((lab.State(gate).Listener.IsNone, lab.Group.Storage.Pending)).IsEqualTo((true, 0));
+    }
+
+    [Test]
     public async Task FallbackReevaluatesOnlyTheWaiterWhenNobodyAnnounces()
     {
         var lab = new ActivityLab(l => Activity.Define<LabJob>("lab.poll", b => b

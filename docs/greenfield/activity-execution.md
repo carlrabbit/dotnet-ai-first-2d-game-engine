@@ -25,7 +25,7 @@ Compose once, at world construction:
 2. `AddGroup(name)` for each static execution group.
 3. Build the domains; one that announces a condition takes its group's `Notifier`.
 4. Define activities and `group.Add(definition)`.
-5. `Seal()`. Groups, activities and declared access are fixed afterwards.
+5. `Seal()`. Groups, activities and declared access are fixed afterwards. `Runtime.Groups` is a read-only view.
 
 [ActivityWorld](../../engine/src/Engine.Gameplay.Examples/ActivityWorld.cs) is the reference composition.
 
@@ -95,7 +95,7 @@ Running -> Failed                         (through Ending while obligations are 
 |---|---|
 | `Suspend` | Withdraws wakeups and registrations, keeps what remains of delays. Domain claims are retained. |
 | `Resume` | Delays get their remainder; a passed deadline runs now; conditions are reevaluated. |
-| `Cancel` | Stops progression in one commit. Cleanup of held obligations runs as scheduled work of the same instant, one commit per release, newest first. |
+| `Cancel` | Stops progression in one commit. Cleanup of held obligations runs as scheduled work of the same instant, one commit per release, newest first, within the activation budget. |
 | `Retry` | Tries a refused release again. |
 | `Recover` | Replaces a lost wakeup after an acknowledged fault. |
 | `RemoveActor` | Refuses `activity.active` or `activity.obligations`, otherwise destroys the actor. Needs exclusive access. |
@@ -103,7 +103,9 @@ Running -> Failed                         (through Ending while obligations are 
 
 Suspension retains claims by policy: the reference barricade builder keeps the work position. A domain whose claim must lapse releases it itself.
 
-A refused **step** rolls back as a whole. The failure is then recorded in its own commit, siblings are stopped, and cleanup follows. A refused **release** at the normal end of `Holding` does not fail the activity: the branch is `Blocked` and the root names the blocker. A refused release during cleanup leaves the activity `Ending` with the obligation. It is never reported terminal while something is held.
+A refused **step** rolls back as a whole. The failure is then recorded in its own commit, siblings are stopped, and cleanup follows. A refused **release** at the normal end of `Holding` does not fail the activity: the branch is `Blocked` and the root names the blocker. A refused release during cleanup leaves the activity `Ending` with the obligation. It is never reported terminal while something is held, and a terminal activity has no blocker.
+
+Cleanup shares the transition budget. One activation makes at most `transitionLimit` steps and releases together, counting the steps that led to a failure, then stays `Ending` and schedules the rest at the same instant under the root's cleanup handle. Order, refusal, `Retry` and `Recover` apply unchanged across activations.
 
 Trusted low-level `DestroyEntity` is not gameplay removal. It runs no cleanup; a pending wakeup then finds nothing and is refused as stale, and a reused slot is a different generation.
 
@@ -115,7 +117,7 @@ Each wait has its own wakeup in the group's request queue; a handler checks acto
 
 A **condition** is a read-only check, evaluated on entry and on every wakeup. A notified condition also registers interest through a domain command in the same commit as the check, so no transition falls between them. The domain stores the opaque `ActivityWaiter` and calls `Notifier.Notify` in the commit of its own transition, declaring `Notifier.Access`. A notification carries a ticket that is never reused; a stale or duplicate one is ignored, and a current one only causes a new evaluation. An optional fallback interval reevaluates that waiter alone. Interest is withdrawn on satisfaction, suspension, cancellation and failure. Unregistering must not refuse; a refusal during failure handling throws `activity.unregister`.
 
-At most `transitionLimit` immediate steps (default 32) run in one activation. The activity then yields at the same instant, so the coordinator's `SameInstantWaveLimit` bounds a graph that never waits. No time is invented.
+At most `transitionLimit` immediate steps and cleanup releases (default 32) run in one activation. The activity then yields at the same instant, so the coordinator's `SameInstantWaveLimit` bounds a graph that never waits. No time is invented.
 
 ## Faults and recovery
 
@@ -128,7 +130,7 @@ clock.Acknowledge()
 runtime.Recover(actor)
 ```
 
-`Recover` refuses `activity.fault-unacknowledged`, and `activity.not-recoverable` when nothing is missing. It schedules replacements for missing wakeups only; committed steps do not run again. Nothing retries automatically.
+`Recover` refuses `activity.fault-unacknowledged`, and `activity.not-recoverable` when nothing is missing. A registered notification-only wait is healthy and is refused: it names no wakeup. A notification is named on the branch, in its own commit, before the condition is evaluated, so one consumed by a fault leaves a retired handle that `Recover` replaces. It schedules replacements for missing wakeups only; committed steps do not run again. Nothing retries automatically.
 
 ## Execution groups and access
 
@@ -178,10 +180,11 @@ Short BenchmarkDotNet runs (MemoryDiagnoser, 3 iterations), one 40 ms advancemen
 
 Timings are diagnostic, from a shared machine; they are not acceptance thresholds.
 
+After the F01–F04 corrections the direct workload was repeated; the BenchmarkDotNet results above predate them and were not rerun. Counts, queue storage and flat retained memory were as above (22,887,992 / 22,889,112 bytes). The measured window allocated 0 to 1,256 bytes over five runs of 1,000 advancements and 1,240 bytes over one of 3,000: a fixed amount that does not grow with the window. The harness exits 1 when a window exceeds one byte per advancement, which the runs at about 1,250 bytes did. A warmed notification-only reevaluation, which the workload does not exercise, is covered by `ActivityAllocationTests`.
+
 ## Limitations
 
 - No persistence, planning, navigation or presentation playback.
 - If a fault consumes a notification of a condition with a fallback, the fallback wakeup is still pending, so `Recover` refuses and progress resumes at the fallback.
-- `Recover` on a healthy condition wait without fallback schedules one extra reevaluation, which is harmless.
 - Purity of queries and step functions is an authoring obligation and is not checked.
 - Only Windows was run. Linux and NativeAOT qualification and controlled timing and GC pause qualification are deferred to release.

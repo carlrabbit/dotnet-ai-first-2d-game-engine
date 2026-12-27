@@ -128,3 +128,12 @@ Reviewed implementation eb6fe5dd2541e1f60295b383c785bd81b52b4e80. Preserve accep
 - F04 (AC-04): explicitly clear cleanup blocker on successful terminal settlement; assert terminal inspection has no outstanding blocker. This is defensive normalization, not an established reachable defect.
 
 Validation: focused regression checks then affected durable gameplay suite once and Release build. Repeat only affected warmed allocation paths (direct integrated activity workload if cleanup/progression changes affect it); reuse prior BDN evidence where applicable, no routine BDN repetition, sustained runs or unrelated suites. Record actual results and update operative docs/ledger, including removal of the healthy-recovery limitation. No simulation-core redesign. Final review will also inspect reference-domain and test source not fully reviewed in first pass.
+
+### Correction disposition
+
+Implemented 2026-12-27; awaiting planner review. Details and validation: `.execution/M061.md`.
+
+- F01: a notification wake is named on a no-fallback branch before evaluation; `Recover` refuses a condition wait naming none. No new record or retry mechanism.
+- F02: cleanup releases take what the activation's transition budget leaves and yield under the root's cleanup handle.
+- F03: `Groups` is a cached `ReadOnlyCollection`; hot paths still enumerate the list.
+- F04: terminal settlement clears the blocker.

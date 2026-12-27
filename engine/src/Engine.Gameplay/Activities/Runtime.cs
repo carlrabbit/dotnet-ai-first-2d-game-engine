@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Engine.Simulation;
 
 namespace Engine.Gameplay.Activities;
@@ -10,6 +11,7 @@ namespace Engine.Gameplay.Activities;
 public sealed class ActivityRuntime
 {
     private readonly List<ActivityGroup> _groups = [];
+    private readonly ReadOnlyCollection<ActivityGroup> _groupsView;
     private readonly HashSet<string> _names = new(StringComparer.Ordinal);
     private readonly Lock _reasons = new();
     private readonly Dictionary<string, int> _reasonIds = new(StringComparer.Ordinal);
@@ -17,20 +19,23 @@ public sealed class ActivityRuntime
     private Sealed? _sealed;
 
     /// <param name="clock">The world's clock authority.</param>
-    /// <param name="transitionLimit">Immediate steps of one activation before it yields at the same instant.</param>
+    /// <param name="transitionLimit">
+    /// Immediate steps and cleanup releases of one activation before it yields at the same instant.
+    /// </param>
     public ActivityRuntime(SimulationCoordinator clock, int transitionLimit = 32)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(transitionLimit);
         Clock = clock;
         TransitionLimit = transitionLimit;
+        _groupsView = _groups.AsReadOnly();
     }
 
     public SimulationCoordinator Clock { get; }
 
     public int TransitionLimit { get; }
 
-    public IReadOnlyList<ActivityGroup> Groups => _groups;
+    public IReadOnlyList<ActivityGroup> Groups => _groupsView;
 
     /// <summary>Stops progression and keeps the time still owed; held obligations are retained.</summary>
     public Operation<EntityId, CommitResult> Suspend => Operations.Suspend;

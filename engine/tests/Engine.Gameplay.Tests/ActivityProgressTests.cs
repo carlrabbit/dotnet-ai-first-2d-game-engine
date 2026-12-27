@@ -167,4 +167,16 @@ public sealed class ActivityProgressTests
         // Root, the outer call and its inner call, and a second pair for the simultaneous branch.
         await Assert.That(states.Length).IsEqualTo(5);
     }
+
+    [Test]
+    public async Task TheRegisteredGroupsCannotBeChangedFromOutside()
+    {
+        var lab = new ActivityLab(l => Activity.Define<LabJob>("lab.one", b => b.Command(l.Bump, static (actor, _) => actor)));
+        var view = (IList<ActivityGroup>)lab.Runtime.Groups;
+
+        await Assert.That(() => view.Clear()).Throws<NotSupportedException>();
+        await Assert.That(() => view[0] = lab.Group).Throws<NotSupportedException>();
+        await Assert.That(lab.Runtime.Groups is List<ActivityGroup>).IsFalse();
+        await Assert.That(lab.Runtime.Groups).IsSameReferenceAs(view);
+    }
 }

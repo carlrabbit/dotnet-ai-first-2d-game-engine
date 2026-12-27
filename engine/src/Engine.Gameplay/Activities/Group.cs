@@ -308,6 +308,12 @@ public sealed class ActivityGroup
         return Decision.Commit;
     };
 
+    private static readonly AtomicBody<(Cursor Cursor, RequestHandle Request)> NameBody = static (context, named) =>
+    {
+        named.Cursor.Write(context, named.Cursor.Read(context) with { Wake = named.Request });
+        return Decision.Commit;
+    };
+
     private static CommitResult Refused(string reason) => new(CommitStatus.Rejected, 0, reason);
 
     private CommitResult Progress(SimContext context, ActivityWake wake)
@@ -328,7 +334,7 @@ public sealed class ActivityGroup
         if (wake.Branch < 0)
         {
             return root.Status == ActivityStatus.Ending && root.Cleanup == request
-                ? CleanUp(context, activity, wake.Actor)
+                ? CleanUp(context, activity, wake.Actor, Runtime.TransitionLimit)
                 : Refused(ActivityRejection.Stale);
         }
 
@@ -347,13 +353,21 @@ public sealed class ActivityGroup
             return Refused(ActivityRejection.Stale);
         }
 
+        // The domain scheduled a notification, so the branch does not know its handle. Name it before
+        // evaluating: if it faults, the retired handle tells this wait apart from a healthy one, which
+        // names no wakeup. A pending fallback stays named instead and will reevaluate.
+        if (wake.Ticket != 0 && branch.Wake.IsNone)
+        {
+            context.Atomic((cursor, request), NameBody);
+        }
+
         for (var i = 0; i < Runtime.TransitionLimit; i++)
         {
             var step = context.Atomic(cursor, StepBody);
             if (step.Status == CommitStatus.Rejected)
             {
                 // The refused scope has settled: record what happened in a scope of its own.
-                return Refuse(context, cursor, step.Reason!);
+                return Refuse(context, cursor, step.Reason!, Runtime.TransitionLimit - (i + 1));
             }
 
             if (cursor.Read(context).Phase != BranchPhase.Ready ||
@@ -369,7 +383,7 @@ public sealed class ActivityGroup
         return default;
     }
 
-    private CommitResult Refuse(SimContext context, in Cursor cursor, string reason)
+    private CommitResult Refuse(SimContext context, in Cursor cursor, string reason, int budget)
     {
         var node = cursor.Activity.Nodes[cursor.Read(context).Node];
         var code = Runtime.Intern(reason);
@@ -401,12 +415,15 @@ public sealed class ActivityGroup
             throw new ActivityException("activity.unregister", $"A condition of '{cursor.Activity.Name}' refused to unregister: {failed.Reason}");
         }
 
-        CleanUp(context, cursor.Activity, cursor.Actor);
+        CleanUp(context, cursor.Activity, cursor.Actor, budget);
         return Refused(reason);
     }
 
-    /// <summary>Releases held obligations in reverse order, each in its own commit, then settles the outcome.</summary>
-    private CommitResult CleanUp(SimContext context, CompiledActivity activity, EntityId actor)
+    /// <summary>
+    /// Releases held obligations in reverse order, each in its own commit, then settles the outcome. At most
+    /// <paramref name="budget"/> releases run here; the rest follow as scheduled work of the same instant.
+    /// </summary>
+    private CommitResult CleanUp(SimContext context, CompiledActivity activity, EntityId actor, int budget)
     {
         while (true)
         {
@@ -432,7 +449,17 @@ public sealed class ActivityGroup
                 {
                     var roots = scope.Write(s.Roots);
                     var root = roots.Get(s.actor);
-                    roots.Set(s.actor, root with { Status = root.Outcome, Cleanup = default });
+                    roots.Set(s.actor, root with { Status = root.Outcome, Blocker = 0, Cleanup = default });
+                    return Decision.Commit;
+                });
+                return default;
+            }
+
+            if (budget-- <= 0)
+            {
+                context.Atomic((Group: this, activity, actor), static (scope, s) =>
+                {
+                    s.Group.ScheduleCleanUp(scope, s.activity, s.actor);
                     return Decision.Commit;
                 });
                 return default;
@@ -649,7 +676,9 @@ public sealed class ActivityGroup
         {
             var cursor = new Cursor(this, activity, actor, i);
             var branch = cursor.Read(context);
+            // A condition wait naming no wakeup is waiting for its notification, not stranded.
             if (branch.Phase is not (BranchPhase.Ready or BranchPhase.Delay or BranchPhase.Deadline or BranchPhase.Condition) ||
+                (branch.Phase == BranchPhase.Condition && branch.Wake.IsNone) ||
                 Live(context, branch.Wake))
             {
                 continue;

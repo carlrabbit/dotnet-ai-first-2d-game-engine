@@ -67,7 +67,9 @@ public readonly record struct ActivityRoot(
 /// <summary>Position and wait of one statically assigned branch.</summary>
 /// <param name="Node">Index into the graph's node table.</param>
 /// <param name="Phase">What the branch is doing at that node.</param>
-/// <param name="Wake">The pending wakeup, if any. Only the request it names may advance the branch.</param>
+/// <param name="Wake">
+/// The pending wakeup, if any. A notification is admitted by ticket and named here while it is evaluated.
+/// </param>
 /// <param name="Due">The instant of a timed wait.</param>
 /// <param name="Remaining">What was left of a delay when it was suspended.</param>
 /// <param name="Ticket">Identity of the current condition wait, which a notification must name.</param>

@@ -1,4 +1,5 @@
 using Engine.Gameplay.Activities;
+using static Engine.Gameplay.Tests.Support;
 
 namespace Engine.Gameplay.Tests;
 
@@ -88,6 +89,7 @@ public sealed class ActivityLifecycleTests
         lab.Do(lab.Runtime.Retry, actor);
         lab.Run();
         var settled = (lab.Status(actor), lab.Of(actor).Holds, lab.Of(actor).Value);
+        var terminal = lab.Inspect(actor)!;
         var removed = lab.Do(lab.Runtime.RemoveActor, actor);
 
         // The same refusal at the normal end of the scope blocks the branch; it does not fail the activity.
@@ -105,10 +107,89 @@ public sealed class ActivityLifecycleTests
         await Assert.That((removal, another, resumed, stillBlocked))
             .IsEqualTo((ActivityRejection.Obligations, ActivityRejection.Busy, ActivityRejection.NotRunning, ActivityStatus.Ending));
         await Assert.That(settled).IsEqualTo((ActivityStatus.Cancelled, 0L, 0L));
+        await Assert.That(terminal.Blocker).IsNull();
         await Assert.That((removed.IsCommitted, lab.Clock.World.EntityCount)).IsEqualTo((true, 2));
         await Assert.That((stuck.Status, stuck.Blocker, stuck.Branches[0].Phase))
             .IsEqualTo((ActivityStatus.Running, ActivityLab.Refused, BranchPhase.Blocked));
         await Assert.That((lab.Status(second), lab.Of(second).Holds, lab.Of(second).Value)).IsEqualTo((ActivityStatus.Completed, 0L, 1L));
+    }
+
+    /// <summary>Holds 1 to <paramref name="depth"/> nested, so that release order reads off the trail.</summary>
+    private static void Nest(ActivityLab l, ActivityBody<LabJob> body, int level, int depth, Action<ActivityBody<LabJob>> inner)
+    {
+        if (level > depth)
+        {
+            inner(body);
+            return;
+        }
+
+        body.Holding(l.Hold, (actor, job) => new Held(actor, job.Gate, level), l.Drop, (actor, job) => new Held(actor, job.Gate, level), held => Nest(l, held, level + 1, depth, inner));
+    }
+
+    [Test]
+    public async Task CleanupBeyondTheBudgetYieldsAndSurvivesRefusalAndFault()
+    {
+        var lab = new ActivityLab(
+            l => Activity.Define<LabJob>("lab.many", b => Nest(l, b, 1, 5, inner => inner.Wait(static (_, job) => job.Time))),
+            transitionLimit: 2);
+        var (actor, gate) = (lab.Actor(), lab.NewGate());
+        lab.Start(actor, gate, seconds: 100);
+        lab.Run();
+        lab.Do(lab.Runtime.Cancel, actor);
+
+        lab.Clock.AdvanceBy(default, budget: 1);
+        var partial = lab.Inspect(actor)!;
+        var first = lab.Of(actor).Trail;
+
+        lab.Change(gate, g => g with { RefuseRelease = true });
+        lab.Run();
+        var blocked = lab.Inspect(actor)!;
+        lab.Change(gate, g => g with { RefuseRelease = false, Explode = true });
+        lab.Do(lab.Runtime.Retry, actor);
+        var faulted = lab.Run();
+        lab.Clock.Acknowledge();
+        lab.Change(gate, g => g with { Explode = false });
+        var recovered = lab.Runtime.Recover(actor);
+        var duplicate = lab.Runtime.Recover(actor).Reason;
+        var rest = lab.Run();
+        var settled = lab.Inspect(actor)!;
+
+        await Assert.That((partial.Status, partial.Obligations.Length, partial.CleanupPending, first))
+            .IsEqualTo((ActivityStatus.Ending, 3, true, 54L));
+        await Assert.That((blocked.Status, blocked.Blocker, blocked.Obligations.Length))
+            .IsEqualTo((ActivityStatus.Ending, ActivityLab.Refused, 3));
+        await Assert.That((faulted.Status, recovered.IsCommitted, duplicate))
+            .IsEqualTo((AdvanceStatus.Faulted, true, ActivityRejection.NotRecoverable));
+        await Assert.That((rest.Dispatched, settled.Status, settled.Obligations.Length, settled.Blocker))
+            .IsEqualTo((2, ActivityStatus.Cancelled, 0, (string?)null));
+        await Assert.That(lab.Of(actor)).IsEqualTo(new Tally(0, 0, 54321));
+        await Assert.That(lab.Group.Storage.Pending).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task FailureTriggeredCleanupSharesTheActivationBudget()
+    {
+        var lab = new ActivityLab(
+            l => Activity.Define<LabJob>("lab.doomed", b => Nest(l, b, 1, 5, inner => inner
+                .Wait(static (_, job) => job.Time)
+                .Command(l.Poison, static (actor, _) => actor))),
+            transitionLimit: 3);
+        var (actor, gate) = (lab.Actor(), lab.NewGate());
+        lab.Start(actor, gate);
+        lab.Run();
+
+        // Passing the delay and the refused step take two of three; one release is left.
+        lab.Clock.AdvanceBy(Seconds(1), budget: 1);
+        var one = (lab.Status(actor), lab.Of(actor).Trail);
+        lab.Clock.AdvanceBy(default, budget: 1);
+        var four = (lab.Status(actor), lab.Of(actor).Trail);
+        lab.Run();
+        var settled = lab.Inspect(actor)!;
+
+        await Assert.That(one).IsEqualTo((ActivityStatus.Ending, 5L));
+        await Assert.That(four).IsEqualTo((ActivityStatus.Ending, 5432L));
+        await Assert.That((settled.Status, settled.Reason, settled.Blocker)).IsEqualTo((ActivityStatus.Failed, ActivityLab.Late, (string?)null));
+        await Assert.That(lab.Of(actor)).IsEqualTo(new Tally(0, 0, 54321));
     }
 
     [Test]

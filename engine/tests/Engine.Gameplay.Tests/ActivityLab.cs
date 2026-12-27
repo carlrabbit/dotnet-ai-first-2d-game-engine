@@ -56,7 +56,13 @@ internal sealed class ActivityLab
         });
         Drop = Composed.Atomic<Held>("lab.drop", both, (context, held) =>
         {
-            if (context.Read(Gates).Get(held.Gate).RefuseRelease)
+            var gate = context.Read(Gates).Get(held.Gate);
+            if (gate.Explode)
+            {
+                throw new InvalidOperationException("lab fault");
+            }
+
+            if (gate.RefuseRelease)
             {
                 return Decision.Reject(Refused);
             }
@@ -67,7 +73,11 @@ internal sealed class ActivityLab
             return Decision.Commit;
         });
         IsOpen = Operation.Define<EntityId, bool>(
-            "lab.is-open", AccessSet.Of(Access.Read(Gates)), (context, gate) => context.Read(Gates).Get(gate).Open);
+            "lab.is-open",
+            AccessSet.Of(Access.Read(Gates)),
+            (context, gate) => context.Read(Gates).Get(gate) is { Explode: false } state
+                ? state.Open
+                : throw new InvalidOperationException("lab fault"));
         Listen = Composed.Atomic<Watch<EntityId>>("lab.listen", gates, (context, watch) =>
         {
             var store = context.Write(Gates);
