@@ -15,6 +15,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*Activity*' --job short          activity step and branch progression
 //   navigation [--island] [--sensitivity] [--out file.json] query, rebuild, demand and movement workloads
 //   --filter '*Navigation*' --job short        warmed route, reachability and movement batch
+//   need-temporal [--window N]                 warmed needs allocation and retention evidence
+//   --filter '*NeedOperation*' --job short     need evaluation and composed meal
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -48,6 +50,11 @@ if (args.Length > 0 && args[0] == "capability-temporal")
 if (args.Length > 0 && args[0] == "activity-temporal")
 {
     return ActivityTemporal.Run();
+}
+
+if (args.Length > 0 && args[0] == "need-temporal")
+{
+    return NeedTemporal.Run(args[1..]);
 }
 
 var representative = args.Length > 0 && args[0] == "representative";
