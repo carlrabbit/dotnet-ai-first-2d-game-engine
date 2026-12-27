@@ -1,7 +1,7 @@
 # Milestone — Navigation and movement
 
 **ID:** M064
-**State:** complete
+**State:** planning (A01 amendment)
 **Type:** feature
 
 ## Goal
@@ -40,3 +40,22 @@ Executor route documented by M061/M062: Windows PowerShell 7, .NET 10, existing 
 
 ## Implementation responsibility
 Implementer owns scoped delivery and evidence under repository authority after ready state and matching ledger. Ready milestone authorizes scoped implementation on the dedicated planning branch. No separate feasibility milestone; initial dependency check is implementation preflight. Record deviations and blockers truthfully.
+
+## Amendment A01 — Island-scale connectivity and demand-driven geometry lifetime
+
+Accepted direction, 2026-12-27. Supersedes the exclusion of hierarchy and the mandatory default regional byte quota. F01–F04 correction remains accepted as a baseline; F04's LRU quota is superseded as the primary lifetime policy. Reopen AC-03, AC-04, AC-05, AC-09 and DOC-01 for affected behavior; preserve all other obligations.
+
+### Investigation and design gate
+Planner must investigate actual source, algorithm alternatives and representative workload evidence before authorizing implementation. Compare coarse polygon connectivity, hierarchical portal/component graphs, and other suitable sparse representations; identify construction costs, clearance/profile sharing, material costs, directed context links, dynamic structural invalidation and correctness of negative reachability. Establish whether strategic connectivity can be exact or must be conservative with refinement; no false unreachable or guaranteed passage based on incomplete coarse data. Determine how detailed local routes are refined and how long journeys progress without constructing all detailed regions. Investigate incremental execution where unavoidable work remains, including semantic scheduling, cancellation and structural changes. No requirement for a particular hierarchy depth, partition size or algorithm before this review.
+
+### Binding design constraints
+- Preserve existing local polygon mesh, swept movement, request identities, activity ownership and committed-state authority unless a justified scoped change is accepted.
+- No arbitrary mandatory total search work or memory ceiling that silently changes reachability or gameplay. Optional explicit caller-authored constraints may return an inconclusive outcome, never false Unreachable. Work slicing must preserve progress and distinguish pending from conclusive results. No mandatory new scheduler.
+- Replace mandatory 64 MiB LRU default with demand-driven derived geometry lifetime. Strategic data may persist for applicable domain lifetime; detailed geometry retained according to actual navigation demand, reusable search storage according to execution lifetime. Investigate explicit ownership/lifetime and reclamation without introducing dependencies on unimplemented fidelity or streaming. Optional host memory constraints or additional retention policies must be explicit, with documented consequences; no arbitrary default quota. Demand may legitimately require memory proportional to workload.
+- Preserve separation of eviction from structural invalidation. Do not retain historical regions, routes or scratch indefinitely merely because they were visited. Account for retained capacity, not only live payload.
+- No horde implementation, new fidelity subsystem, world streaming or general planner in this amendment.
+
+### Additional acceptance evidence
+Compare against corrected baseline 6defcdb82e4f8ec8c954f30e4ad4c29a808363ca using sparse 29 x 21 km domains, long connected routes and disconnected destinations (including a structural closure/reopening), dense local obstacles, multiple clearance classes, directed context connections and weighted alternatives. Show strategic construction and query work, detailed regions derived, peak and retained memory, invalidation locality and warmed allocations. Demonstrate that unreachable island-scale queries do not require exhaustive detailed mesh derivation; prove or test coarse rejection and refinement correctness against independent small-world reference cases. Exercise sustained changing demand, concurrent active journeys, cancellation, retirement, reuse and reconstruction; show memory follows active demand rather than exploration history. If incremental work is selected, verify pending/cancellation/change semantics and no repeated restart under unchanged state. Timings diagnostic only; compare measured work and allocation counts, no invented hard numerical gates. Re-run affected integration and regression suites. Document actual tradeoffs and remaining limitations.
+
+Status: planning amendment, investigation and critical review pending. No implementation authorization for A01 until technical design accepted and readiness recorded.
