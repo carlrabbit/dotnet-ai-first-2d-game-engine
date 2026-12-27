@@ -1,7 +1,7 @@
 # Milestone — Terrain runtime consumption and planar world semantics
 
 **ID:** M062
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Goal
@@ -43,3 +43,7 @@ Readiness review: architecture and scope coherent; existing Windows producer and
 
 ## Delivery — 2026-12-27
 Implemented on the planning branch; acceptance evidence, decisions and limitations are in [the ledger](../../.execution/M062.md), the runtime contract in [terrain content](../greenfield/terrain-content.md). Review findings F01 and F02 corrected 2026-12-27; planner re-review pending.
+
+## Planner closure — 2026-12-27
+
+All obligations accepted, including F01/F02 and combined M061/M062 verification at 63e829d. M063 exchange v1 unchanged. See execution ledger for evidence and limitations. Authorized for merge.
