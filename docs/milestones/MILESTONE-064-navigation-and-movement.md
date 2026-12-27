@@ -1,7 +1,7 @@
 # Milestone — Navigation and movement
 
 **ID:** M064
-**State:** draft
+**State:** ready
 **Type:** feature
 
 ## Goal
@@ -36,7 +36,7 @@ Validation design (supersedes preliminary candidate checks):
 - Native integration: existing Windows SDL viewer and produced terrain/character assets; actual route around obstruction and authorized context transition, inspect frames for registration/depth. One available GPU backend sufficient unless renderer changes. No scripted position substitution. No new renderer or producer requirement.
 - Resource evidence: sparse 29 x 21 km positive domain with modest geometry and dense local fixture, report region/triangle/portal counts and retained capacity, search expansions and local rebuild scope. Warm reusable query scratch and movement buffers; target zero recurring managed allocations for unchanged-geometry route/reachability and movement batches, including caller; justify bounded exceptions. Separate geometry construction/rebuild allocations and route capacity growth. BenchmarkDotNet MemoryDiagnoser focused cases and sustained direct process-wide allocation/retention workload (e.g. 100 and 1000 active actors with stated density, repeat enough to expose growth). Report actual workload, capacities, allocations, GC and timings as diagnostics; no timing threshold. No mandatory hierarchy or flow fields.
 
-Executor route documented by M061/M062: Windows PowerShell 7, .NET 10, existing TUnit/MTP, BenchmarkDotNet, SDL native capture. From engine/: dotnet restore Engine.slnx; dotnet build -c Release Engine.slnx; dotnet test --project tests/Engine.Simulation.Tests -c Release; dotnet test --project tests/Engine.Gameplay.Tests -c Release; dotnet test --project tests/Engine.Viewer.Tests -c Release with available ENGINE_GPU_BACKEND. Implementer supplies focused filters, native capture and benchmark commands in operative docs. Linux, NativeAOT and controlled timing qualification deferred to release; no unrelated smoke or predecessor receipt gates. Ledger seeded pending. Draft remains until focused planner re-review of corrections.
+Executor route documented by M061/M062: Windows PowerShell 7, .NET 10, existing TUnit/MTP, BenchmarkDotNet, SDL native capture. From engine/: dotnet restore Engine.slnx; dotnet build -c Release Engine.slnx; dotnet test --project tests/Engine.Simulation.Tests -c Release; dotnet test --project tests/Engine.Gameplay.Tests -c Release; dotnet test --project tests/Engine.Viewer.Tests -c Release with available ENGINE_GPU_BACKEND. Implementer supplies focused filters, native capture and benchmark commands in operative docs. Linux, NativeAOT and controlled timing qualification deferred to release; no unrelated smoke or predecessor receipt gates. Ledger seeded pending. Focused planner re-review accepted all seven findings. Executor environment documented by M061/M062; source and dependency metadata checked, runtime preflight pending. No new host provisioning or human completion gate.
 
 ## Implementation responsibility
-Implementer owns scoped delivery and evidence under repository authority after ready state and matching ledger. Draft does not authorize implementation. No separate feasibility milestone; initial dependency check is implementation preflight. Record deviations and blockers truthfully.
+Implementer owns scoped delivery and evidence under repository authority after ready state and matching ledger. Ready milestone authorizes scoped implementation on the dedicated planning branch. No separate feasibility milestone; initial dependency check is implementation preflight. Record deviations and blockers truthfully.
