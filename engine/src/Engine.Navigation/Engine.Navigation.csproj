@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless navigation and movement over the simulation core and activities. No SDL or multimedia. -->
+  <ItemGroup>
+    <PackageReference Include="NetTopologySuite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine.Gameplay/Engine.Gameplay.csproj" />
+    <ProjectReference Include="../Engine.Simulation/Engine.Simulation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Engine.Navigation.Tests" />
+  </ItemGroup>
+</Project>

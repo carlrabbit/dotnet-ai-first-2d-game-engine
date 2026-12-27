@@ -36,13 +36,16 @@ public readonly record struct TerrainEndpoint(TerrainContextId Context, WorldPos
 public readonly record struct TerrainConnection(string Id, TerrainEndpoint From, TerrainEndpoint To, bool Bidirectional);
 
 /// <summary>
-/// Resolved terrain composition, exchange v1: immutable definitions, static placements and planar
+/// Resolved terrain composition, exchange v1 and v2: immutable definitions, static placements, planar
 /// semantics. It is content, not simulation state; nothing here changes after <see cref="Load"/>, and
 /// there is no terrain height, slope, support or path. Loading is all or nothing.
 /// </summary>
 public sealed partial class TerrainContent
 {
     public const int SchemaVersion = 1;
+
+    /// <summary>Version 1 plus the required <c>navigationDomains</c> array.</summary>
+    public const int NavigationSchemaVersion = 2;
 
     private static long _lastIdentity;
 
@@ -53,6 +56,8 @@ public sealed partial class TerrainContent
     private readonly Dictionary<string, TerrainContextId> _contextIds;
     private readonly RectIndex[] _materialRects;
     private readonly RectIndex[] _restrictionRects;
+    private readonly TerrainRect[][] _materialRegions;
+    private readonly TerrainRect[][] _restrictionRegions;
 
     private TerrainContent(
         long identity,
@@ -63,8 +68,16 @@ public sealed partial class TerrainContent
         string[] materials,
         RectIndex[] materialRects,
         RectIndex[] restrictionRects,
-        TerrainConnection[] connections)
+        TerrainConnection[] connections,
+        int version,
+        NavigationDomain[] domains,
+        TerrainRect[][] materialRegions,
+        TerrainRect[][] restrictionRegions)
     {
+        Version = version;
+        NavigationDomains = Array.AsReadOnly(domains);
+        _materialRegions = materialRegions;
+        _restrictionRegions = restrictionRegions;
         _identity = identity;
         _placements = placements;
         _contexts = contexts;
@@ -90,6 +103,20 @@ public sealed partial class TerrainContent
     public ReadOnlyCollection<string> Materials { get; }
 
     public ReadOnlyCollection<TerrainConnection> Connections { get; }
+
+    /// <summary>The schema version of the loaded manifest.</summary>
+    public int Version { get; }
+
+    /// <summary>Authored positive navigation extents; empty for version 1.</summary>
+    public ReadOnlyCollection<NavigationDomain> NavigationDomains { get; }
+
+    /// <summary>The authored material rectangles of a context; values index <see cref="Materials"/>.</summary>
+    public ReadOnlySpan<TerrainRect> MaterialRegions(TerrainContextId context) => _materialRegions[Index(context)];
+
+    public ReadOnlySpan<TerrainRect> RestrictionRegions(TerrainContextId context) => _restrictionRegions[Index(context)];
+
+    /// <summary>The index in <see cref="Materials"/> at a point, or -1 where none is declared.</summary>
+    public int MaterialAt(TerrainContextId context, int x, int z) => _materialRects[Index(context)].Find(x, z);
 
     public TerrainContextId Context(string name) => TryContext(name, out var id)
         ? id
