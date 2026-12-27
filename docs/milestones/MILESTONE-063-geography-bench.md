@@ -64,6 +64,16 @@ Review baseline eefefeb674db0ac801e7f2c78cbcf3e7bfc1a071 and docs/research/m063-
 
 Commit follow-up evidence on the existing planning branch and stop for planner review. M063 remains draft.
 
+## P01 soil acquisition correction — final targeted attempt
+
+Baseline 8a8d85f52bb20c60cf025a3cd126178ed4d7b692. Community Plan and island-wide land cover gaps are accepted as resolved for P01; retain their dated limitations. Only soil attributes remain open. Preserve all unaffected evidence.
+
+Authorize discovery and metadata inspection at the official USDA gSSURGO distribution page https://www.nrcs.usda.gov/resources/data-and-reports/gridded-soil-survey-geographic-gssurgo-database and its official linked Box distribution endpoints. Check Hawaii archive size, edition, format, available tables and key compatibility before download. Existing prohibition on large statewide downloads remains: report size and proposed extraction method and obtain planner approval before a large statewide transfer. Prefer an island-specific or tabular-only official download if available. Investigate mapunit/component/chorizon and Valu1 tables as appropriate. No new reader package or native software is authorized automatically; propose a specific headless reader, version, license and extraction method if needed.
+
+Also authorize https://magis.manoa.hawaii.edu/gis/georeferenced/index.html and its linked archived 1972 USDA soil survey (including Internet Archive), and official Hawaii DLNR copies/excerpts of that survey. Use existing approved PDF tooling. Historical descriptions must be matched by documented survey edition and symbols, not assumed equivalent to modern MUKEYs. Keep historical and modern attributes distinct. Do not invent missing properties.
+
+Target HI970 and the existing 58 MUKEYs. Prioritize names, surface texture, drainage, available water storage, depth, rockiness and agricultural limitations where documented. Record units, aggregation method, source date, join coverage and ambiguities; distinguish map-unit aggregate from component/horizon values. Update affected soil map, inventory, provenance, scripts and findings only if supported. If acquisition fails, record exact endpoints, errors, sizes and any proposed narrow dependency amendment; stop rather than repeat indefinite retries. No GUI GIS, credentials, permanent bench implementation or runtime changes. Commit results on the existing planning branch and stop for planner review; M063 remains draft.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
