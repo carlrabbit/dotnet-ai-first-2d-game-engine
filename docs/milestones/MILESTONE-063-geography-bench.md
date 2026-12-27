@@ -51,6 +51,19 @@ Approved software: existing Bun/TypeScript, Git, PowerShell and standard OS util
 
 If a source or dependency fails, record exact URL/package/version, command, error, impact and proposed narrow alternative. Continue independent approved work; request planner amendment for out-of-list sources/software rather than silently expanding scope. No requirement to use every approved dependency. No credentials, paid services or global installations. 
 
+## P01 follow-up — targeted coverage gaps
+
+Review baseline eefefeb674db0ac801e7f2c78cbcf3e7bfc1a071 and docs/research/m063-p01/FINDINGS.md. Preserve successful acquisition and exploratory evidence; do not repeat the full investigation.
+
+- Owner supplied the community map in Google Drive/Transfer, synchronized on the implementation machine at G:\My Drive\Transfer. Inspect the supplied file, identify its actual filename, edition and contents, and extract useful planning/geographic information using approved tools. Do not assume it is the full adopted Community Plan. Record provenance and remaining gaps; no need to bypass county access controls.
+- Evaluate island-wide land-cover alternatives in the approved Hawaii GIS catalog, particularly Carbon Assessment of Hawaii layers. Prefer broad useful classes and report coverage, dates, classification and limitations; do not equate modeled vegetation with observations. No statewide bulk download without approval.
+- Obtain soil map-unit names and relevant descriptive properties for the existing 58 MUKEYs through approved NRCS official endpoints or linked island-specific survey/tabular downloads or published survey documents. Verify joins by keys or explicitly documented survey symbols/edition; report unmatched or ambiguous units. No invented soil attributes.
+- Do not pursue Census API credentials; existing demographic evidence is sufficient for this stage.
+- Update acquisition/provenance, compact maps and findings for affected layers only. Keep raw data outside Git and retain reproducible scripts. Preserve unknown coverage and source conflicts. Existing P01 source/software allowlist applies; report specific failures and narrow alternatives rather than expanding it.
+- Correct the alignment summary wording: the measured best shift was -10 m east, not zero; report magnitude and uncertainty without claiming exact co-registration. Distinguish mapped agricultural categories across survey dates, and unknown from absence. No permanent bench implementation or runtime changes.
+
+Commit follow-up evidence on the existing planning branch and stop for planner review. M063 remains draft.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
