@@ -1,7 +1,7 @@
 # Milestone — Activity execution
 
 **ID:** M061
-**State:** draft
+**State:** ready
 **Type:** feature
 
 ## Implementation responsibility
@@ -59,7 +59,7 @@ In scope: reusable activity authoring/execution, lifecycle, waits, concurrency, 
 
 ## Execution obligation ledger
 
-Ledger: .execution/M061.md, seeded by planner. Draft does not authorize implementation.
+Ledger: .execution/M061.md, seeded by planner. Ready milestone authorizes implementation on the assigned branch.
 
 ## Validation
 
@@ -80,3 +80,27 @@ Create docs/greenfield/activity-execution.md with authoring examples, state and 
 ## Completion note
 
 Pending implementation and planner review.
+
+## Binding readiness clarifications — 2026-12-27
+
+These refine the draft; where wording conflicts, these clarifications govern. No additional acceptance IDs.
+
+### R01 — Continuation layout
+Recommended concrete seed: per static execution group a sparse component store for root header, typed binding component stores and one or more ordinary unmanaged frame records in separate component stores registered once for the graph's statically assigned slots. Reuse slots across sequential/repeated calls, distinct slots for simultaneous branches. Ordinary named fields are schema-compatible; no inline arrays/fixed buffers. Add/remove at root lifecycle boundaries, reset/reuse existing slots on progression; no entity per node. A dense layout is an alternative only with explicit bounded capacity, actor generation validation and reclamation, since DenseStore is fixed-size and not entity membership. Do not build generic slot allocator or dynamic typed-value storage. Shared immutable delegates may bind typed operations at construction; no per-activation closure, reflection or boxing. Validate slot/call-site mapping and reset of reused bindings. No requirement to generate code or support arbitrary recursive graphs.
+
+### R02 — Atomic scope ownership
+The multi-step progression driver owns its outer transaction boundaries and must enter outside an active atomic scope (refuse misuse before effects). Each successful command and corresponding continuation/obligation/wait changes share one atomic scope; nested Staged and NoChange are not failures, and only the outer result is published. On rejection settle the outer scope first, then record failure and begin cleanup in a separate scope under the same admitted operation. Do not attempt to catch a poisoned scope and commit alternative effects. Public start/suspend/cancel/removal commands may compose atomic single transitions, but multi-step progression/cleanup must not promise independent commits while nested. Actor removal may require cleanup first and a separate destruction command; refuse destruction with outstanding obligations. No automatic rollback of earlier steps.
+
+### R03 — Domain notification and process identity
+Use a minimal authored association for the reference domain (e.g. one interested actor per machine if explicitly claimed by the example, or typed waiter records); no universal subscription registry. Store the intended process identity, e.g. the synthesis Pending RequestHandle captured on successful start, and an authoritative matching terminal outcome or equivalent domain-owned receipt that survives until the interested activity observes it. M060 Last/Completed alone cannot identify a particular failed or subsequent cycle. A narrow additive example-domain change is authorized; preserve existing M060 direct operations and cancellation semantics. Every terminal outcome relevant to the waiter, including cancellation/output-blocked, must permit progress/failure rather than indefinite waiting. Notification schedules or coalesces a valid wakeup in the same commit as the relevant domain transition, with waiter identity and current continuation validation; use existing typed queue and handle, not callback into executor. A stale/duplicate notification cannot advance a different wait or restarted root. Avoid circular project dependency: bind domain notification operations during reference-world construction, declare access union once. If machine claim excludes competing waiters, document and test refusal; do not imply universal one-waiter limitation. Condition registration, recheck and exit cleanup must be coordinated; fallback reevaluation remains supported.
+
+### R04 — Recovery and cleanup
+A consumed faulted request can leave the continuation pointing at a retired handle. Recovery is an explicit admitted operation after coordinator acknowledgement: inspect continuation and queue, reject live duplicate wakeup, schedule replacement only for a valid recoverable continuation; never replay a committed step. Test a fault after an earlier committed step, acknowledge, recover and verify exactly-once effects. No generic retry framework. Cleanup is explicit progress with persisted obligations; successful cleanup clears its obligation atomically, rejected cleanup retains it and exposes blocker; retry via explicit lifecycle operation. Cancel siblings and unregister waits without losing obligations. Do not mark terminal or destroy actor until required cleanup settled. Suspension releases or retains domain claims according to authored policy (reference construction retains claim or explicitly releases/reacquires with validation; document choice); never silently retain a claim on terminal cancellation. No automatic lifecycle hooks.
+
+### R05 — Access grouping
+Demonstrate two real compatible activity groups with distinct queues and distinct mutable stores or predeclared disjoint write ranges; static handler union includes all actual graph operations and wakeup/notification access. Whole-store structure claims conflict even with disjoint ranges, so use separate stores or existing preattached records for progression. Do not claim overlap merely from distinct actor IDs or queues. A shared synthesis notification queue may serialize its own group; acceptable. A bounded rendezvous integration check using actual coordinator dispatch and independent group operations suffices; no throughput threshold, dynamic access resolution or per-actor queues. Keep group registration a small authored configuration, not a partitioning framework.
+
+### R06 — Verification and documentation economy
+Keep the draft's at-most-two short BDN cases and one direct warmed workload; measure actual activity progression including scheduler and cleanup churn, not just graph lookup. Report counts and retained capacities; setup/export excluded. Reuse prior unaffected evidence; run affected gameplay/activity suite once after focused feedback and affected simulation suite only if simulation changes. No multimedia suite, sustained run, full matrix or repeated tests without specific risk. Discovery may extend the existing capability export or use a separate deterministic JSON document from the same documented direct entrypoint; no schema unification project. Runtime inspection must reflect actual admitted state, not shadow logs. Semantic presentation context is descriptive only. Correctness checks combine related obligations in compact durable scenarios. Existing Windows/.NET execution route documented, not independently probed; routine restore/build preflight suffices. No new provisioning or release/human gate.
+
+Planner readiness: reviewed current source contracts, pinned guide v1.3.0 profile and target baseline. No material unresolved product decision or environmental blocker identified. Recommendations are adaptable within binding outcomes. Source-based assessment, no prototype execution. Ready for disconnected implementation after this revision is accepted.
