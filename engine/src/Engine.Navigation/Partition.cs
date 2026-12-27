@@ -155,6 +155,15 @@ internal sealed class Summary
 
     public long LastUsed { get; set; }
 
+    /// <summary>Per component, its exits once a search has asked for them.</summary>
+    public Adjacency?[] Adjacency { get; private set; } = [];
+
+    /// <summary>Leaves whose exits were read from this one, once per list.</summary>
+    public List<Summary> Readers { get; } = [];
+
+    /// <summary>Caller scopes holding the detail mesh.</summary>
+    public List<NavigationDemand> Scopes { get; } = [];
+
     /// <summary>Set once a change has replaced it.</summary>
     public bool Retired { get; set; }
 
@@ -166,6 +175,7 @@ internal sealed class Summary
 
     public void Measure()
     {
+        Adjacency = new Adjacency?[Components.Length];
         long rings = 0;
         foreach (var component in Components)
         {

@@ -62,4 +62,42 @@ public class AllocationTests
         var step = SimulationDuration.FromMilliseconds(100);
         await Assert.That(Settled(() => world.Clock.AdvanceBy(step))).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task Warm_obstructed_routes_under_held_demand_allocate_nothing()
+    {
+        var world = new NavWorld(NavWorld.Square(10_000));
+        for (var x = 800; x < 10_000; x += 800)
+        {
+            for (var z = 800; z < 10_000; z += 800)
+            {
+                world.Structure("crate", x, z);
+            }
+        }
+
+        using var demand = world.Navigation.CreateDemand();
+        var query = new NavigationQuery();
+        var routes = Enumerable.Range(0, 4)
+            .Select(i => (From: world.At(100, 100 + (i * 900)), To: world.At(8100, 8200 + (i * 400))))
+            .ToArray();
+        var next = 0;
+        var find = Operation.Define<NavigationQuery, RouteStatus>(
+            "test.held", world.Navigation.ReadAccess,
+            (context, q) => world.Navigation.Find(context, 0, routes[next].From, routes[next].To, q, demand));
+        void Round()
+        {
+            for (next = 0; next < routes.Length; next++)
+            {
+                world.Clock.Execute(find, query);
+            }
+
+            demand.Advance();
+        }
+
+        Round();
+        var built = world.Navigation.Statistics.MeshesBuilt;
+        await Assert.That(built).IsGreaterThan(0);
+        await Assert.That(Settled(Round)).IsEqualTo(0);
+        await Assert.That(world.Navigation.Statistics.MeshesBuilt).IsEqualTo(built);
+    }
 }

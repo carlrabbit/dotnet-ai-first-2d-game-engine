@@ -59,7 +59,10 @@ public sealed class NavigationQuery
     internal readonly List<RouteWaypoint> Points = [];
     internal readonly List<RouteDependency> Depends = [];
     internal readonly NavigationCorridor Corridor = new();
-    internal LinkEnd[] Ends = [];
+    internal readonly List<int> Departing = [];
+
+    /// <summary>Per component, the latest entry expanded; each links to the one before.</summary>
+    internal readonly Dictionary<(long Leaf, int Component), int> Entered = [];
 
     /// <summary>The waypoints after the start, ending at the goal. Empty unless the last search succeeded.</summary>
     public ReadOnlySpan<RouteWaypoint> Waypoints => CollectionsMarshal.AsSpan(Points);
@@ -71,6 +74,12 @@ public sealed class NavigationQuery
 
     /// <summary>Strategic nodes the last search expanded.</summary>
     public int Expanded { get; internal set; }
+
+    /// <summary>Exits the last search weighed: its strategic work.</summary>
+    public int Crossings { get; internal set; }
+
+    /// <summary>Entries the last search left unexpanded, another into the same component being as good for all.</summary>
+    public int Dominated { get; internal set; }
 
     /// <summary>Triangle nodes the last search expanded to detail its legs.</summary>
     public int Detailed { get; internal set; }
@@ -85,6 +94,8 @@ public sealed class NavigationQuery
         Open.TrimExcess();
         Path.TrimExcess();
         Near.TrimExcess();
+        Departing.TrimExcess();
+        Entered.TrimExcess();
         Gates.TrimExcess();
         Portals.TrimExcess();
         Corners.TrimExcess();
@@ -102,13 +113,14 @@ public sealed class NavigationQuery
         Nodes.Clear();
         Near.Clear();
         MeshNodes.Clear();
-        Array.Clear(Ends);
+        Departing.Clear();
     }
 
     internal void Clear()
     {
         ReleaseDerived();
         Index.Clear();
+        Entered.Clear();
         Open.Clear();
         Path.Clear();
         Gates.Clear();
@@ -121,6 +133,8 @@ public sealed class NavigationQuery
         Corridor.Clear();
         Cost = 0;
         Expanded = 0;
+        Crossings = 0;
+        Dominated = 0;
         Detailed = 0;
     }
 }
@@ -142,6 +156,12 @@ internal struct SearchNode
     public double EntryX;
     public double EntryZ;
     public bool Closed;
+
+    /// <summary>One more than the departure this node waits to take, in the entry's context; 0 for an entry.</summary>
+    public int Departure;
+
+    /// <summary>One more than the entry expanded before this one into the same component.</summary>
+    public int Before;
 }
 
 internal struct MeshNode
@@ -156,7 +176,3 @@ internal struct MeshNode
 }
 
 internal readonly record struct StrategicKey(long To, int ToComponent, long From, int FromComponent, int Own, int Other, int Candidate);
-
-/// <summary>One usable direction of a permitted connection, located in the current partitions.</summary>
-internal readonly record struct LinkEnd(
-    int Connection, Summary From, int FromComponent, double FromX, double FromZ, Summary To, int ToComponent, double ToX, double ToZ);

@@ -116,7 +116,7 @@ public class RetentionTests
         var (_, query) = world.Find(world.At(100, 100), world.At(1600, 1600));
         await Assert.That(query.Nodes).IsEmpty();
         await Assert.That(query.Near).IsEmpty();
-        await Assert.That(query.Ends.All(e => e.From is null && e.To is null)).IsTrue();
+        await Assert.That(query.Departing).IsEmpty();
     }
 
     /// <summary>A wall with a gap a mover must detour to, so that its legs need meshes.</summary>

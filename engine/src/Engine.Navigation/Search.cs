@@ -10,7 +10,8 @@ public sealed partial class NavigationService
     private long _labels;
 
     /// <summary>A corridor, then each of its legs in detail.</summary>
-    private RouteStatus Route(SimContext context, Profile profile, NavPoint start, NavPoint goal, NavigationQuery query)
+    private RouteStatus Route(
+        SimContext context, Profile profile, NavPoint start, NavPoint goal, NavigationQuery query, NavigationDemand? demand)
     {
         while (true)
         {
@@ -20,7 +21,7 @@ public sealed partial class NavigationService
                 return status;
             }
 
-            if (Assemble(profile, start, query))
+            if (Assemble(profile, start, query, demand))
             {
                 query.Expanded = expanded;
                 return status;
@@ -32,7 +33,7 @@ public sealed partial class NavigationService
         }
     }
 
-    private bool Assemble(Profile profile, NavPoint start, NavigationQuery query)
+    private bool Assemble(Profile profile, NavPoint start, NavigationQuery query, NavigationDemand? demand)
     {
         var legs = query.Corridor.Legs;
         double x = start.X, z = start.Z, cost = 0;
@@ -40,9 +41,14 @@ public sealed partial class NavigationService
         {
             ref readonly var leg = ref legs[i];
             var ordinal = leg.Leaf.Context;
-            if (Held(profile.Geometry, leg.Leaf) is not { } leaf || !RefineLeg(profile, leaf, in leg, query, out _))
+            if (Held(profile.Geometry, leg.Leaf) is not { } leaf || !RefineLeg(profile, leaf, in leg, query, out var meshed))
             {
                 return false;
+            }
+
+            if (meshed)
+            {
+                demand?.Note(leaf);
             }
 
             foreach (var corner in query.Corners)
@@ -111,11 +117,14 @@ public sealed partial class NavigationService
         query.Depends.Clear();
         query.Nodes.Clear();
         query.Index.Clear();
+        query.Entered.Clear();
         query.Open.Clear();
         query.Path.Clear();
         corridor.Clear();
         query.Cost = 0;
         query.Expanded = expanded = 0;
+        query.Crossings = 0;
+        query.Dominated = 0;
         query.Detailed = 0;
 
         var startContext = Ordinal(start.Context);
@@ -138,7 +147,6 @@ public sealed partial class NavigationService
             return failed ? RouteStatus.Unavailable : RouteStatus.InvalidGoal;
         }
 
-        var ends = LocateConnections(context, profile, query, ref failed);
         var undirected = profile.Connections.Length == 0;
         if (undirected)
         {
@@ -152,7 +160,7 @@ public sealed partial class NavigationService
         }
 
         // A connection can jump any distance, so no distance bound holds while one is permitted.
-        var heuristic = ends == 0 ? profile.MinimumCost : 0;
+        var heuristic = undirected ? profile.MinimumCost : 0;
         Push(query, default, new SearchNode
         {
             Leaf = from, Component = fromComponent, Context = startContext, X = start.X, Z = start.Z, Parent = -1, Connection = -1,
@@ -166,6 +174,14 @@ public sealed partial class NavigationService
                 continue;
             }
 
+            if (node.Departure != 0)
+            {
+                node.Closed = true;
+                query.Nodes[at] = node;
+                Depart(context, profile, query, in node, goal, heuristic, ref failed);
+                continue;
+            }
+
             if (node.Leaf is null)
             {
                 Reconstruct(profile, query, corridor, at, start, goal);
@@ -174,8 +190,14 @@ public sealed partial class NavigationService
 
             node.Closed = true;
             query.Nodes[at] = node;
+            if (Dominated(profile, query, at, ref node))
+            {
+                query.Dominated++;
+                continue;
+            }
+
             query.Expanded = ++expanded;
-            Expand(context, profile, query, at, in node, to, toComponent, goal, heuristic, ends, ref failed);
+            Expand(context, profile, query, at, in node, to, toComponent, goal, heuristic, ref failed);
         }
 
         if (failed)
@@ -199,6 +221,39 @@ public sealed partial class NavigationService
         return RouteStatus.Unreachable;
     }
 
+    /// <summary>
+    /// Whether an entry already expanded into this component reaches this one at no more than it cost. By the
+    /// triangle inequality any point beyond is then reached from there as cheaply, so reachability is unaffected
+    /// and only the choice among the few crossing points offered per shared stretch can differ. It drops the
+    /// entries another one explains, leaving a leaf's work at its exits times its independent entries. Where
+    /// materials of other cost lie in the leaf, straight costs obey no such inequality and every entry counts.
+    /// </summary>
+    private bool Dominated(Profile profile, NavigationQuery query, int at, ref SearchNode node)
+    {
+        var leaf = node.Leaf!;
+        var box = leaf.Box;
+        if (Weighted(profile, leaf.Context, leaf.Materials, box.MinX, box.MinZ, box.MaxX, box.MaxZ))
+        {
+            return false;
+        }
+
+        var key = (leaf.Generation, node.Component);
+        var latest = query.Entered.GetValueOrDefault(key);
+        for (var i = latest; i != 0; i = query.Nodes[i - 1].Before)
+        {
+            var other = query.Nodes[i - 1];
+            if (node.G >= other.G + (profile.DefaultCost * Geometry2.Distance(other.X, other.Z, node.X, node.Z)) - 1e-9)
+            {
+                return true;
+            }
+        }
+
+        node.Before = latest;
+        query.Nodes[at] = node;
+        query.Entered[key] = at + 1;
+        return false;
+    }
+
     private void Expand(
         SimContext context,
         Profile profile,
@@ -209,7 +264,6 @@ public sealed partial class NavigationService
         int goalComponent,
         NavPoint goal,
         double heuristic,
-        int ends,
         ref bool failed)
     {
         var leaf = node.Leaf!;
@@ -220,94 +274,72 @@ public sealed partial class NavigationService
             query.Open.Enqueue(query.Nodes.Count - 1, reached);
         }
 
-        var tree = profile.Geometry.Trees[node.Context]!;
-        var box = leaf.Box;
-        for (var side = 0; side < 4; side++)
+        foreach (ref readonly var exit in AdjacencyOf(context, profile.Geometry, leaf, node.Component).Exits.AsSpan())
         {
-            var own = leaf.Sides[side];
-            var alongZ = side < 2;
-            var line = side switch { 0 => box.MinX, 1 => box.MaxX, 2 => box.MinZ, _ => box.MaxZ };
-            var outward = side is 0 or 2 ? -1 : 1;
-            var origin = alongZ ? box.MinZ : box.MinX;
-            for (var i = 0; i < own.Length; i++)
+            query.Crossings++;
+            if (exit.Next.Unknown)
             {
-                if (own[i].Component != node.Component)
-                {
-                    continue;
-                }
-
-                double lo = origin + own[i].Lo, hi = origin + own[i].Hi;
-                double first = Math.Min(line, line + outward), last = Math.Max(line, line + outward);
-                query.Near.Clear();
-                Gather(
-                    context, profile.Geometry, tree, node.Context, tree.Root,
-                    alongZ ? first : lo, alongZ ? lo : first, alongZ ? last : hi, alongZ ? hi : last, touching: false, query.Near);
-                foreach (var next in query.Near)
-                {
-                    if (next.Unknown)
-                    {
-                        failed = true;
-                        continue;
-                    }
-
-                    var theirs = next.Sides[side ^ 1];
-                    var start = alongZ ? next.Box.MinZ : next.Box.MinX;
-                    var k = 0;
-                    var count = theirs.Length;
-                    while (count > 0)
-                    {
-                        var half = count / 2;
-                        if (start + theirs[k + half].Hi <= lo)
-                        {
-                            k += half + 1;
-                            count -= half + 1;
-                        }
-                        else
-                        {
-                            count = half;
-                        }
-                    }
-
-                    for (; k < theirs.Length && start + theirs[k].Lo < hi; k++)
-                    {
-                        var a = Math.Max(lo, start + theirs[k].Lo);
-                        var b = Math.Min(hi, start + theirs[k].Hi);
-                        if (b - a <= 0.01)
-                        {
-                            continue;
-                        }
-
-                        // Right is the low end when leaving east or south, the high end when leaving west or north.
-                        var (r, l) = side is 1 or 2 ? (a, b) : (b, a);
-                        var gate = alongZ ? new Segment(line, r, line, l) : new Segment(r, line, l, line);
-                        Cross(profile, query, at, in node, next, theirs[k].Component, (side << 24) | i, k, gate, goal, heuristic);
-                    }
-                }
-            }
-        }
-
-        for (var e = 0; e < ends; e++)
-        {
-            ref readonly var end = ref query.Ends[e];
-            if (end.From != leaf || end.FromComponent != node.Component)
-            {
+                failed = true;
                 continue;
             }
 
-            Push(query, new StrategicKey(end.To.Generation, end.ToComponent, leaf.Generation, node.Component, -1 - e, 0, 0), new SearchNode
+            Cross(profile, query, at, in node, in exit, goal, heuristic);
+        }
+
+        if (profile.Departures[node.Context] is not { } departures)
+        {
+            return;
+        }
+
+        var tolerance = MeshBuilder.MeshRadius(profile.Source.Radius) - profile.Source.Radius + 1;
+        var box = leaf.Box;
+        query.Departing.Clear();
+        departures.Query(box.MinX - tolerance, box.MinZ - tolerance, box.MaxX + tolerance, box.MaxZ + tolerance, query.Departing);
+        foreach (var index in query.Departing)
+        {
+            // Nothing about either end is derived unless reaching the entry is cheaper than the goal.
+            ref readonly var departure = ref departures.Items[index];
+            Push(query, new StrategicKey(-1 - index, 0, leaf.Generation, node.Component, 0, 0, 0), new SearchNode
             {
-                Leaf = end.To,
-                Component = end.ToComponent,
-                Context = end.To.Context,
-                X = end.ToX,
-                Z = end.ToZ,
-                EntryX = end.FromX,
-                EntryZ = end.FromZ,
+                Leaf = leaf,
+                Component = node.Component,
+                Context = node.Context,
+                X = departure.X,
+                Z = departure.Z,
                 Parent = at,
-                Connection = end.Connection,
-                G = node.G + Weigh(profile, node.Context, leaf.Materials, node.X, node.Z, end.FromX, end.FromZ) + profile.Source.ConnectionCost,
+                Connection = -1,
+                Departure = index + 1,
+                G = node.G + Weigh(profile, node.Context, leaf.Materials, node.X, node.Z, departure.X, departure.Z),
             }, goal, heuristic);
         }
+    }
+
+    /// <summary>Takes a connection whose entry is now the cheapest thing left: validates both ends.</summary>
+    private void Depart(
+        SimContext context, Profile profile, NavigationQuery query, in SearchNode waiting, NavPoint goal, double heuristic, ref bool failed)
+    {
+        var departure = profile.Departures[waiting.Context]!.Items[waiting.Departure - 1];
+        if (!Resolve(context, profile, departure.Entry, query, out var from, out var fromComponent, ref failed) ||
+            from != waiting.Leaf || fromComponent != waiting.Component ||
+            !Resolve(context, profile, departure.Exit, query, out var to, out var toComponent, ref failed))
+        {
+            return;
+        }
+
+        var (_, x, z) = Endpoint(departure.Exit);
+        Push(query, new StrategicKey(to.Generation, toComponent, from.Generation, fromComponent, -1 - departure.Entry, 0, 0), new SearchNode
+        {
+            Leaf = to,
+            Component = toComponent,
+            Context = to.Context,
+            X = x,
+            Z = z,
+            EntryX = departure.X,
+            EntryZ = departure.Z,
+            Parent = waiting.Parent,
+            Connection = departure.Connection,
+            G = waiting.G + profile.Source.ConnectionCost,
+        }, goal, heuristic);
     }
 
     /// <summary>
@@ -318,14 +350,11 @@ public sealed partial class NavigationService
         NavigationQuery query,
         int at,
         in SearchNode node,
-        Summary next,
-        int component,
-        int own,
-        int other,
-        Segment gate,
+        in Exit exit,
         NavPoint goal,
         double heuristic)
     {
+        var (next, component, gate, own, other) = exit;
         var alongZ = gate.Ax == gate.Bx;
         var line = alongZ ? gate.Ax : gate.Az;
         var lo = alongZ ? Math.Min(gate.Az, gate.Bz) : Math.Min(gate.Ax, gate.Bx);
@@ -479,36 +508,6 @@ public sealed partial class NavigationService
         }
 
         return component >= 0 && Clear(context, profile.Geometry, ordinal, x, z, x, z, radius);
-    }
-
-    private int LocateConnections(SimContext context, Profile profile, NavigationQuery query, ref bool failed)
-    {
-        var count = 0;
-        if (query.Ends.Length < profile.Connections.Length * 2)
-        {
-            query.Ends = new LinkEnd[profile.Connections.Length * 2];
-        }
-
-        foreach (var index in profile.Connections)
-        {
-            var connection = Content.Connections[index];
-            var a = connection.From;
-            var b = connection.To;
-            int ac = a.Context.Value - 1, bc = b.Context.Value - 1;
-            if (!Attach(context, profile, ac, a.Position.X, a.Position.Z, query, out var al, out var at, ref failed) ||
-                !Attach(context, profile, bc, b.Position.X, b.Position.Z, query, out var bl, out var bt, ref failed))
-            {
-                continue;
-            }
-
-            query.Ends[count++] = new LinkEnd(index, al, at, a.Position.X, a.Position.Z, bl, bt, b.Position.X, b.Position.Z);
-            if (connection.Bidirectional)
-            {
-                query.Ends[count++] = new LinkEnd(index, bl, bt, b.Position.X, b.Position.Z, al, at, a.Position.X, a.Position.Z);
-            }
-        }
-
-        return count;
     }
 
     private void Reconstruct(

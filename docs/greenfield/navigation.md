@@ -58,6 +58,15 @@ Geometry is derived in two layers, lazily, per shared profile geometry and conte
 
 `navigation.Find(context, profile, start, goal, query)` answers `Success`, `NoDomain`, `InvalidStart`, `InvalidGoal`, `Unreachable` or `Unavailable`; nothing is snapped. It takes no entity. The caller owns `NavigationQuery`, which holds waypoints, connection steps, the leaves the route crosses (`IsCurrent`) and all scratch (`Capacity`, `TrimExcess`, `ReleaseDerived`).
 
+Repeated or related searches keep their detail meshes under a `NavigationDemand`, passed to `Find` or `Refine`:
+
+```csharp
+using var demand = navigation.CreateDemand();
+// each round of the caller's own work
+navigation.Find(context, profile, start, goal, query, demand);
+demand.Advance();   // gives up meshes the round just ended did not use
+```
+
 `Find` is two steps that are also offered apart, for long journeys:
 
 | Call | Does |
@@ -65,6 +74,10 @@ Geometry is derived in two layers, lazily, per shared profile geometry and conte
 | `Plan(context, profile, start, goal, query, corridor)` | the strategic search: which leaf components are crossed, and where. Answers every status; needs no mesh |
 | `Refine(context, profile, corridor, leg, query)` | the waypoints of one leg. `false` when the corridor is stale or the leg's mesh cannot be derived: plan again |
 | `Prepare(context, profile, terrain, area)` | optional: builds the partition and summaries of an area ahead of use |
+
+A component's exits (which neighbouring components it opens onto, and along what stretch) are derived when a search first expands it and kept until it, or any leaf they were read from, is replaced. An entry into a component is not expanded when an earlier expanded entry reaches it at no greater cost than it was reached itself: any point beyond is then as cheap from the earlier one. This does not apply in leaves holding materials of differing cost.
+
+Permitted connections are indexed per context by their authored entry. Expanding a leaf looks up the entries in its rectangle; both ends of a connection are resolved only when its entry becomes the cheapest thing left to try, and the resolved leaf and component are reused until the leaf is replaced. A connection the search never nears derives nothing, and an underivable end elsewhere does not turn an answer into `Unavailable`.
 
 The strategic search is A* over crossing points of the shared intervals (toward the goal, the middle, and near the ends of stretches over 2 m), with costs estimated along straight lines weighted by material, a distance bound only while no connection is permitted, and connections as directed edges. Crossing points are then pulled taut through the chosen intervals, except across legs with differing material cost. Both legs beside a crossing use the same point. Routes are good, not provably shortest.
 
@@ -86,14 +99,17 @@ Dropped leaves are built, split or joined by the next search that reaches them.
 
 | Data | Lives |
 |---|---|
-| partition and summaries | with the domain: kept until a structural change reaches them. They grow with the complexity of what was explored, not with its area (`Statistics.StrategicBytes`) |
-| detail meshes | while demanded: during a query, and while a mover holds the leg it is walking. Movers in one leaf share its mesh |
+| partition, summaries and component exits | with the domain: kept until a structural change reaches them. They grow with the complexity of what was explored, not with its area (`Statistics.StrategicBytes`) |
+| resolved connection ends | at most one small value per authored endpoint |
+| detail meshes | while demanded: during a query, while a mover holds the leg it is walking, and while a `NavigationDemand` holds it. All holders of a leaf share its mesh |
 | query and corridor scratch | with its owner; `TrimExcess` gives it back |
 | mover route data | with the movement request |
 
 A mover releases its mesh when it moves on to another leg, and when its request is replaced, cancelled or ends, its actor is destroyed, or its activity is suspended. Unheld meshes are dropped at the end of the operation or movement batch. By default nothing unheld is kept. A host may set `NavigationOptions.RetainedDetailBytes` to keep the most recently used unheld meshes up to that many bytes; it never evicts a held mesh and changes no answer. `Trim()` drops every unheld mesh and forgets failed derivations, which are then tried again.
 
-A route depends on its leaves, each identified by rectangle and generation, not on any mesh. `IsCurrent` is false once one of them was changed, split or joined, so any number of changes elsewhere never stales a route and no history can overflow. A partition is settled when next searched: until then a leaf that only awaits a join still counts as the one the route was found in.
+A `NavigationDemand` keeps the meshes its own searches needed. The caller owns it and decides what a round is: `Advance` releases what was not used since the previous `Advance`; `Reset` releases all and leaves it usable; `Dispose` releases all. Nothing else releases it and no finalizer does, so a scope that is never advanced grows with the ground its searches cover, and one that is dropped undisposed keeps its meshes for the life of the navigation. A committed change drops the meshes it reaches from every holder. `Count`, `Bytes` and `Capacity` report it; `TrimExcess` gives back its own storage. The first search over new ground still derives and allocates.
+
+A route depends on its leaves, each identified by rectangle and generation, not on any mesh. `IsCurrent` is false once one of them was changed, split or joined, so any number of changes elsewhere never stales a route and no history can overflow. A commit that leaves a split no longer worth keeping joins it then, so such a route is stale at once; splitting and building wait for the next search.
 
 ## Movement
 
@@ -119,57 +135,76 @@ A run holds movement once. A second `Acquire` while it does is refused with `mov
 
 ## Measurements
 
-Windows 11, 8 logical processors, .NET 10.0.15, Release, shared machine. Times are diagnostic. "Before" is the uniform 32 m region implementation at `6defcdb`, measured with the same workloads.
+Windows 11, 8 logical processors, .NET 10.0.15, Release, shared machine. Times are diagnostic. "Uniform" is the 32 m region implementation at `6defcdb`; "A01" is `acfb789`; both measured with the same workloads.
 
-| Workload | Before | Now |
+| Workload | Uniform | A01 | Now |
+|---|---|---|---|
+| open 29 x 21 km, 2 km route | 227 regions, 6.4 MB | 1 leaf, no mesh, 72 kB | the same |
+| walled-in goal in 2 x 2 km (`Unreachable`): expansions | 109,519 (120 MB) | 1,177 (8.0 MB) | 549 (8.1 MB) |
+| 2 x 2 km, a crate every 40 m: expansions, cold allocation | 62,332, 182 MB | 138, 94 MB | 71, 94 MB |
+| 400 m wall, 3 m gate, open: expansions / exits weighed / neighbour discoveries | | 2,958 / 12,396 / 56,314 over the scenario | 1,272 / 5,061 / 287 lists built |
+| same, closed (`Unreachable`): expansions / exits weighed | | 3,953 / 16,483 | 1,750 / 6,926 |
+| same, repeated open query | 40 B | 129 kB | 129 kB |
+| same, strategic bytes | | 231 kB | 339 kB |
+| 200 x 200 m, a crate every 4 m: walker expansions | | 539 | 324 |
+| same, cart expansions | | 1,755 | 925 |
+| 100 x 100 m, a crate every 4 m: expansions, cold allocation | 24,308, 337 MB | 218, 69 MB | 132, 68 MB |
+| directed shortcut to a roof: expansions | | 402 | 198 |
+
+Route costs equal A01's in every scenario but the 40 m crate field (280,248 to 280,275). Exit discovery counts for A01 were taken by instrumenting it: 15,836 (100 m dense), 25,694 (clearance classes), 4,517 (walled-in). Now each list is built once: at most one per component.
+
+Connections, a 200 m square with one link up and others the route never nears:
+
+| Other links | A01: leaves built, cold allocation | Now: leaves built, ends resolved, cold allocation |
 |---|---|---|
-| open 29 x 21 km, 2 km route: derived, allocated | 227 regions, 6.4 MB | 1 leaf, no mesh, 72 kB |
-| walled-in goal in 2 x 2 km (`Unreachable`) | 109,519 expansions, 3,969 regions, 120 MB | 1,177 expansions, 70 leaves, no mesh, 8 MB |
-| walled-in goal in 29 x 21 km | not measured | 605 expansions, 34 leaves, no mesh, 6 MB |
-| 2 x 2 km, a crate every 40 m, 2.8 km route: expansions, allocated cold | 62,332, 182 MB | 138, 94 MB |
-| 200 x 200 m, a crate every 4 m: walker, cart cold allocation | 1.3 GB, 1.3 GB | 149 MB, 219 MB |
-| same, retained between queries | 17.5 MB | 1.2 MB strategic |
-| 100 x 100 m, a crate every 4 m: cold | 24,308 expansions, 337 MB, 0.8 to 1.2 s | 218 expansions, 69 MB, 0.25 to 0.5 s |
-| one crate added there | 36 MB | 9 MB, 4 leaves rebuilt |
-| same query repeated, default | 40 B, 6 ms | 6.5 MB, 70 to 170 ms (19 meshes derived again) |
-| same, `RetainedDetailBytes` 4 MiB | | 40 B, 2 ms |
-| 400 m wall with a 3 m gate, repeated open query | 40 B, 2 ms | 129 kB, 45 to 60 ms |
+| 0 | 38, 22.6 MB | 38, 2, 22.6 MB |
+| 100 | 40, 22.8 MB | 38, 2, 22.6 MB |
+| 1000 | 40, 22.9 MB | 38, 2, 22.6 MB |
+
+Sustained demand, a 600 x 600 m area with a crate every 8 m, four successive sets of 12 routes of about 100 m, each set run for ten rounds:
+
+| | First round | 96 warmed searches | Meshes held |
+|---|---|---|---|
+| each set | 57 to 69 MB allocated, 16 to 24 meshes | 40 B in total, no mesh derived | 16 to 24, 0.3 to 0.4 MB; storage capacity stops at 89 entries |
 
 BenchmarkDotNet (short job, MemoryDiagnoser), a repeated route with a crate every 8 m:
 
-| Length | Before | Now, default | Now, 4 MiB retained |
-|---|---|---|---|
-| 10 m | 19 us, 0 B | 2.3 ms, 293 kB | 22 us, 0 B |
-| 120 m | 1.1 ms, 0 B | 28 ms, 3.1 MB | 0.29 ms, 0 B |
+| Length | Uniform | No demand | Demand scope | 4 MiB retained |
+|---|---|---|---|---|
+| 10 m | 19 us, 0 B | 2.3 ms, 300 kB | 22 us, 0 B | 21 us, 0 B |
+| 120 m | 1.1 ms, 0 B | 33 ms, 3.2 MB | 0.26 ms, 0 B | 0.29 ms, 0 B |
 
-Warmed reachability (`Plan`), routes whose legs go straight and movement batches allocate nothing on the caller thread.
+Warmed reachability (`Plan`), routes whose legs go straight, routes under held demand and movement batches allocate nothing on the caller thread.
 
-Partition threshold, 100 x 100 m dense case (cold allocation, repeat allocation, route cost): 16: 57 MB, 3.8 MB, 14,117; 32: 69 MB, 6.5 MB, 14,045; 64: 70 MB, 11.7 MB, 15,530; 128: 112 MB, 35 MB, 15,478; 256: 142 MB, 52 MB, 15,778.
+Repeated queries with no demand allocate as under A01. Single process samples of them vary (the cart route: 6.7 or 14.5 MB for the same 76 meshes, in both versions).
+
+Partition threshold, 100 x 100 m dense case (cold allocation, repeat allocation, route cost): 16: 55 MB, 3.5 MB, 14,134; 32: 68 MB, 4.9 to 6.5 MB, 14,045; 64: 71 MB, 11.7 MB, 15,530; 128: 114 MB, 34 MB, 15,478; 256: 142 MB, 52 MB, 15,778.
 
 Movement, 600 warmed batches, process wide:
 
 | Movers | Intent | Per batch | Allocated in all 600 batches | Retained growth |
 |---|---|---|---|---|
-| 100 | direction | 0.57 ms | 0 B | 0 |
-| 1000 | direction | 1.5 ms | 1,680 B | 0 |
-| 100 | destination | 0.18 ms | 1,680 B | 0 |
-| 1000 | destination | 1.6 ms | 1,680 B | 0 |
-| 100 | destination, among crates every 8 m | 0.31 ms (before: 0.12 ms) | 1,680 B (before: 3,912 B) | 0 |
+| 100 | direction | 0.8 ms | 0 B | 0 |
+| 1000 | direction | 2.0 ms | 1,704 B | 0 |
+| 100 | destination | 0.19 ms | 1,680 B | 0 |
+| 1000 | destination | 1.7 ms | 1,680 B | 0 |
+| 100 | destination, among crates every 8 m | 0.33 ms (A01: 0.31; uniform: 0.12) | 1,680 B | 0 |
 
-Changing demand, routes of about 100 m, all succeeding:
+Changing demand with no scope, routes of about 100 m, all succeeding:
 
 | Workload | Per query | Kept strategic | Peak mesh | Managed heap after full collection |
 |---|---|---|---|---|
-| 8 x 8 km without structures, 7,500 routes | 0.04 ms (before 0.28) | 472 B | 0 | 0.46 MB flat (before 22 MB) |
-| 600 x 600 m, a crate every 8 m, 2,187 routes in three passes | 17 ms (before 2.7) | 1.5 MB, complete after the first pass | 239 kB | 5.6 MB flat (before 12 MB) |
+| 8 x 8 km without structures, 7,500 routes | 0.03 ms (uniform 0.28) | 568 B | 0 | 0.46 MB flat (uniform 22 MB) |
+| 600 x 600 m, a crate every 8 m, 2,187 routes in three passes | 8 ms (A01 17, uniform 2.7) | 1.7 MB (A01 1.5), complete after the first pass | 239 kB | 5.9 MB flat (uniform 12 MB) |
 
 ## Limitations
 
-- All derivation is synchronous, on the thread of the first search that needs it. `Prepare` moves summary construction, not meshes. There is no background build and no incremental search.
-- Meshes are not kept by default, so repeating a full route over obstructed ground derives them again (0.3 to 25 ms each, growing with boundary points) and allocates. A host that repeats routes sets `RetainedDetailBytes`; movement holds its own demand.
-- A strategic expansion considers every crossing of its leaf, so a large open leaf bordering many small ones makes searches along it cost up to the square of their number: about 20 us per expansion in the gate case.
+- All derivation is synchronous, on the thread of the first search that needs it. `Prepare` moves summary construction, not meshes or exit lists. There is no background build and no incremental search.
+- Meshes are kept only for movement, a `NavigationDemand` or an opted-in `RetainedDetailBytes`. A repeated full route over obstructed ground without any of these derives them again (0.3 to 25 ms each) and allocates.
+- A strategic expansion considers every exit of its component. Dominated entries are not expanded, but entries none of which explains another all are, so a large open leaf bordering many small ones still costs up to the product of its exits and its independent entries, at worst their square. In the gate case about five exits are weighed per exit that exists. Weighted leaves get no pruning.
 - Proving a goal unreachable for the first time examines every component reachable from the start. Profiles with connections do not remember the answer.
-- Summaries are kept for what was ever explored until it changes; there is no bound on them other than the content's complexity.
+- With a connection permitted the search has no distance bound.
+- Summaries and exit lists are kept for what was ever explored until it changes; there is no bound on them other than the content's complexity. Exit lists add about 100 to 150 kB per thousand exits.
 - Corridor costs are straight line estimates, and routes are not pulled taut across differing material costs: a route can be longer than the best one, and has more waypoints than before.
 - Routes and reachability are conservative by the margin above.
 - No crowd avoidance, sliding, flow fields, persistence or streaming.

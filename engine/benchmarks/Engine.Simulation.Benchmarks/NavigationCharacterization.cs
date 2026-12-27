@@ -48,6 +48,8 @@ internal static class NavigationCharacterization
             Movement(100, false, false), Movement(1000, false, false), Movement(100, true, false), Movement(1000, true, false),
             Movement(100, true, true),
         });
+        Add("sustained", NavigationSustained.Run);
+        Add("irrelevantConnections", NavigationSustained.Irrelevant);
         Add("environment", () => new { Environment.OSVersion.VersionString, Environment.ProcessorCount, runtime = Environment.Version.ToString() });
         var text = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
         Console.WriteLine(text);
@@ -71,6 +73,7 @@ internal static class NavigationCharacterization
         clock.Stop();
         bytes = GC.GetTotalAllocatedBytes(precise: true) - bytes;
         var (nowAreas, nowMeshes) = world.Built;
+        var (crossings, dominated) = (query.Crossings, query.Dominated);
         var (expanded, detailed, waypoints) = (query.Expanded, NavigationWorkload.Detailed(query), query.Waypoints.Length);
         var cost = Math.Round(query.Cost);
 
@@ -85,6 +88,8 @@ internal static class NavigationCharacterization
             status = status.ToString(),
             expanded,
             detailed,
+            crossings,
+            dominated,
             waypoints,
             cost,
             areasBuilt = nowAreas - areas,

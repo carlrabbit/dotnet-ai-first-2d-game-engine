@@ -17,14 +17,18 @@ public class NavigationQueryBenchmarks
     [Params(10, 120)]
     public int Metres { get; set; }
 
-    /// <summary>Bytes of unheld meshes the host chooses to keep; none by default.</summary>
-    [Params(0, 4 << 20)]
-    public long Retained { get; set; }
+    /// <summary>What keeps meshes between repetitions: nothing, host retention, or a caller's demand scope.</summary>
+    [Params("none", "retained", "demand")]
+    public string Keeps { get; set; } = "none";
 
     [GlobalSetup]
     public void Setup()
     {
-        _world = new NavigationWorkload(10_000, 10_000, retained: Retained);
+        _world = new NavigationWorkload(10_000, 10_000, retained: Keeps == "retained" ? 4 << 20 : 0);
+        if (Keeps == "demand")
+        {
+            _world.Hold();
+        }
         _world.Crates(10_000, 10_000, 800);
         Route();
     }

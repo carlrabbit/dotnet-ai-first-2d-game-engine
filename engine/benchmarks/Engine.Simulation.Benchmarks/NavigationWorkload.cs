@@ -9,6 +9,9 @@ internal sealed record NavigationScene
     /// <summary>A roof over the whole rectangle, reached by a one way connection near the origin.</summary>
     public bool Roof { get; init; }
 
+    /// <summary>One way connections to the roof, far from the queries.</summary>
+    public int Irrelevant { get; init; }
+
     /// <summary>A strip of costly ground: least X, least Z, greatest X, greatest Z.</summary>
     public (int, int, int, int)? Mud { get; init; }
 }
@@ -16,7 +19,7 @@ internal sealed record NavigationScene
 /// <summary>
 /// One walkable rectangle with one metre crates where asked, a walker of 30 cm radius, a cart of 1 m, and movers.
 /// </summary>
-internal sealed class NavigationWorkload
+internal sealed partial class NavigationWorkload
 {
     public const int Radius = 30;
 
@@ -52,18 +55,19 @@ internal sealed class NavigationWorkload
                 ? new object[] { new { context = "ground", material = "mud", minX = x0, minZ = z0, maxX = x1, maxZ = z1 } }
                 : [],
             restrictions = Array.Empty<object>(),
-            connections = scene.Roof
-                ? new object[]
+            connections = !scene.Roof
+                ? []
+                : Enumerable.Range(0, 1 + scene.Irrelevant).Select(i =>
                 {
-                    new
+                    int x = i == 0 ? 500 : width / 2 + (i % 40 * 200), z = i == 0 ? 500 : depth / 2 + (i / 40 * 200);
+                    return (object)new
                     {
-                        id = "up",
-                        from = new { context = "ground", x = 500, y = 0, z = 500 },
-                        to = new { context = "roof", x = 500, y = 0, z = 500 },
+                        id = i == 0 ? "up" : $"noise{i}",
+                        from = new { context = "ground", x, y = 0, z },
+                        to = new { context = "roof", x, y = 0, z },
                         bidirectional = false,
-                    },
-                }
-                : [],
+                    };
+                }).ToArray(),
             navigationDomains = scene.Roof ? new[] { Domain("land", "ground"), Domain("top", "roof") } : [Domain("land", "ground")],
         }));
         var content = TerrainContent.Load(path);
@@ -82,7 +86,7 @@ internal sealed class NavigationWorkload
             Domains = scene.Roof ? ["land", "top"] : ["land"],
             Radius = Radius,
             ObstructionRole = "ground",
-            Connections = scene.Roof ? ["up"] : [],
+            Connections = scene.Roof ? [.. Enumerable.Range(0, 1 + scene.Irrelevant).Select(i => i == 0 ? "up" : $"noise{i}")] : [],
             MaterialCosts = scene.Mud is null ? new Dictionary<string, double>() : new Dictionary<string, double> { ["mud"] = 4 },
         };
         var world = new SimulationWorld();
@@ -95,7 +99,7 @@ internal sealed class NavigationWorkload
         Ground = content.Context("ground");
         Roof = scene.Roof ? content.Context("roof") : Ground;
         _find = Operation.Define<NavigationQuery, RouteStatus>(
-            "bench.find", Navigation.ReadAccess, (context, query) => Navigation.Find(context, _ends.Profile, _ends.From, _ends.To, query));
+            "bench.find", Navigation.ReadAccess, (context, query) => FindCore(context, _ends.Profile, _ends.From, _ends.To, query));
     }
 
     public SimulationCoordinator Clock { get; }

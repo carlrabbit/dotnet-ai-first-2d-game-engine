@@ -50,6 +50,8 @@ public sealed partial class NavigationService
 
     public TerrainContent Content { get; }
 
+    internal Lock Gate => _gate;
+
     internal ComponentStore<SpatialBody> Bodies => _bodies;
 
     internal PhysicalCatalog Catalog => _catalog;
@@ -138,19 +140,27 @@ public sealed partial class NavigationService
     }
 
     /// <summary>
+    /// A scope that keeps the detail meshes of the searches given it, for related searches; see
+    /// <see cref="NavigationDemand"/>.
+    /// </summary>
+    public NavigationDemand CreateDemand() => new(this);
+
+    /// <summary>
     /// Derives a full route between two points from committed state into the caller's query: a strategic
     /// corridor and then every leg of it in detail. Refused (<c>navigation.staged</c>) inside a scope with
     /// uncommitted structural changes.
     /// </summary>
-    public RouteStatus Find(SimContext context, int profile, NavPoint start, NavPoint goal, NavigationQuery query)
+    public RouteStatus Find(
+        SimContext context, int profile, NavPoint start, NavPoint goal, NavigationQuery query, NavigationDemand? demand = null)
     {
         ArgumentNullException.ThrowIfNull(query);
+        demand?.CheckUsable(this);
         Admit(context);
         lock (_gate)
         {
             try
             {
-                return Route(context, _profiles[profile], start, goal, query);
+                return Route(context, _profiles[profile], start, goal, query, demand);
             }
             finally
             {
@@ -207,10 +217,12 @@ public sealed partial class NavigationService
     /// Writes the waypoints of one leg of a corridor, after its start, to the query. False when the leg's leaf
     /// has changed or cannot be detailed: plan again.
     /// </summary>
-    public bool Refine(SimContext context, int profile, NavigationCorridor corridor, int leg, NavigationQuery query)
+    public bool Refine(
+        SimContext context, int profile, NavigationCorridor corridor, int leg, NavigationQuery query, NavigationDemand? demand = null)
     {
         ArgumentNullException.ThrowIfNull(corridor);
         ArgumentNullException.ThrowIfNull(query);
+        demand?.CheckUsable(this);
         Admit(context);
         lock (_gate)
         {
@@ -219,7 +231,17 @@ public sealed partial class NavigationService
                 query.Points.Clear();
                 var part = corridor.Legs[leg];
                 var chosen = _profiles[profile];
-                return Held(chosen.Geometry, part.Leaf) is { } leaf && RefineLeg(chosen, leaf, in part, query, out _);
+                if (Held(chosen.Geometry, part.Leaf) is not { } leaf || !RefineLeg(chosen, leaf, in part, query, out var meshed))
+                {
+                    return false;
+                }
+
+                if (meshed)
+                {
+                    demand?.Note(leaf);
+                }
+
+                return true;
             }
             finally
             {
@@ -369,6 +391,8 @@ public sealed partial class NavigationService
 
             _resident.TrimExcess();
             _unheld.TrimExcess();
+            _around.TrimExcess();
+            _exits.TrimExcess();
         }
     }
 
@@ -439,7 +463,7 @@ public sealed partial class NavigationService
             _geometries.Add(geometry);
         }
 
-        return new Profile(source, geometry, costs, source.DefaultCost, minimum, connections);
+        return new Profile(source, geometry, costs, source.DefaultCost, minimum, connections, Index(connections));
     }
 
     /// <summary>
@@ -546,10 +570,14 @@ public sealed partial class NavigationService
 
         /// <summary>Structural footprints that have changed so far.</summary>
         public long Epoch { get; set; }
+
+        /// <summary>Endpoints resolved so far, at most one per authored one.</summary>
+        public Dictionary<int, Anchor> Anchors { get; } = [];
     }
 
     private sealed record Profile(
-        NavigationProfile Source, Geometry2D Geometry, double[] Costs, double DefaultCost, double MinimumCost, int[] Connections)
+        NavigationProfile Source, Geometry2D Geometry, double[] Costs, double DefaultCost, double MinimumCost, int[] Connections,
+        DepartureIndex?[] Departures)
     {
         public double Cost(int material) => material < 0 ? DefaultCost : Costs[material];
     }

@@ -104,4 +104,7 @@ public readonly record struct NavigationStatistics(
     long Triangles,
     long Portals,
     long MeshBytes,
-    long PeakMeshBytes);
+    long PeakMeshBytes,
+    long AdjacenciesBuilt,
+    long Exits,
+    long AnchorsResolved);

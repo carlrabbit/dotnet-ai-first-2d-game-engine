@@ -339,9 +339,7 @@ public class PartitionTests
             });
         }
 
-        // Until the partition is visited again the leaf the route lies in is the one it was found in.
-        await Assert.That(Current(held)).IsTrue();
-        world.Prepare();
+        // The change that calls for the join makes it, so no search ever sees a leaf that awaits one.
         await Assert.That(world.Navigation.Statistics.Joins).IsGreaterThan(0);
         await Assert.That(world.Navigation.Statistics.Nodes).IsEqualTo(1);
         await Assert.That(Current(held)).IsFalse();

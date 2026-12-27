@@ -6,8 +6,8 @@ namespace Engine.Navigation;
 /// <summary>
 /// Maintenance of the adaptive partition. A node splits when more detail reaches it than
 /// <see cref="NavigationOptions.PartitionComplexity"/> and halving it lowers that, so the shape depends on the
-/// present geometry alone. A commit only dirties and counts; splitting, joining and building happen when a
-/// node is next visited.
+/// present geometry alone. A commit dirties, counts and joins; splitting and building happen when a node is
+/// next visited.
 /// </summary>
 public sealed partial class NavigationService
 {
@@ -46,7 +46,8 @@ public sealed partial class NavigationService
 
                 return new NavigationStatistics(
                     sum.Nodes, sum.Summaries, _built, _invalidated, sum.Failed, _splits, _joins, sum.Components, sum.Walls,
-                    _strategicBytes, _detailsBuilt, sum.Meshes, sum.Triangles, sum.Portals, _detailBytes, _peakDetailBytes);
+                    _strategicBytes, _detailsBuilt, sum.Meshes, sum.Triangles, sum.Portals, _detailBytes, _peakDetailBytes,
+                    _adjacenciesBuilt, sum.Exits, _anchorsResolved);
             }
         }
     }
@@ -88,6 +89,10 @@ public sealed partial class NavigationService
         sum.Failed += summary.Unknown ? 1 : 0;
         sum.Components += summary.Components.Length;
         sum.Walls += summary.Walls.Length;
+        foreach (var adjacency in summary.Adjacency)
+        {
+            sum.Exits += adjacency?.Exits.Length ?? 0;
+        }
         if (summary.Detail is { } mesh)
         {
             sum.Meshes++;
@@ -194,23 +199,17 @@ public sealed partial class NavigationService
         return [.. found];
     }
 
-    /// <summary>Makes a node what the present geometry says it is: split, or a leaf with a summary.</summary>
+    /// <summary>
+    /// Makes a node what the present geometry says it is: split, or a leaf with a summary. Joining is done by
+    /// the change that calls for it, so no leaf awaiting one is ever searched.
+    /// </summary>
     private void Settle(SimContext context, Geometry2D geometry, ContextTree tree, int ordinal, Node node)
     {
         while (true)
         {
-            if (node.Low is { } low)
+            if (node.Low is not null)
             {
-                if (node.Complexity > _complexity && Math.Min(low.Complexity, node.High!.Complexity) < node.Complexity)
-                {
-                    return;
-                }
-
-                Retire(low);
-                Retire(node.High!);
-                node.Low = node.High = null;
-                _joins++;
-                continue;
+                return;
             }
 
             if (node.Summary is not null)
@@ -478,6 +477,18 @@ public sealed partial class NavigationService
             return;
         }
 
+        Unlink(summary);
+        while (summary.Readers.Count > 0)
+        {
+            Unlink(summary.Readers[^1]);
+        }
+
+        foreach (var scope in summary.Scopes)
+        {
+            scope.Forget(summary);
+        }
+
+        summary.Scopes.Clear();
         _strategicBytes -= summary.Bytes;
         if (summary.Detail is { } mesh)
         {
@@ -550,6 +561,13 @@ public sealed partial class NavigationService
         {
             Dirty(low, halo, in bounds, delta);
             Dirty(node.High!, halo, in bounds, delta);
+            if (!(node.Complexity > _complexity && Math.Min(node.Low!.Complexity, node.High!.Complexity) < node.Complexity))
+            {
+                Retire(node.Low);
+                Retire(node.High!);
+                node.Low = node.High = null;
+                _joins++;
+            }
         }
     }
 
@@ -657,6 +675,7 @@ public sealed partial class NavigationService
         public int Failed;
         public long Components;
         public long Walls;
+        public long Exits;
         public int Meshes;
         public long Triangles;
         public long Portals;
