@@ -12,6 +12,7 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Physical scene](greenfield/spatial.md): coordinates, geometry, spatial query, placement and import contracts for `engine/` work only.
 - [Resolved terrain content](greenfield/terrain-content.md): exchange v1, planar terrain semantics and static sprite selection for `engine/` work only.
 - [Capability composition](greenfield/capability-composition.md): typed definitions, composed gameplay operations, quantities, lifecycle and capability discovery for `engine/` work only.
+- [Activity execution](greenfield/activity-execution.md): activity graphs, continuation, waits, lifecycle, cleanup, recovery and execution groups for `engine/` work only.
 
 ## Current spec documents
 

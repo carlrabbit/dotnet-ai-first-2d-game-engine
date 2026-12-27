@@ -26,4 +26,5 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Simulation core](simulation.md): state authority, access, atomicity, observation and execution contracts, commands, measured limits (M056).
 - [Temporal execution](temporal-execution.md): semantic time, clock authority, periodic and scheduled execution, ordering, faults and measured limits (M058).
 - [Physical scene](spatial.md): metric pose, physical definitions, producer import, spatial queries, placement and measured limits (M059).
+- [Activity execution](activity-execution.md): activity authoring, continuation, waits, lifecycle, recovery, inspection, commands and measured limits (M061).
 - [Resolved terrain content](terrain-content.md): exchange v1, runtime consumption, static selection and measured limits (M062).

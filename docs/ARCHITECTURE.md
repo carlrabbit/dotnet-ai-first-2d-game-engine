@@ -12,6 +12,7 @@ This document indexes structural design documents for the engine.
 - [Physical scene](greenfield/spatial.md): metric bodies, produced geometry, derived spatial index and placement on the simulation core.
 - [Resolved terrain content](greenfield/terrain-content.md): immutable planar terrain content and view-indexed static sprites, apart from simulation state.
 - [Capability composition](greenfield/capability-composition.md): gameplay authoring over the core, without further state or execution authority.
+- [Activity execution](greenfield/activity-execution.md): character-bound work as records of the world, progressed through typed request queues and existing operations.
 
 ## Current architecture documents
 
