@@ -27,6 +27,50 @@ public sealed class NeedAllocationTests
     }
 
     [Test]
+    public async Task WarmedMembershipRebasingAndRefusedResultsAllocateNothing()
+    {
+        var world = new NeedsWorld();
+        var brokenWorld = new SimulationWorld();
+        var clock = brokenWorld.Coordinate();
+        var broken = new Need<double, int, int>(brokenWorld, new NeedTests.BrokenNeed());
+        var refusing = clock.Setup(context =>
+        {
+            var id = context.CreateEntity();
+            context.Write(broken.Store).Add(id, 0.25);
+            return id;
+        });
+        var subject = world.SpawnCharacter(hunger: null);
+        // A baseline in the past, so that every rebase writes.
+        var state = new HungerState(world.Appetites.IdOf("steady"), 5, 1, default);
+        world.Advance(100);
+        var unexpected = 0;
+        void Round()
+        {
+            for (var i = 0; i < Steps; i++)
+            {
+                unexpected += world.Clock.Execute(world.Hunger.Attach, new NeedAttachment<HungerState>(subject, state)).IsCommitted ? 0 : 1;
+                unexpected += world.Clock.Execute(world.Hunger.Rebase, subject).IsCommitted ? 0 : 1;
+                unexpected += world.Clock.Execute(world.Hunger.Detach, subject).IsCommitted ? 0 : 1;
+                unexpected += clock.Execute(broken.Satisfy, new NeedSatisfaction<int>(refusing, 1)).Reason == NeedRejection.Result ? 0 : 1;
+                unexpected += clock.Execute(broken.Change, new NeedChange<int>(refusing, 2)).Reason == NeedRejection.Result ? 0 : 1;
+            }
+        }
+
+        Round();
+        Round();
+        var least = long.MaxValue;
+        for (var round = 0; round < Rounds; round++)
+        {
+            var before = GC.GetTotalAllocatedBytes(precise: true);
+            Round();
+            least = Math.Min(least, GC.GetTotalAllocatedBytes(precise: true) - before);
+        }
+
+        await Assert.That(least).IsLessThan(Steps);
+        await Assert.That(unexpected).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task WarmedNeedOperationsAllocateNothingAndKeepTheirPopulation()
     {
         var workload = new NeedWorkload(200);

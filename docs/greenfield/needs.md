@@ -35,7 +35,7 @@ No shared code changes for a new need. `NeedTests` composes a fourth one with di
 | `Rebase` | The same progression from a new baseline, preserving what a nonlinear function depends on. |
 | `ConditionOf`, `AcceptsCondition`, `WithCondition` | Read, validate and apply conditions. `WithCondition` gets already rebased state. |
 | `AcceptsInput`, `Satisfy` | Validate and apply a satisfaction. `Satisfy` gets already rebased state. |
-| `Motivate` | Authored significance, finite. Defaults to the deprivation. No ranking between needs. |
+| `Motivate` | Authored significance, finite for any state that is read or committed. Defaults to the deprivation. No ranking between needs. |
 | `PredictsThresholds`, `Threshold` | Opt in to prediction, and say per state whether it is reliable. |
 
 Purity is an authoring obligation and is not checked.
@@ -68,7 +68,9 @@ Commands reject with, and queries return as `Reason`:
 | `need.input` | Unusable input, condition or threshold. |
 | `need.held`, `need.attached` | A temporary condition is owned; the need is already there. |
 | `need.state` | Stored or attached state is unusable, or its baseline is after now. |
-| `need.result` | An authored function returned something out of bounds. Nothing was committed from it. |
+| `need.result` | An authored function returned something out of bounds, including a non-finite motivation. Nothing was committed from it. |
+
+A state that `Attach`, `Satisfy`, `Change`, `Rebase`, `Hold` or `Release` would commit needs a deprivation within bounds and a finite motivation at the commit instant, the same as a reading of it, so a command and the `After` of its estimate agree. An intermediate rebased state is not asked for a motivation. A refused `Release` keeps the hold. Progression can still reach a non-finite motivation later; a reading then answers `need.result`. `Detach` asks nothing of the definition.
 
 An unavailable reading has NaN deprivation and motivation. Trusted low-level writes to the stores keep core semantics: they are not intercepted, and are diagnosed by the next operation.
 

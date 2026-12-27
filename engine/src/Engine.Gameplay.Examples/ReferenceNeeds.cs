@@ -172,10 +172,19 @@ public sealed class SocialNeed : NeedDefinition<SocialState, Company, Contact>
             "accelerating: integral of company * (base + acceleration * isolation seconds); a contact subtracts relief and restarts isolation",
             "deprivation, counted twice above 50")
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(basePerSecond);
-        ArgumentOutOfRangeException.ThrowIfNegative(accelerationPerSecondSquared);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(basePerSecond, Limit);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(accelerationPerSecondSquared, Limit);
+        // Patterns, so that NaN of either sign is refused.
+        if (basePerSecond is not (>= 0 and <= Limit))
+        {
+            throw new ArgumentOutOfRangeException(nameof(basePerSecond), basePerSecond, "The rate is between 0 and 1000 per second.");
+        }
+
+        if (accelerationPerSecondSquared is not (>= 0 and <= Limit))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(accelerationPerSecondSquared),
+                accelerationPerSecondSquared,
+                "The acceleration is between 0 and 1000 per second squared.");
+        }
         _base = basePerSecond;
         _acceleration = accelerationPerSecondSquared;
     }

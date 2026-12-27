@@ -4,7 +4,7 @@ namespace Engine.Gameplay.Tests;
 public sealed class NeedTests
 {
     // A fourth need with other state and mathematics, defined here without any change to the shared code.
-    private readonly record struct RestState(int Debt, SimulationInstant Since, SimulationInstant Woke);
+    private readonly record struct RestState(double Debt, SimulationInstant Since, SimulationInstant Woke);
 
     private readonly record struct Shift(int Weight);
 
@@ -18,9 +18,9 @@ public sealed class NeedTests
         public override SimulationInstant BaselineOf(in RestState state) => state.Since;
 
         public override double Evaluate(in RestState state, SimulationInstant at) =>
-            Math.Min(Maximum, state.Debt + Math.Floor(Math.Sqrt(Hours(state.Woke, at)) - Math.Sqrt(Hours(state.Woke, state.Since))));
+            Math.Min(Maximum, state.Debt + (Math.Sqrt(Hours(state.Woke, at)) - Math.Sqrt(Hours(state.Woke, state.Since))));
 
-        public override RestState Rebase(in RestState state, SimulationInstant at) => state with { Debt = (int)Evaluate(in state, at), Since = at };
+        public override RestState Rebase(in RestState state, SimulationInstant at) => state with { Debt = Evaluate(in state, at), Since = at };
 
         public override Shift ConditionOf(in RestState state) => default;
 
@@ -37,7 +37,7 @@ public sealed class NeedTests
     }
 
     /// <summary>A broken definition: each fault returns something that must not be committed.</summary>
-    private sealed class BrokenNeed() : NeedDefinition<double, int, int>("broken", "none", 1, "deliberately wrong", "wrong")
+    internal sealed class BrokenNeed() : NeedDefinition<double, int, int>("broken", "none", 1, "deliberately wrong", "wrong")
     {
         public override bool IsValid(in double state) => double.IsFinite(state);
 
@@ -45,19 +45,27 @@ public sealed class NeedTests
 
         public override double Evaluate(in double state, SimulationInstant at) => state;
 
-        public override double Rebase(in double state, SimulationInstant at) => state;
+        public override double Rebase(in double state, SimulationInstant at) => state == 0.4 ? 0.9 : state;
 
         public override int ConditionOf(in double state) => 0;
 
         public override bool AcceptsCondition(in int condition) => true;
 
-        public override double WithCondition(in double rebased, in int condition) => double.NaN;
+        // 0 is what a release restores; 1 is out of bounds; 2 is in bounds with no usable motivation.
+        public override double WithCondition(in double rebased, in int condition) =>
+            condition switch { 1 => double.NaN, 0 or 2 => 1, _ => rebased };
 
         public override bool AcceptsInput(in int input) => true;
 
         public override double Satisfy(in double rebased, in int input) => input;
 
-        public override double Motivate(in double state, double deprivation) => deprivation > 0.5 ? double.PositiveInfinity : 0;
+        public override double Motivate(in double state, double deprivation) => deprivation switch
+        {
+            0.7 => double.NegativeInfinity,
+            0.8 => double.NaN,
+            > 0.5 => double.PositiveInfinity,
+            _ => 0,
+        };
     }
 
     [Test]
@@ -145,7 +153,17 @@ public sealed class NeedTests
     {
         await Assert.That(() => new DefinitionCatalog<AppetiteDefinition>([new("a", -1, 1), new("b", double.NaN, 1)], HungerNeed.Validate))
             .Throws<DefinitionException>();
-        await Assert.That(() => new SocialNeed(double.PositiveInfinity, 0)).Throws<ArgumentOutOfRangeException>();
+        // double.NaN has its sign bit set, so a sign check happens to refuse it; the other NaN passes one. Built from
+        // bits because the compiler folds -double.NaN back to double.NaN.
+        var unsignedNaN = BitConverter.Int64BitsToDouble(0x7FF8_0000_0000_0000);
+        foreach (var bad in new[] { double.NaN, unsignedNaN, -1, 1_001, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            await Assert.That(() => new SocialNeed(bad, 0)).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => new SocialNeed(0, bad)).Throws<ArgumentOutOfRangeException>();
+        }
+
+        _ = new SocialNeed(0, 0);
+        _ = new SocialNeed(1_000, 1_000);
         var world = new SimulationWorld();
         _ = new Need<ExerciseState, Restlessness, Workout>(world, new ExerciseNeed());
         // A need's stable name is its store's name.
@@ -176,5 +194,90 @@ public sealed class NeedTests
         await Assert.That(estimate.After.Reason).IsEqualTo(NeedRejection.Result);
         clock.Setup(context => context.Write(broken.Store).Set(subject, 2));
         await Assert.That(clock.Execute(broken.Read, new NeedQuery(subject)).Reason).IsEqualTo(NeedRejection.Result);
+    }
+
+    [Test]
+    public async Task AValidDeprivationWithNonFiniteMotivationNeverBecomesState()
+    {
+        var world = new SimulationWorld();
+        var clock = world.Coordinate();
+        var broken = new Need<double, int, int>(world, new BrokenNeed());
+        var (subject, other) = clock.Setup(context =>
+        {
+            var first = context.CreateEntity();
+            context.Write(broken.Store).Add(first, 0.25);
+            return (first, context.CreateEntity());
+        });
+        double Stored() => clock.Setup(context => context.Read(broken.Store).Get(subject));
+        bool Held() => clock.Setup(context => context.Read(broken.Holds).Has(subject));
+        using var evidence = world.Subscribe(new MutationFilter());
+
+        foreach (var deprivation in new[] { 1, 0.8, 0.7 })
+        {
+            await Assert.That(clock.Execute(broken.Attach, new NeedAttachment<double>(other, deprivation)).Reason)
+                .IsEqualTo(NeedRejection.Result);
+        }
+
+        await Assert.That(clock.Execute(broken.Satisfy, new NeedSatisfaction<int>(subject, 1)).Reason).IsEqualTo(NeedRejection.Result);
+        await Assert.That(clock.Execute(broken.Change, new NeedChange<int>(subject, 2)).Reason).IsEqualTo(NeedRejection.Result);
+        await Assert.That(clock.Execute(broken.Hold, new NeedHoldRequest<int>(subject, 1, 2)).Reason).IsEqualTo(NeedRejection.Result);
+        // A valid attachment in the same scope is rolled back with the refusal that follows it.
+        var both = Composed.Atomic<int>(
+            "broken.both",
+            AccessSet.Union(broken.Attach.Access, broken.Satisfy.Access),
+            (context, input) =>
+            {
+                var attached = broken.Attach.Invoke(context, new NeedAttachment<double>(other, 0.25));
+                if (!attached.Succeeded())
+                {
+                    return Decision.Reject(attached.Reason!);
+                }
+
+                var satisfied = broken.Satisfy.Invoke(context, new NeedSatisfaction<int>(subject, input));
+                return satisfied.Succeeded() ? Decision.Commit : Decision.Reject(satisfied.Reason!);
+            });
+        await Assert.That(clock.Execute(both, 1).Reason).IsEqualTo(NeedRejection.Result);
+        await Assert.That(clock.Execute(broken.Applicable, other)).IsFalse();
+        await Assert.That((Stored(), Held())).IsEqualTo((0.25, false));
+        await Assert.That(evidence.Drain()).IsEmpty();
+
+        clock.Setup(context => context.Write(broken.Store).Set(subject, 0.4));
+        await Assert.That(clock.Execute(broken.Rebase, subject).Reason).IsEqualTo(NeedRejection.Result);
+        await Assert.That(Stored()).IsEqualTo(0.4);
+
+        // A refused release keeps both the hold and the state.
+        clock.Setup(context => context.Write(broken.Store).Set(subject, 0.25));
+        await Assert.That(clock.Execute(broken.Hold, new NeedHoldRequest<int>(subject, 1, 3)).IsCommitted).IsTrue();
+        await Assert.That(clock.Execute(broken.Release, new NeedRelease(subject, 1)).Reason).IsEqualTo(NeedRejection.Result);
+        await Assert.That((Stored(), Held())).IsEqualTo((0.25, true));
+
+        // Only a state that would be committed is judged, as in the estimate.
+        clock.Setup(context => context.Write(broken.Store).Set(subject, 1));
+        await Assert.That(clock.Execute(broken.Estimate, new NeedEstimateQuery<int>(subject, 0)).After.IsAvailable).IsTrue();
+        await Assert.That(clock.Execute(broken.Satisfy, new NeedSatisfaction<int>(subject, 0)).IsCommitted).IsTrue();
+        await Assert.That(Stored()).IsEqualTo(0d);
+    }
+
+    [Test]
+    public async Task TheFourthNeedKeepsFractionalProgressionAcrossRebasing()
+    {
+        var world = new SimulationWorld();
+        var clock = world.Coordinate();
+        var rest = new Need<RestState, Shift, Nap>(world, new RestNeed());
+        var (split, whole) = clock.Setup(context => (context.CreateEntity(), context.CreateEntity()));
+        clock.Execute(rest.Attach, new NeedAttachment<RestState>(split, new(4, default, default)));
+        clock.Execute(rest.Attach, new NeedAttachment<RestState>(whole, new(4, default, default)));
+
+        const int Parts = 1_000;
+        const int Seconds = 137;
+        for (var i = 0; i < Parts; i++)
+        {
+            clock.AdvanceBy(SimulationDuration.FromSeconds(Seconds));
+            clock.Execute(rest.Rebase, split);
+        }
+
+        var expected = 4 + Math.Sqrt(Parts * Seconds / 3600d);
+        await Assert.That(clock.Execute(rest.Read, new NeedQuery(split)).Deprivation).IsEqualTo(expected).Within(1e-8);
+        await Assert.That(clock.Execute(rest.Read, new NeedQuery(whole)).Deprivation).IsEqualTo(expected).Within(1e-8);
     }
 }

@@ -247,9 +247,23 @@ public sealed class Need<TState, TCondition, TInput>
         return since.Ticks >= 0 && since <= now ? null : NeedRejection.State;
     }
 
-    /// <summary>A state an authored function proposes to commit at <paramref name="now"/>.</summary>
+    /// <summary>A state an authored function proposes at <paramref name="now"/>.</summary>
     private string? CheckResult(in TState next, SimulationInstant now) =>
         !Definition.IsValid(in next) || Definition.BaselineOf(in next) != now ? NeedRejection.Result : Value(in next, now, out _);
+
+    /// <summary>
+    /// A state about to become authoritative also needs a finite motivation, as a reading of it does. A state
+    /// that is only an intermediate step is not asked for one.
+    /// </summary>
+    private string? CheckMotivation(in TState next, SimulationInstant now)
+    {
+        if (Value(in next, now, out var deprivation) is { } reason)
+        {
+            return reason;
+        }
+
+        return double.IsFinite(Definition.Motivate(in next, deprivation)) ? null : NeedRejection.Result;
+    }
 
     private string? Settle(in TState state, SimulationInstant now, out TState rebased)
     {
@@ -277,7 +291,7 @@ public sealed class Need<TState, TCondition, TInput>
         }
 
         next = Definition.Satisfy(in rebased, in input);
-        return CheckResult(in next, at);
+        return CheckResult(in next, at) ?? CheckMotivation(in next, at);
     }
 
     private string? Changed(in TState state, SimulationInstant now, in TCondition condition, out TState next)
@@ -289,7 +303,7 @@ public sealed class Need<TState, TCondition, TInput>
         }
 
         next = Definition.WithCondition(in rebased, in condition);
-        return CheckResult(in next, now);
+        return CheckResult(in next, now) ?? CheckMotivation(in next, now);
     }
 
     private NeedReading Unavailable(EntityId subject, SimulationInstant at, string reason) =>
@@ -436,7 +450,7 @@ public sealed class Need<TState, TCondition, TInput>
         }
 
         var state = attach.State;
-        if ((Check(in state, context.Now) ?? Value(in state, context.Now, out _)) is { } reason)
+        if ((Check(in state, context.Now) ?? CheckMotivation(in state, context.Now)) is { } reason)
         {
             return Decision.Reject(reason);
         }
@@ -523,7 +537,7 @@ public sealed class Need<TState, TCondition, TInput>
             return Decision.Reject(reason);
         }
 
-        if (Settle(in state, context.Now, out var rebased) is { } refused)
+        if ((Settle(in state, context.Now, out var rebased) ?? CheckMotivation(in rebased, context.Now)) is { } refused)
         {
             return Decision.Reject(refused);
         }
