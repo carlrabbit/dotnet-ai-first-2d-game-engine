@@ -1,7 +1,7 @@
 # Milestone — Needs and motivational state
 
 **ID:** M065
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -72,4 +72,4 @@ Add docs/greenfield/needs.md and scoped links in operative architecture/specs/en
 
 ## Completion note
 
-Implemented 2026-12-27; awaiting planner review. Operative contract: [needs](../greenfield/needs.md). Details, decisions and validation: `.execution/M065.md`.
+Implemented and accepted 2026-12-27. All seven obligations and corrections F01–F03 accepted at e940ea5f45cc2d1a1a98937956fe4286be298381. Windows validation implementer-reported: clean Release build, 32 focused and 89 gameplay tests passed; focused allocation evidence accepted. No remaining milestone blockers. Operative contract: [needs](../greenfield/needs.md). Details, decisions and validation: `.execution/M065.md`.
