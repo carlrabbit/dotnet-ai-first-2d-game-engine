@@ -58,7 +58,7 @@ Planner must investigate actual source, algorithm alternatives and representativ
 ### Additional acceptance evidence
 Compare against corrected baseline 6defcdb82e4f8ec8c954f30e4ad4c29a808363ca using sparse 29 x 21 km domains, long connected routes and disconnected destinations (including a structural closure/reopening), dense local obstacles, multiple clearance classes, directed context connections and weighted alternatives. Show strategic construction and query work, detailed regions derived, peak and retained memory, invalidation locality and warmed allocations. Demonstrate that unreachable island-scale queries do not require exhaustive detailed mesh derivation; prove or test coarse rejection and refinement correctness against independent small-world reference cases. Exercise sustained changing demand, concurrent active journeys, cancellation, retirement, reuse and reconstruction; show memory follows active demand rather than exploration history. If incremental work is selected, verify pending/cancellation/change semantics and no repeated restart under unchanged state. Timings diagnostic only; compare measured work and allocation counts, no invented hard numerical gates. Re-run affected integration and regression suites. Document actual tradeoffs and remaining limitations.
 
-Status: ready for A01 implementation; technical specification and critical review recorded in navigation-planning.md and execution ledger. A01 supersedes conflicting baseline scope.
+Status: complete and accepted, including corrections F05–F09. Technical specification, evidence and final acceptance recorded in navigation-planning.md and .execution/M064.md. A01 supersedes conflicting baseline scope.
 
 ### Accepted architectural direction — 2026-12-27
 
