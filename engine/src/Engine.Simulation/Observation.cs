@@ -39,18 +39,28 @@ public enum MutationKind
 
     /// <summary>The handler of a dispatched request threw. The request is consumed and never retried.</summary>
     RequestFaulted,
+
+    /// <summary>A pair became related: one field of its value, or one record for a value without fields.</summary>
+    RelationshipAdded,
+
+    /// <summary>A pair is no longer related: one field of its value, or one record for a value without fields.</summary>
+    RelationshipRemoved,
 }
 
 /// <summary>
 /// One detached fact. State records describe one field of one committed transition; records of one commit
 /// share <see cref="CommitId"/>. <see cref="StreamRevision"/> orders the changes of one (store, key)
-/// address. There is no global order between independent commits.
+/// address, or of one incarnation of a relationship pair. There is no global order between independent
+/// commits.
 /// </summary>
 public readonly struct MutationRecord
 {
     private readonly FieldValue _before;
     private readonly FieldValue _after;
     private readonly uint _requestGeneration;
+
+    // The reason of an outcome, or the identity of a relationship record; no record has both.
+    private readonly object? _detail;
 
     internal MutationRecord(Frame frame, MutationKind kind, Store? store, int key, EntityId subject, long revision, string? reason = null)
     {
@@ -62,9 +72,13 @@ public readonly struct MutationRecord
         At = frame.Stamp.At;
         Correlation = frame.Stamp.Correlation;
         Origin = frame.Origin;
-        Reason = reason;
+        _detail = reason;
         _requestGeneration = store?.GenerationAt(key) ?? 0;
     }
+
+    /// <summary>A relationship record. Its key is no address, so no key range can select it.</summary>
+    internal MutationRecord(Frame frame, MutationKind kind, Store store, RelationshipIdentity identity, long revision)
+        : this(frame, kind, store, -1, default, revision) => _detail = identity;
 
     private MutationRecord(in MutationRecord source, FieldDescriptor field, FieldValue before, FieldValue after)
     {
@@ -97,25 +111,47 @@ public readonly struct MutationRecord
     /// <summary>Null for entity lifecycle and outcome records.</summary>
     public Store? Store { get; }
 
-    /// <summary>Entity index, cell index of a dense store, or slot of a request queue.</summary>
+    /// <summary>Entity index, cell index of a dense store, or slot of a request queue; -1 for a relationship.</summary>
     public int Key { get; }
 
     /// <summary>The request a record of a request queue is about; default for every other record.</summary>
     public RequestHandle Request => Store?.HandleOf(Key, _requestGeneration) ?? default;
 
-    /// <summary>Default for dense stores and outcome records.</summary>
+    /// <summary>Default for dense stores, relationships and outcome records.</summary>
     public EntityId Subject { get; }
 
     /// <summary>Null for lifecycle records, tags without fields and outcomes.</summary>
     public FieldDescriptor? Field { get; }
 
-    public string? Reason { get; }
+    public string? Reason => _detail as string;
+
+    /// <summary>Whether the record is about a relationship pair.</summary>
+    public bool IsRelationship => _detail is RelationshipIdentity;
+
+    /// <summary>Which continuous existence of the pair; zero for every other record.</summary>
+    public long Incarnation => Identity?.Incarnation ?? 0;
+
+    public object? BoxedSource => Identity?.BoxedSource;
+
+    public object? BoxedTarget => Identity?.BoxedTarget;
+
+    internal RelationshipIdentity? Identity => _detail as RelationshipIdentity;
+
+    /// <summary>The source of a relationship record, as exactly its registered type.</summary>
+    public TSource Source<TSource>()
+        where TSource : unmanaged => Pair().Source<TSource>();
+
+    /// <summary>The target of a relationship record, as exactly its registered type.</summary>
+    public TTarget Target<TTarget>()
+        where TTarget : unmanaged => Pair().Target<TTarget>();
 
     public bool HasBefore => Field is not null &&
-        Kind is MutationKind.Changed or MutationKind.ComponentRemoved or MutationKind.RequestRescheduled or MutationKind.RequestCancelled;
+        Kind is MutationKind.Changed or MutationKind.ComponentRemoved or MutationKind.RequestRescheduled or MutationKind.RequestCancelled or
+            MutationKind.RelationshipRemoved;
 
     public bool HasAfter => Field is not null &&
-        Kind is MutationKind.Changed or MutationKind.ComponentAdded or MutationKind.RequestRescheduled or MutationKind.RequestScheduled;
+        Kind is MutationKind.Changed or MutationKind.ComponentAdded or MutationKind.RequestRescheduled or MutationKind.RequestScheduled or
+            MutationKind.RelationshipAdded;
 
     public TField Before<TField>()
         where TField : unmanaged => Typed<TField>(HasBefore, _before);
@@ -128,12 +164,15 @@ public readonly struct MutationRecord
     public object? BoxedAfter => HasAfter ? Field!.Box(_after) : null;
 
     public override string ToString() =>
-        $"#{CommitId} {Kind} {(Store is null ? Subject.ToString() : $"{Store.Name}[{Key}]")}" +
+        $"#{CommitId} {Kind} {(Store is null ? Subject.ToString() : IsRelationship ? $"{Store.Name}[{BoxedSource}->{BoxedTarget}#{Incarnation}]" : $"{Store.Name}[{Key}]")}" +
         $"{(Field is null ? string.Empty : "." + Field.Name)} {BoxedBefore}->{BoxedAfter} by {Origin} at {At.Ticks}{(Reason is null ? string.Empty : ": " + Reason)}";
 
     internal MutationRecord With(FieldDescriptor field, FieldValue before, FieldValue after) => new(in this, field, before, after);
 
     internal MutationRecord Committed(long commitId) => new(in this, commitId);
+
+    private RelationshipIdentity Pair() =>
+        Identity ?? throw new SimulationException("evidence.type", "Record is not about a relationship.");
 
     private TField Typed<TField>(bool present, FieldValue value)
         where TField : unmanaged
@@ -154,9 +193,20 @@ public sealed record MutationFilter
 
     public IReadOnlyCollection<FieldDescriptor>? Fields { get; init; }
 
+    /// <summary>Records of these entities. Relationship records have no subject; select their endpoints.</summary>
     public IReadOnlyCollection<EntityId>? Subjects { get; init; }
 
+    /// <summary>Entity or cell keys. Relationship records have no key and are never selected by it.</summary>
     public KeyRange? Keys { get; init; }
+
+    /// <summary>Relationship records of these sources only. No other state record is selected.</summary>
+    public EndpointSet? Sources { get; init; }
+
+    /// <summary>Relationship records of these targets only. No other state record is selected.</summary>
+    public EndpointSet? Targets { get; init; }
+
+    /// <summary>Relationship records of these directed pairs only. No other state record is selected.</summary>
+    public PairSet? Pairs { get; init; }
 
     public string? Origin { get; init; }
 
@@ -211,7 +261,24 @@ public sealed record MutationFilter
     internal bool MaySelect(Frame frame, int key, EntityId subject) =>
         SelectsExecution(frame.Origin, frame.Stamp.Correlation, frame.Stamp.At) &&
         (Keys is not { } keys || keys.Contains(key)) &&
-        (SelectedSubjects is null || SelectedSubjects.Contains(subject));
+        (SelectedSubjects is null || SelectedSubjects.Contains(subject)) &&
+        !SelectsByEndpoint;
+
+    /// <summary>The same for a relationship pair, which has neither key nor subject.</summary>
+    internal bool MaySelect<TSource, TTarget>(Frame frame, in TSource source, in TTarget target)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget> =>
+        SelectsExecution(frame.Origin, frame.Stamp.Correlation, frame.Stamp.At) &&
+        Keys is null && SelectedSubjects is null && SelectsEndpoints(in source, in target);
+
+    internal bool SelectsEndpoints<TSource, TTarget>(in TSource source, in TTarget target)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget> =>
+        (Sources is null || Sources.Contains(in source)) &&
+        (Targets is null || Targets.Contains(in target)) &&
+        (Pairs is null || Pairs.Contains(in source, in target));
+
+    private bool SelectsByEndpoint => Sources is not null || Targets is not null || Pairs is not null;
 
     internal bool Matches(in MutationRecord record)
     {
@@ -226,7 +293,16 @@ public sealed record MutationFilter
         }
 
         // Subjects and keys restrict every state record; lifecycle records are keyed by the entity index.
-        if ((SelectedSubjects is not null && !SelectedSubjects.Contains(record.Subject)) ||
+        // Relationship records have neither, and endpoint selections admit nothing but them.
+        if (record.Identity is { } identity)
+        {
+            if (Keys is not null || SelectedSubjects is not null || !identity.SelectedBy(this))
+            {
+                return false;
+            }
+        }
+        else if (SelectsByEndpoint ||
+            (SelectedSubjects is not null && !SelectedSubjects.Contains(record.Subject)) ||
             (Keys is { } keys && !keys.Contains(record.Key)))
         {
             return false;
@@ -443,7 +519,17 @@ public static class MutationExport
             if (record.Store is not null)
             {
                 writer.WriteString("store", record.Store.Name);
-                writer.WriteNumber("key", record.Key);
+                if (!record.IsRelationship)
+                {
+                    writer.WriteNumber("key", record.Key);
+                }
+            }
+
+            if (record.IsRelationship)
+            {
+                Write(writer, "source", record.BoxedSource!);
+                Write(writer, "target", record.BoxedTarget!);
+                writer.WriteNumber("incarnation", record.Incarnation);
             }
 
             if (!record.Request.IsNone)

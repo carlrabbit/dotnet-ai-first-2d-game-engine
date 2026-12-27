@@ -10,8 +10,8 @@ public enum AccessMode
     Write,
 
     /// <summary>
-    /// Add and remove members of a component store, or schedule, cancel and reschedule requests of a request
-    /// queue. Always covers the whole store.
+    /// Add and remove members of a component store, pairs of a relationship store, or schedule, cancel and
+    /// reschedule requests of a request queue. Always covers the whole store.
     /// </summary>
     Structure,
 }

@@ -59,4 +59,4 @@ Core storage, indexing, lifecycle, admission, journal and evidence. Exclude game
 
 ## Completion note
 
-Pending.
+Implemented 2026-12-27, awaiting planner acceptance. Operative contract: [relationship storage](../greenfield/relationships.md). Evidence, deviations and limitations: `.execution/M066.md`.
