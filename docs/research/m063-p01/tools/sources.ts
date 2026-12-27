@@ -39,6 +39,9 @@ export const LAYERS: LayerSource[] = [
 
   { id: "vegetation_general", theme: "vegetation", service: "LandUseLandCover", layer: 9, role: "Jacobi 1989 upland vegetation, general" },
   { id: "vegetation_medium", theme: "vegetation", service: "LandUseLandCover", layer: 10, role: "Jacobi 1989 upland vegetation, medium" },
+  { id: "cah_landcover", theme: "vegetation", service: "LandUseLandCover", layer: 16, role: "Carbon Assessment of Hawaii land cover (modelled/compiled, island-wide)" },
+  { id: "cah_habitat", theme: "vegetation", service: "LandUseLandCover", layer: 17, role: "Carbon Assessment of Hawaii habitat status" },
+  { id: "lulc1976", theme: "landuse", service: "LandUseLandCover", layer: 11, role: "USGS GIRAS land use / land cover 1976" },
   { id: "moisture", theme: "climate", service: "LandUseLandCover", layer: 6, role: "moisture zones" },
   { id: "rain_isohyets", theme: "climate", service: "Climate", layer: 13, role: "mean annual rainfall isohyets (in)" },
   { id: "rain_gauges", theme: "climate", service: "Climate", layer: 27, role: "rain gauges" },

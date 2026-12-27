@@ -957,5 +957,73 @@
   "bytes": 52035,
   "sha256": "78dc9ef08fb6db1f41a1e81df54254a5ae074398e4a94203f56535968704ea5b",
   "file": "docs/economy/Lanai-home-sales.png"
+ },
+ "cah_landcover": {
+  "name": "Carbon Assessment of Hawaii Land Cover - Biome Unit (Zoom in to draw; Layer May Draw Slowly)",
+  "theme": "vegetation",
+  "role": "Carbon Assessment of Hawaii land cover (modelled/compiled, island-wide)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/16",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 20758,
+  "bytes": 21060710,
+  "sha256": "ba3fef14c54814660581112f7529904d0ee56f33f84eb58c2ca62839ad22b925",
+  "file": "vector/cah_landcover.geojson",
+  "attribution": "Zhiliang Zhu (U.S. Geological Survey Land Carbon Program); U.S. Geological Survey's Pacific Island Ecosystems Research Center; U.S. Forest Service's Institute of Pacific Islands Forestry; University of Hawaii at Manoa, Department of Natural Resources & Environmental Management (NREM), College of Tropical Agriculture and Human Resources (CTAHR)",
+  "description": "The CAH Land Cover Map was produced to serve as a base map for estimating current and future carbon stocks for the main Hawaiian Islands as part of the U.S. Geological Survey's national carbon assessment. The CAH General Map units were used to calculate current carbon stocks and the CAH Biome units were used as a starting point for projecting future distribution of the major plant communities from which potential future carbon stocks were calculated. While there have been many maps produced that depict vegetation for the state of Hawai‘i only a few of these display land cover for all of the main Hawaiian Islands, and most of those that were created before the year 2000 have very generalized units or are somewhat inaccurate as a result of more recent land use changes or due to poor resolution (both spatial and spectral) in the imagery that was used to produce the map. Some of the more detailed and accurate maps include the Hawai‘i GAP Analysis (HI-GAP) Land Cover map (Gon et al. 2006), the NOAA C-CAP Land Cover map (NOAA National Ocean Service Coastal Services Center 2012), and the more recently released Hawai‘i LANDFIRE EVT Land Cover map (U.S. Geological Survey 2009). However, all"
+ },
+ "cah_habitat": {
+  "name": "Carbon Assessment of Hawaii - Habitat Status (Zoom in to draw; Layer may draw slowly)",
+  "theme": "vegetation",
+  "role": "Carbon Assessment of Hawaii habitat status",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/17",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 7004,
+  "bytes": 5690037,
+  "sha256": "4e1ad91a253e282518f022d06b8dcdc67cda1bc3880d17a76f0fcf34f108cd08",
+  "file": "vector/cah_habitat.geojson",
+  "attribution": "Zhiliang Zhu (U.S. Geological Survey Land Carbon Program); U.S. Geological Survey's Pacific Island Ecosystems Research Center; U.S. Forest Service's Institute of Pacific Islands Forestry; University of Hawaii at Manoa, Department of Natural Resources & Environmental Management (NREM), College of Tropical Agriculture and Human Resources (CTAHR)",
+  "description": "This layer depicts the status, or degree of disturbance, to plant communities on the main Hawaiian Islands. The CAH Land Cover Map was produced to serve as a base map for estimating current and future carbon stocks for the main Hawaiian Islands as part of the U.S. Geological Survey's national carbon assessment. Several layers were used to create this version (v 3.4). The original HabQual layer was developed by Jon Price and Jim Jacobi based on the mapped land cover units from the Hawaii GAP analysis program (Gon et al. 2006). This map was revised by combining data on land use and the “Bare” category from the NOAA C-CAP 2005 map (NOAA National Ocean Service Coastal Services Center 2012), and adding road corridors to the heavily disturbed category based on the Tiger Roads layer (United States Census Bureau 2014). Additionally, corrections were made to this version of the map by visually inspecting previously mapped units and comparing them to recent high-resolution imagery including WorldView 2 multi-spectral imagery and to very-high resolution RGB imagery obtained from Pictometry Online (Pictometery International 2014). Changes were made to the map using the program GRID Editor deve"
+ },
+ "lulc1976": {
+  "name": "Land Use / Land Cover (1976)",
+  "theme": "landuse",
+  "role": "USGS GIRAS land use / land cover 1976",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/11",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 51,
+  "bytes": 357017,
+  "sha256": "f228a0aff1904b1f9e1f054aaec650eb334b56de37a1c1e03c22a6cf8fcf1a51",
+  "file": "vector/lulc1976.geojson",
+  "attribution": "Hawaii Statewide GIS Program",
+  "description": "Land Use Land Cover of main Hawaiian Islands as of 1976 Source: 1:100,000 1976 Digital GIRAS (Geographic Information Retrieval and Analysis) files. Land Use and Land Cover (LULC) data consists of historical land use and land cover classification data that was based primarily on the manual interpretation of 1970's and 1980's aerial photography. Secondary sources included land use maps and surveys. There are 21 possible categories of cover type. The spatial resolution for all LULC files will depend on the format and feature type. Files in GIRAS format will have a minimum polygon area of 10 acres (4 hectares) with a minimum width of 660 feet (200 meters) for manmade features. Non-urban or natural features have a minimum polygon area of 40 acres (16 hectares) with a minimum width of 1320 feet (400 meters). Files in CTG format will have a resolution of 30 meters. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For additional information, please refer to https://files.hawaii.gov/dbedt/op/gis/data/lulc.pdfor contact Hawaii Statewide GIS Program, Office of Planning and Susta"
+ },
+ "owner/community_plan": {
+  "title": "Lānaʻi Community Plan 2016 with Ordinance 4343, Bill 67 (2016) front matter and map book",
+  "suppliedAs": "owner's Drive Transfer folder, LanaiCP_Bill4Ordinance_202508191929081650.pdf",
+  "file": "docs/community-plan/LanaiCP_Bill4Ordinance_202508191929081650.pdf",
+  "bytes": 17787393,
+  "sha256": "6626c5fae723958fda38c4e3dd70178ab6506d65c4ed985d31a9bf34db2d334e",
+  "retrieved": "2026-12-27"
  }
 }

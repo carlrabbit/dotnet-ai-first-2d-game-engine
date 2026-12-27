@@ -33,7 +33,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 | Seasonal Mesic | 12.93 | 3.5 |
 | Moist Mesic | 8.24 | 2.3 |
 | Moderately Wet | 4.91 | 1.3 |
-| not mapped / none | 0.49 | 0.1 |
+| not mapped by this source | 0.49 | 0.1 |
 
 ## Geologic unit (rock type) — USGS 2007 (after Stearns 1940)
 
@@ -48,7 +48,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 | Consolidated sand | 1.87 | 0.5 |
 | Sand and gravel | 26.88 | 7.4 |
 | Manmade fill | 0.00 | 0.0 |
-| not mapped / none | 0.25 | 0.1 |
+| not mapped by this source | 0.25 | 0.1 |
 
 ## State land use district — December 2020
 
@@ -58,21 +58,21 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 | Agricultural | 180.54 | 49.4 |
 | Rural | 8.39 | 2.3 |
 | Urban | 12.30 | 3.4 |
-| not mapped / none | 0.04 | 0.0 |
+| not mapped by this source | 0.04 | 0.0 |
 
 ## ALUM commodity — 1978-1980
 
 | class | km² | % of island |
 |---|---:|---:|
 | Pineapple | 68.41 | 18.7 |
-| not mapped / none | 297.00 | 81.3 |
+| not recorded as pineapple | 297.00 | 81.3 |
 
 ## Pineapple land — 1937
 
 | class | km² | % of island |
 |---|---:|---:|
 | Pineapple 1937 | 54.21 | 14.8 |
-| not mapped / none | 311.20 | 85.2 |
+| not recorded as pineapple (layer QA incomplete) | 311.20 | 85.2 |
 
 ## Agricultural baseline 2015 — imagery 2011-2013
 
@@ -80,7 +80,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 |---|---:|---:|
 | Diversified Crop | 0.22 | 0.1 |
 | Flowers / Foliage / Landscape | 0.04 | 0.0 |
-| not mapped / none | 365.14 | 99.9 |
+| no commercial crop recorded | 365.14 | 99.9 |
 
 ## Agricultural land use 2020 — imagery 2018-2020
 
@@ -88,7 +88,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 |---|---:|---:|
 | Diversified Crop | 0.38 | 0.1 |
 | Flowers / Foliage / Landscape | 0.04 | 0.0 |
-| not mapped / none | 364.98 | 99.9 |
+| no commercial crop recorded | 364.98 | 99.9 |
 
 ## Land Study Bureau overall productivity (A best) — 1965-1972
 
@@ -97,7 +97,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 | C | 17.81 | 4.9 |
 | D | 82.60 | 22.6 |
 | E | 252.56 | 69.1 |
-| not mapped / none | 12.44 | 3.4 |
+| not mapped by this source | 12.44 | 3.4 |
 
 ## Agricultural lands of importance (ALISH) — 1977
 
@@ -105,7 +105,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 |---|---:|---:|
 | Unique | 68.91 | 18.9 |
 | Other | 19.89 | 5.4 |
-| not mapped / none | 276.60 | 75.7 |
+| not mapped by this source | 276.60 | 75.7 |
 
 ## Upland vegetation, general level (surveyed area only) — survey 1976-1981, published 1989
 
@@ -116,7 +116,7 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 | Dry native shrub, scattered (D:ns) | 4.22 | 1.2 |
 | Surveyed, unit unassigned | 5.35 | 1.5 |
 | Not vegetated | 0.04 | 0.0 |
-| not mapped / none | 345.25 | 94.5 |
+| not surveyed (unknown) | 345.25 | 94.5 |
 
 ## Reserve / preserve — March 2026
 
@@ -124,11 +124,81 @@ Land area on 10 m grid: 365.40 km². Mean elevation 316 m, maximum 1030.8 m.
 |---|---:|---:|
 | Game management area | 138.22 | 37.8 |
 | TNC preserve | 2.05 | 0.6 |
-| not mapped / none | 225.14 | 61.6 |
+| no reserve recorded | 225.14 | 61.6 |
+
+## Carbon Assessment land cover, general unit (compiled/modelled map) — v3 era, latest edits 2014
+
+| class | km² | % of island |
+|---|---:|---:|
+| Native Wet Forest | 12.88 | 3.5 |
+| Native Wet Shrub | 0.10 | 0.0 |
+| Native Mesic Forest | 0.75 | 0.2 |
+| Native Mesic Shrub | 2.69 | 0.7 |
+| Native Dry Forest | 0.01 | 0.0 |
+| Native Dry Shrub | 32.63 | 8.9 |
+| Alien Wet Forest | 0.03 | 0.0 |
+| Alien Wet Shrub | 0.11 | 0.0 |
+| Alien Wet Grassland | 0.04 | 0.0 |
+| Alien Mesic Forest | 3.10 | 0.8 |
+| Alien Mesic Shrub | 5.13 | 1.4 |
+| Alien Mesic Grassland | 1.07 | 0.3 |
+| Alien Dry Forest | 127.95 | 35.0 |
+| Alien Dry Shrub | 67.15 | 18.4 |
+| Alien Dry Grassland | 89.89 | 24.6 |
+| Agriculture | 0.46 | 0.1 |
+| Developed | 13.62 | 3.7 |
+| Bare Ground | 7.25 | 2.0 |
+| Water | 0.17 | 0.0 |
+| not mapped by this source | 0.35 | 0.1 |
+
+## Carbon Assessment biome unit — latest edits 2014
+
+| class | km² | % of island |
+|---|---:|---:|
+| Dry Forest | 127.96 | 35.0 |
+| Dry Shrubland | 99.77 | 27.3 |
+| Dry Grassland | 89.89 | 24.6 |
+| Mesic Forest | 3.85 | 1.1 |
+| Mesic Shrubland | 7.82 | 2.1 |
+| Mesic Grassland | 1.07 | 0.3 |
+| Wet Forest | 12.91 | 3.5 |
+| Wet Shrubland | 0.22 | 0.1 |
+| Wet Grassland | 0.04 | 0.0 |
+| Wetland | 0.17 | 0.0 |
+| Agriculture | 0.46 | 0.1 |
+| Developed | 13.62 | 3.7 |
+| Not Vegetated | 7.25 | 2.0 |
+| not mapped by this source | 0.35 | 0.1 |
+
+## Carbon Assessment habitat status — v3.4, September 2014
+
+| class | km² | % of island |
+|---|---:|---:|
+| Native Dominated | 27.19 | 7.4 |
+| Native / Alien Mix | 237.58 | 65.0 |
+| Heavily Disturbed | 76.78 | 21.0 |
+| Bare or <5% Vegetation | 23.08 | 6.3 |
+| not mapped by this source | 0.76 | 0.2 |
+
+## USGS land use / land cover — 1976
+
+| class | km² | % of island |
+|---|---:|---:|
+| Residential | 0.93 | 0.3 |
+| Commercial and services | 0.32 | 0.1 |
+| Transportation / utilities | 0.38 | 0.1 |
+| Other urban or built-up | 0.63 | 0.2 |
+| Cropland and pasture | 69.60 | 19.0 |
+| Other agricultural land | 0.33 | 0.1 |
+| Herbaceous rangeland | 22.24 | 6.1 |
+| Shrub and brush rangeland | 159.21 | 43.6 |
+| Mixed rangeland | 51.52 | 14.1 |
+| Evergreen forest land | 59.09 | 16.2 |
+| not mapped by this source | 1.15 | 0.3 |
 
 ## Elevation band × moisture zone
 
-| elevation | Arid | Very Dry | Moderately Dry | Seasonal Mesic | Moist Mesic | Moderately Wet | Very Wet | not mapped / none |
+| elevation | Arid | Very Dry | Moderately Dry | Seasonal Mesic | Moist Mesic | Moderately Wet | Very Wet | not mapped by this source |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 0-50 m | 33.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.5 |
 | 50-200 m | 82.5 | 0.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
@@ -141,7 +211,7 @@ Values are km².
 
 ## Elevation band × state land use district
 
-| elevation | Conservation | Agricultural | Rural | Urban | not mapped / none |
+| elevation | Conservation | Agricultural | Rural | Urban | not mapped by this source |
 |---|---:|---:|---:|---:|---:|
 | 0-50 m | 14.5 | 8.9 | 5.2 | 4.9 | 0.0 |
 | 50-200 m | 47.9 | 31.9 | 1.7 | 1.4 | 0.0 |
@@ -154,7 +224,7 @@ Values are km².
 
 ## Pineapple 1978-80 × Land Study Bureau rating
 
-| ALUM | A | B | C | D | E | not mapped / none |
+| ALUM | A | B | C | D | E | not mapped by this source |
 |---|---:|---:|---:|---:|---:|---:|
 | Pineapple | 0.0 | 0.0 | 13.7 | 50.2 | 0.9 | 3.6 |
 
@@ -162,7 +232,7 @@ Values are km².
 
 ## Pineapple 1978-80 × today's state district
 
-| ALUM | Conservation | Agricultural | Rural | Urban | not mapped / none |
+| ALUM | Conservation | Agricultural | Rural | Urban | not mapped by this source |
 |---|---:|---:|---:|---:|---:|
 | Pineapple | 0.3 | 64.4 | 0.2 | 3.6 | 0.0 |
 
@@ -170,7 +240,7 @@ Values are km².
 
 ## Moisture zone × Land Study Bureau rating
 
-| moisture | A | B | C | D | E | not mapped / none |
+| moisture | A | B | C | D | E | not mapped by this source |
 |---|---:|---:|---:|---:|---:|---:|
 | Arid | 0.0 | 0.0 | 1.2 | 9.1 | 148.3 | 6.3 |
 | Very Dry | 0.0 | 0.0 | 4.4 | 46.3 | 59.0 | 2.4 |
@@ -178,6 +248,46 @@ Values are km².
 | Seasonal Mesic | 0.0 | 0.0 | 0.2 | 3.0 | 9.2 | 0.4 |
 | Moist Mesic | 0.0 | 0.0 | 0.0 | 0.3 | 7.9 | 0.0 |
 | Moderately Wet | 0.0 | 0.0 | 0.0 | 0.0 | 4.9 | 0.0 |
+
+Values are km².
+
+## Carbon Assessment biome × moisture zone
+
+| biome | Arid | Very Dry | Moderately Dry | Seasonal Mesic | Moist Mesic | Moderately Wet | Very Wet | not mapped by this source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dry Forest | 93.4 | 23.5 | 10.0 | 0.8 | 0.2 | 0.0 | 0.0 | 0.0 |
+| Dry Shrubland | 28.8 | 41.9 | 29.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Dry Grassland | 36.3 | 38.7 | 14.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Mesic Forest | 0.0 | 0.5 | 0.0 | 2.4 | 0.8 | 0.1 | 0.0 | 0.0 |
+| Mesic Shrubland | 0.0 | 0.0 | 0.0 | 5.6 | 2.1 | 0.0 | 0.0 | 0.0 |
+| Mesic Grassland | 0.0 | 0.0 | 0.0 | 0.8 | 0.2 | 0.0 | 0.0 | 0.0 |
+| Wet Forest | 0.0 | 0.0 | 1.0 | 2.5 | 4.8 | 4.6 | 0.0 | 0.0 |
+| Wet Shrubland | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.2 | 0.0 | 0.0 |
+| Wet Grassland | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Wetland | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Agriculture | 0.0 | 0.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Developed | 2.9 | 5.0 | 5.5 | 0.2 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Not Vegetated | 3.2 | 2.1 | 1.0 | 0.5 | 0.1 | 0.0 | 0.0 | 0.4 |
+
+Values are km².
+
+## 1989 upland survey × Carbon Assessment general unit
+
+| upland survey unit | Native Wet Forest | Native Wet Shrub | Native Mesic Forest | Native Mesic Shrub | Native Dry Forest | Native Dry Shrub | Alien Wet Forest | Alien Wet Shrub | Alien Wet Grassland | Alien Mesic Forest | Alien Mesic Shrub | Alien Mesic Grassland | Alien Dry Forest | Alien Dry Shrub | Alien Dry Grassland | Agriculture | Developed | Bare Ground | Water | not mapped by this source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Wet ohia forest (W:Me,nt) | 3.6 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Mesic native-tree forest (M:nt) | 5.4 | 0.0 | 0.1 | 0.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 | 0.5 | 0.1 | 0.1 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Dry native shrub, scattered (D:ns) | 0.3 | 0.0 | 0.0 | 0.3 | 0.0 | 0.2 | 0.0 | 0.0 | 0.0 | 0.1 | 1.5 | 0.3 | 0.4 | 0.8 | 0.1 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 |
+| Surveyed, unit unassigned | 1.9 | 0.0 | 0.0 | 0.2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 1.8 | 0.5 | 0.0 | 0.5 | 0.4 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Not vegetated | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+
+Values are km².
+
+## Pineapple 1978-80 × Carbon Assessment biome today
+
+| ALUM | Dry Forest | Dry Shrubland | Dry Grassland | Mesic Forest | Mesic Shrubland | Mesic Grassland | Wet Forest | Wet Shrubland | Wet Grassland | Wetland | Agriculture | Developed | Not Vegetated | not mapped by this source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pineapple | 6.0 | 12.0 | 40.6 | 0.4 | 1.1 | 0.2 | 0.7 | 0.0 | 0.0 | 0.1 | 0.5 | 6.7 | 0.1 | 0.0 |
 
 Values are km².
 

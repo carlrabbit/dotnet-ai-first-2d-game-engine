@@ -19,10 +19,10 @@ for (const [id, table] of Object.entries(all)) {
 
 const cross = (title: string, rowTheme: string, rows: string[], rowAt: (i: number) => number, colTheme: string) => {
   const t = THEMES.find((x) => x.id === colTheme)!;
-  const cols = [...t.classes.map((c) => c[0]), "not mapped / none"];
+  const cols = [...t.classes.map((c) => c[0]), t.blank ?? "not mapped by this source"];
   lines.push(`## ${title}`, "", `| ${rowTheme} | ${cols.join(" | ")} |`, `|---|${cols.map(() => "---:").join("|")}|`);
   rows.forEach((label, k) => {
-    const table = tabulate(s, (i) => rowAt(i) === k + 1, t.classes.map((c) => c[0]), (i) => s.themes[colTheme]![i]!);
+    const table = tabulate(s, (i) => rowAt(i) === k + 1, t.classes.map((c) => c[0]), (i) => s.themes[colTheme]![i]!, t.blank);
     if (table.length) lines.push(`| ${label} | ${cols.map((c) => (table.find((r) => r.label === c)?.km2 ?? 0).toFixed(1)).join(" | ")} |`);
   });
   lines.push("", "Values are km².", "");
@@ -35,6 +35,9 @@ const theme = (id: string) => THEMES.find((x) => x.id === id)!;
 cross("Pineapple 1978-80 × Land Study Bureau rating", "ALUM", ["Pineapple"], (i) => s.themes.alum1980![i]!, "lsb");
 cross("Pineapple 1978-80 × today's state district", "ALUM", ["Pineapple"], (i) => s.themes.alum1980![i]!, "slud");
 cross("Moisture zone × Land Study Bureau rating", "moisture", theme("moisture").classes.map((c) => c[0]), (i) => s.themes.moisture![i]!, "lsb");
+cross("Carbon Assessment biome × moisture zone", "biome", theme("cah_biome").classes.map((c) => c[0]), (i) => s.themes.cah_biome![i]!, "moisture");
+cross("1989 upland survey × Carbon Assessment general unit", "upland survey unit", theme("vegetation").classes.map((c) => c[0]), (i) => s.themes.vegetation![i]!, "cah_general");
+cross("Pineapple 1978-80 × Carbon Assessment biome today", "ALUM", ["Pineapple"], (i) => s.themes.alum1980![i]!, "cah_biome");
 const units = new Map<string, { mukey: string; km2: number; n: number }>();
 for (const f of features("soils")) {
   const u = units.get(f.properties.musym) ?? { mukey: f.properties.mukey, km2: 0, n: 0 };

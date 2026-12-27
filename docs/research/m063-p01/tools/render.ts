@@ -8,9 +8,11 @@ import { fromLocal } from "./lib/frame.ts";
 import { dataPath, readJson, REVIEW, save } from "./lib/store.ts";
 import { ELEVATION_BANDS, THEMES, bandOf } from "./themes.ts";
 import { CANDIDATES } from "./candidates.ts";
+import { summarize } from "./lib/tabulate.ts";
 import { locate } from "./sample.ts";
 
 const s = await loadStack();
+const summary = summarize(s);
 const lock = readJson(join(REVIEW, "..", "sources.lock.json"));
 const retrieved = lock.coastline.retrieved as string;
 const coast = features("coastline").map((f) => f.geometry);
@@ -111,7 +113,7 @@ const maps: Record<string, () => void> = {
       { label: "Road", line: "#2b2b2b" }, { label: "Road or track named 4WD / trail", line: "#8a6d52", dash: "6 4" }, { label: "Na Ala Hele trail", line: "#c0392b", dash: "3 4" },
       { label: "Census designated place (2020)", color: "#f6dfaf" }, { label: "Airport property", color: "#8f8fb8" },
       { label: "Harbor (dark: Kaumālapaʻu, commercial)", color: "#1f6fb2", shape: "diamond" }, { label: "Wastewater plant", color: "#6f4e9c", shape: "triangle" }, { label: "Golf course", color: "#3f8f4a", shape: "circle" },
-      { note: "Road surface is not a source attribute; '4WD' is from the road name. Power, water supply and telecom networks were not acquired." },
+      { note: "Road surface is not a source attribute; '4WD' is from the road name. Wells, power plant, solar farm, landfill and quarries are not plotted here: see Community Plan 2016 Map 7.1 (PDF page 167), which is not georeferenced." },
       { heading: "Inset: Lānaʻi City zoning" },
     ];
     const iy = TOP + 390 + inset.height + 45, height = Math.max(TOP + m.height + 110, iy + 470);
@@ -141,12 +143,12 @@ const maps: Record<string, () => void> = {
     emit("03-agriculture-history", W, height, page(W, height, "Lānaʻi — plantation agriculture then and now", "Pineapple land 1937 and 1978-80 against commercial agriculture mapped from 2011-13 and 2018-20 imagery",
       m.svg() + inset.svg({ grid: 2000, scaleBar: 1000, north: false }) + legend(LX, TOP, LW, [
         { label: "Pineapple, ALUM 1978-80 (68.4 km²)", color: "#e8a33d" }, { label: `Pineapple land 1937 (${area("pineapple1937").toFixed(1)} km², QA not completed)`, line: "#7a2e0e", dash: "10 6" },
-        { label: "No crop recorded", color: "#ebe8de" },
+        { label: "Not recorded as pineapple in 1978-80", color: "#ebe8de" },
         { note: "ALUM records only pineapple on Lānaʻi; grazing classes exist in the schema but none are mapped here." },
         { heading: "Inset (black square): newer baselines" },
       ]) + legend(LX, TOP + 420 + inset.height + 40, LW, [
         { label: "Diversified crop, 2020 (0.38 km²)", color: "#4f9d4a" }, { label: "Flowers / foliage / landscape, 2020 (0.04 km²)", color: "#c45fb0" }, { label: "2015 baseline outline (0.26 km² total)", line: "#111", dash: "5 3" },
-        { note: "Both newer layers record commercial operations only; absence does not mean no gardens, grazing or hunting use. Ended pineapple operation: 1992 (county economic strategy report, 2022)." },
+        { note: "The two inset surveys map commercial crops only. Uncoloured land is not recorded by them, which does not show it is unused (gardens, grazing, hunting). Categories are not comparable with the 1978-80 ALUM commodities. Pineapple operations ended 1992 (Community Plan 2016)." },
       ]), FOOT("ALUM 1978-80; Dept. of Health historical pineapple 1937; HDOA/UH Hilo agricultural baselines 2015 and 2020")));
   },
 
@@ -164,7 +166,7 @@ const maps: Record<string, () => void> = {
       { heading: "LSB overall productivity (A best)" }, ...themeLegend("lsb"), { label: "Not rated (urban and other)", hatch: true },
       { heading: "Overlays" }, { label: "NRCS soil map-unit boundary", line: "#5a4634" }, { label: "ALISH 'Unique' agricultural land", line: "#6b2fa0" },
       { note: "No A or B land on the island: C 4.9%, D 22.6%, E 69.1%." },
-      { heading: "Missing" }, { note: "Soil names, properties and NRCS interpretations are NOT shown: NRCS Soil Data Access was unreachable. Letter codes are map-unit symbols; their meaning is not inferred. 58 units, joined by MUKEY when tools/soils.ts can run." },
+      { heading: "Missing" }, { note: "Soil names, properties and NRCS interpretations are NOT shown: NRCS data hosts were still unreachable at the follow-up. Letter codes are map-unit symbols; their meaning is not inferred. 58 units, joined by MUKEY when tools/soils.ts can run." },
     ], "NRCS gSSURGO via State GIS; Land Study Bureau 1965-72; ALISH 1977");
   },
 
@@ -203,7 +205,7 @@ const maps: Record<string, () => void> = {
       { heading: "Upland vegetation, general level" }, ...themeLegend("vegetation"), { label: "Not surveyed (94.5% of island)", hatch: true },
       { heading: "Management" }, { label: "Cooperative game management area", line: "#a5661b", dash: "14 6" }, { label: "Kānepuʻu preserve (TNC)", color: "#6fb894" }, { label: "Islet seabird sanctuary", color: "#2d6fae", shape: "diamond" },
       { label: "Freshwater wetland / pond (NWI)", color: "#2a7fbf" },
-      { heading: "Gap" }, { note: "No island-wide vegetation or land-cover layer was acquired. The survey is 45-50 years old and its general and medium levels disagree for some units." },
+      { heading: "Read with care" }, { note: "The survey is 45-50 years old and its general and medium levels disagree for some units. Hatched means not surveyed, not bare. Island-wide compiled land cover is on maps 09 and 10." },
     ], "Jacobi 1989 (USFWS); DLNR reserves; National Wetlands Inventory 2024");
   },
 
@@ -248,6 +250,32 @@ const maps: Record<string, () => void> = {
     });
     const width = 60 + cols * (cw + 40) + 20, height = 140 + 2 * (cw + 90) + 40;
     emit("08-candidate-locations", width, height, page(width, height, "Lānaʻi — candidate small landscape locations", "10 m DEM with 20 m contour steps, intermittent watercourses (dashed), roads; dashed circle = measured sample area. Colours as map 01.", parts.join(""), FOOT("USGS 10 m DEM; county roads; NHD")));
+  },
+  "09-land-cover": () => {
+    const m = view();
+    themed(m, "cah_general", null, 0.7);
+    m.lines(geoms("roads"), 'stroke="#222" stroke-width="1"');
+    outline(m);
+    m.labels(majorLabels());
+    const area = (label: string) => summary.cah_general!.find((r) => r.label === label)?.km2 ?? 0;
+    single("09-land-cover", "Lānaʻi — island-wide land cover (Carbon Assessment of Hawaiʻi)", "Compiled from earlier land-cover maps and imagery, latest edits 2014. A modelled classification, not a field survey.", m, [
+      { heading: "General unit (km²)" }, ...theme("cah_general").classes.filter(([l]) => area(l) >= 0.05).map(([label, color]) => ({ label: `${label}  ${area(label).toFixed(1)}`, color })),
+      { heading: "Read with care" }, { note: "'Alien Dry Forest' on Lānaʻi is mostly the detailed unit 'Kiawe dry forest and shrubland' (121 km²). Units under 0.05 km² are omitted from this key. Native/alien labels are the source's; the 2016 Community Plan also says most vegetation outside the two forest conservation areas is non-native." },
+    ], "USGS / USFS / University of Hawaiʻi Carbon Assessment land cover via State GIS");
+  },
+
+  "10-habitat-status": () => {
+    const m = view();
+    themed(m, "cah_habitat", null, 0.7);
+    m.polygons(geoms("reserves", (p) => p.type === "tnc"), 'fill="none" stroke="#111" stroke-width="2.5"');
+    m.lines(geoms("roads"), 'stroke="#222" stroke-width="1"');
+    outline(m);
+    m.labels(majorLabels());
+    single("10-habitat-status", "Lānaʻi — habitat status (degree of disturbance)", "Carbon Assessment habitat status v3.4, September 2014", m, [
+      { heading: "Status (km²)" }, ...theme("cah_habitat").classes.map(([label, color]) => ({ label: `${label}  ${summary.cah_habitat!.find((r) => r.label === label)!.km2.toFixed(1)}`, color })),
+      { label: "Kānepuʻu preserve (TNC)", line: "#111" },
+      { heading: "Conflict" }, { note: "The land-cover layer (map 09) carries its own habitat_status attribute that disagrees: it marks 49 km² native dominated against 27 km² here." },
+    ], "Carbon Assessment of Hawaiʻi habitat status; DLNR reserves");
   },
 };
 

@@ -24,14 +24,20 @@ out.push(`- Inside-coastline cells with DEM ≤ 0 m: ${landZero} (${((100 * land
 out.push(`- Outside-coastline cells with DEM > 0 m: ${seaPos} (${((seaPos * 100) / 1e6).toFixed(2)} km²).`);
 // Best whole-cell shift between the two, to detect a systematic datum/registration offset.
 let best = { dx: 0, dy: 0, bad: Infinity };
+const scores = new Map<string, number>();
 for (let dy = -6; dy <= 6; dy++)
   for (let dx = -6; dx <= 6; dx++) {
     let bad = 0;
     for (let r = 8; r < s.height - 8; r += 2)
       for (let c = 8; c < s.width - 8; c += 2) if (!!s.land[r * s.width + c] !== s.elevation[(r + dy) * s.width + c + dx]! > 0) bad++;
+    scores.set(`${dx},${dy}`, bad);
     if (bad < best.bad) best = { dx, dy, bad };
   }
-out.push(`- Shift minimizing land/sea disagreement: DEM ${best.dx * 10} m east, ${-best.dy * 10} m north of the coastline (0,0 = no systematic offset detectable at 10 m).`);
+const at = (dx: number, dy: number) => scores.get(`${dx},${dy}`)!;
+const worse = (dx: number, dy: number) => `${((100 * (at(dx, dy) - best.bad)) / best.bad).toFixed(1)}%`;
+out.push(`- Whole-cell search (±60 m in 10 m steps): land/sea disagreement is lowest with the DEM sampled ${best.dx * 10} m east and ${-best.dy * 10} m north of the coastline position (${best.bad} sampled cells still disagree).`);
+out.push(`- Sharpness: disagreement at zero shift is ${worse(0, 0)} above the minimum; one cell either side of the best shift is ${worse(best.dx - 1, best.dy)} and ${worse(best.dx + 1, best.dy)} (east-west), ${worse(best.dx, best.dy - 1)} and ${worse(best.dx, best.dy + 1)} (north-south).`);
+out.push("- Reading: the best-fit offset has a magnitude of about one cell (10 m). The search cannot resolve less than a cell, and a 1983 coastline against a DEM of unstated date and vertical datum differs for reasons other than registration. Exact co-registration is not established.");
 
 h("100 ft contours (30 m DEM, 1983) against 10 m DEM");
 const residual: number[] = [];
@@ -67,6 +73,15 @@ for (let i = 0; i < s.land.length; i++) if (s.themes.alum1980![i] === 1 && s.the
 out.push(`- ALUM pineapple ∩ state Agricultural district: vector ${(vector / 1e6).toFixed(3)} km², 10 m raster ${((raster * 100) / 1e6).toFixed(3)} km².`);
 const coastVector = features("coastline").reduce((a, f) => a + geomArea(f.geometry), 0);
 out.push(`- Island area: vector ${(coastVector / 1e6).toFixed(3)} km², raster ${((land * 100) / 1e6).toFixed(3)} km².`);
+
+h("State land use districts: Community Plan Table 9.1 (Office of Planning, Feb 2013) against the 2020 layer");
+const planAcres: [string, string, number][] = [["Urban", "U", 3039], ["Rural", "R", 2076], ["Agricultural", "A", 44612], ["Conservation", "C", 40570]];
+out.push("| district | plan table km² | layer km² | difference km² |", "|---|---:|---:|---:|");
+for (const [name, code, acres] of planAcres) {
+  const layer = features("slud").filter((f) => f.properties.ludcode === code).reduce((a, f) => a + geomArea(f.geometry), 0) / 1e6;
+  const plan = (acres * 4046.8564224) / 1e6;
+  out.push(`| ${name} | ${plan.toFixed(2)} | ${layer.toFixed(2)} | ${(layer - plan).toFixed(2)} |`);
+}
 
 h("Pineapple extent, 1937 against 1978-80");
 let both = 0, only37 = 0, only80 = 0;

@@ -37,6 +37,9 @@ State GIS layers: Lānaʻi envelope query in EPSG:3750. Full URL, checksum, attr
 | lesa | LESA | LandUseLandCover/1 | 16 | 93 | 14.5% area | 2026-12-27 |
 | vegetation_general | Vegetation (General) | LandUseLandCover/9 | 60 | 309 | 5.5% area | 2026-12-27 |
 | vegetation_medium | Vegetation (Medium) | LandUseLandCover/10 | 81 | 338 | 5.5% area | 2026-12-27 |
+| cah_landcover | Carbon Assessment of Hawaii Land Cover - Biome Unit (Zoom in to draw; Layer May Draw Slowly) | LandUseLandCover/16 | 20758 | 20567 | 100.0% area | 2026-12-27 |
+| cah_habitat | Carbon Assessment of Hawaii - Habitat Status (Zoom in to draw; Layer may draw slowly) | LandUseLandCover/17 | 7004 | 5557 | 100.0% area | 2026-12-27 |
+| lulc1976 | Land Use / Land Cover (1976) | LandUseLandCover/11 | 51 | 349 | 100.0% area | 2026-12-27 |
 | moisture | Moisture Zones | LandUseLandCover/6 | 10 | 154 | 100.0% area | 2026-12-27 |
 | rain_isohyets | Annual Rainfall (inches) | Climate/13 | 2 | 22 | 47 km | 2026-12-27 |
 | rain_gauges | Rain Gauges | Climate/27 | 43 | 82 | — | 2026-12-27 |
@@ -54,6 +57,11 @@ State GIS layers: Lānaʻi envelope query in EPSG:3750. Full URL, checksum, attr
 | local file | URL | size kB | retrieved |
 |---|---|---:|---|
 | docs/economy/ceds_2022.pdf | https://www.medb.org/wp-content/uploads/Documents/CEDS_Report_2022_Maui_County_Final.pdf | 1940 | 2026-12-27 |
+| docs/economy/Lanai-annual-visitor-arrivals.png | https://www.medb.org/wp-content/uploads/2025/01/Lanai-annual-visitor-arrivals.png | 32 | 2026-12-27 |
+| docs/economy/Lanai-average-civilian-workforce.png | https://www.medb.org/wp-content/uploads/2025/01/Lanai-average-civilian-workforce.png | 48 | 2026-12-27 |
+| docs/economy/Lanai-employment-by-industry.png | https://www.medb.org/wp-content/uploads/2025/01/Lanai-employment-by-industry.png | 75 | 2026-12-27 |
+| docs/economy/Lanai-home-sales.png | https://www.medb.org/wp-content/uploads/2025/01/Lanai-home-sales.png | 51 | 2026-12-27 |
+| docs/economy/Lanai-population.png | https://www.medb.org/wp-content/uploads/2025/01/Lanai-population.png | 29 | 2026-12-27 |
 | docs/economy/medb_lanai.html | https://www.medb.org/maui-sectors/lanai/ | 162 | 2026-12-27 |
 | docs/metadata/aglanduse_2020.pdf | https://files.hawaii.gov/dbedt/op/gis/data/aglanduse_2020.pdf | 508 | 2026-12-27 |
 | docs/metadata/alum.pdf | https://files.hawaii.gov/dbedt/op/gis/data/alum.pdf | 44 | 2026-12-27 |
@@ -62,11 +70,12 @@ State GIS layers: Lānaʻi envelope query in EPSG:3750. Full URL, checksum, attr
 | docs/metadata/pineapple_historical.pdf | https://files.hawaii.gov/dbedt/op/gis/data/pineapple_historical.pdf | 111 | 2026-12-27 |
 | docs/metadata/soils.pdf | https://files.hawaii.gov/dbedt/op/gis/data/soils.pdf | 135 | 2026-12-27 |
 | docs/metadata/veg.pdf | https://files.hawaii.gov/dbedt/op/gis/data/veg.pdf | 97 | 2026-12-27 |
+| docs/community-plan/LanaiCP_Bill4Ordinance_202508191929081650.pdf | supplied by the owner (owner's Drive Transfer folder, LanaiCP_Bill4Ordinance_202508191929081650.pdf) | 17371 | 2026-12-27 |
 
 ## Sizes
 
-- local `vector/`: 41.2 MB (not in Git)
+- local `vector/`: 67.0 MB (not in Git)
 - local `raster/`: 16.4 MB (not in Git)
-- local `docs/`: 3.7 MB (not in Git)
-- local `maps/`: 20.8 MB (not in Git)
-- committed `review/`: 14.2 MB
+- local `docs/`: 154.1 MB (not in Git)
+- local `maps/`: 24.8 MB (not in Git)
+- committed `review/`: 18.2 MB

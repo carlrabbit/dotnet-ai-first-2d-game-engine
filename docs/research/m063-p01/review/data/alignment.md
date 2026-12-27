@@ -5,7 +5,9 @@
 
 - Inside-coastline cells with DEM ≤ 0 m: 24 (0.00% of land).
 - Outside-coastline cells with DEM > 0 m: 11112 (1.11 km²).
-- Shift minimizing land/sea disagreement: DEM -10 m east, 0 m north of the coastline (0,0 = no systematic offset detectable at 10 m).
+- Whole-cell search (±60 m in 10 m steps): land/sea disagreement is lowest with the DEM sampled -10 m east and 0 m north of the coastline position (2738 sampled cells still disagree).
+- Sharpness: disagreement at zero shift is 1.9% above the minimum; one cell either side of the best shift is 12.9% and 1.9% (east-west), 1.4% and 12.5% (north-south).
+- Reading: the best-fit offset has a magnitude of about one cell (10 m). The search cannot resolve less than a cell, and a 1983 coastline against a DEM of unstated date and vertical datum differs for reasons other than registration. Exact co-registration is not established.
 
 ## 100 ft contours (30 m DEM, 1983) against 10 m DEM
 
@@ -27,6 +29,15 @@
 
 - ALUM pineapple ∩ state Agricultural district: vector 64.373 km², 10 m raster 64.376 km².
 - Island area: vector 365.402 km², raster 365.404 km².
+
+## State land use districts: Community Plan Table 9.1 (Office of Planning, Feb 2013) against the 2020 layer
+
+| district | plan table km² | layer km² | difference km² |
+|---|---:|---:|---:|
+| Urban | 12.30 | 12.30 | 0.00 |
+| Rural | 8.40 | 8.40 | 0.00 |
+| Agricultural | 180.54 | 180.54 | 0.00 |
+| Conservation | 164.18 | 164.18 | 0.00 |
 
 ## Pineapple extent, 1937 against 1978-80
 

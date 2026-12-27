@@ -9,7 +9,7 @@ export const CANDIDATES = [
   { id: "B", name: "Kaumālapaʻu harbor and cliffs", at: "Kaumalapau Harbor", radius: 500, kind: "working coast / cliff" },
   { id: "C", name: "Lōpā – east shore", at: "Loko Lōpā", radius: 600, kind: "low windward shore, fishpond" },
   { id: "D", name: "Maunalei Gulch mouth, north shore", at: "Maunalei Gulch", radius: 600, kind: "alluvial coast at a gulch mouth" },
-  { id: "E", name: "Steep hillside east-northeast of town", at: "18650,15350", radius: 400, kind: "rocky hillside near a road" },
+  { id: "E", name: "Dry slope by Hii Flats trail", at: "18876,12244", radius: 300, kind: "rocky hillside near a road" },
   { id: "F", name: "Kōʻele – north edge of Lānaʻi City", at: "16550,15100", radius: 600, kind: "settlement preparation" },
   { id: "G", name: "Pālāwai Basin", at: "Pālāwai Basin", radius: 900, kind: "former plantation fields" },
   { id: "H", name: "Kānepuʻu uplands", at: "Kānepuʻu", radius: 600, kind: "dry upland / preserve" },

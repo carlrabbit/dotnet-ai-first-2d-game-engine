@@ -28,6 +28,8 @@ for (const meta of walk(dataPath("docs")).filter((f) => f.endsWith(".meta.json")
   const m = readJson(meta), file = meta.replace(/\.meta\.json$/, "");
   out.push(`| ${file.slice(dataPath().length + 1).replace(/\\/g, "/")} | ${m.url} | ${(statSync(file).size / 1024).toFixed(0)} | ${m.retrieved} |`);
 }
+const plan = lock["owner/community_plan"];
+if (plan) out.push(`| ${plan.file} | supplied by the owner (${plan.suppliedAs}) | ${(plan.bytes / 1024).toFixed(0)} | ${plan.retrieved} |`);
 out.push("", "## Sizes", "");
 const total = (dir: string) => walk(dir).reduce((a, f) => a + statSync(f).size, 0) / 1024 / 1024;
 for (const d of ["vector", "raster", "docs", "maps"]) out.push(`- local \`${d}/\`: ${total(dataPath(d)).toFixed(1)} MB (not in Git)`);
