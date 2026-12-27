@@ -1,5 +1,10 @@
 # Metric scene and authored terrain patches — 2026-12-19 / 2026-12-20
 
+## Owner decision — 2026-12-27: planar geography and model elevation
+
+Geography is a flat X/Z plane. Geographic elevation, slope and seam constraints are authoring inputs only; resolved terrain is registered model placements plus authored material regions, binary navigation restrictions and explicit connections. Model Y remains meaningful for placement and rendering, including floors, bridges and tunnels. Navigation is planar within an applicable context; distinct contexts may share X/Z, and connections express traversal without geometric slope inference. Context identity and traversal implementation belong to the navigation milestone. No runtime terrain heightfield, elevation/slope lookup, support-surface reconstruction or elevation-banded obstruction maps. Earlier conflicting terrain elevation/support proposals below are superseded; general model placement elevation remains unchanged.
+
+
 ## Status and source
 
 Owner-agreed research direction for both Zombie survival and Farm-Punk, following the [asset bench integration discussion](asset-bench-integration-2026-12-19.md). Source: the owner's Game Simulation discussion of scene management, centimetre-scale positioning, elevation, heightfield terrain, terrain authoring/appearance, material production, independent vegetation and the closing terrain decisions on 2026-12-19; previous world/map research inspected at engine PR #29 revision `ce89c48fa9c4a25e14a0249d1a48e2724e45ce8d`. This is a selective planning record, not a runtime specification or a ready milestone. No new rendering experiments, asset bench productions, physics or navigation tests were performed.

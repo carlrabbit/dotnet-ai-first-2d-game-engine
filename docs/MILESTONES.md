@@ -24,6 +24,7 @@ This document indexes planned and completed implementation milestones.
 | M059 | [Physical Scene Foundation](milestones/MILESTONE-059-physical-scene-foundation.md) | Complete |
 | M060 | [Capability composition](milestones/MILESTONE-060-capability-composition.md) | Complete |
 | M061 | [Activity execution](milestones/MILESTONE-061-activity-execution.md) | Complete |
+| M062 | [Terrain runtime consumption and planar world semantics](milestones/MILESTONE-062-terrain-runtime-consumption.md) | Complete |
 
 ## Current milestone documents
 

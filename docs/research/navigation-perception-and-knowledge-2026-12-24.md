@@ -1,5 +1,10 @@
 # Navigation, spatial fields, perception and knowledge — 2026-12-24
 
+## Owner decision — 2026-12-27: planar geography and model elevation
+
+Geography is a flat X/Z plane. Geographic elevation, slope and seam constraints are authoring inputs only; resolved terrain is registered model placements plus authored material regions, binary navigation restrictions and explicit connections. Model Y remains meaningful for placement and rendering, including floors, bridges and tunnels. Navigation is planar within an applicable context; distinct contexts may share X/Z, and connections express traversal without geometric slope inference. Context identity and traversal implementation belong to the navigation milestone. No runtime terrain heightfield, elevation/slope lookup, support-surface reconstruction or elevation-banded obstruction maps. Earlier conflicting terrain elevation/support proposals below are superseded; general model placement elevation remains unchanged.
+
+
 ## Status
 
 Owner-agreed conceptual direction for Zombie survival and Farm-Punk. Extends [physical scene inputs](physical-scene-instances-2026-12-19.md), [capability composition](capability-oriented-gameplay-composition-2026-12-20.md), [autonomous decisions](autonomous-decision-making-2026-12-20.md) and [projectability](gameplay-projectability-and-needs-2026-12-20.md). Research only; existing implementation authority unchanged.

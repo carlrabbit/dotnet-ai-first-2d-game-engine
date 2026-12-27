@@ -5,10 +5,12 @@
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
     <ProjectReference Include="../../src/Engine.Multimedia/Engine.Multimedia.csproj" />
+    <ProjectReference Include="../../src/Engine.Simulation/Engine.Simulation.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/Engine.Viewer/DemoScenes.cs" Link="DemoScenes.cs" />
     <Compile Include="../../src/Engine.Viewer/SmokeStacks.cs" Link="SmokeStacks.cs" />
     <Compile Include="../../src/Engine.Viewer/RainEffects.cs" Link="RainEffects.cs" />
+    <Compile Include="../../src/Engine.Viewer/TerrainScene.cs" Link="TerrainScene.cs" />
   </ItemGroup>
 </Project>
