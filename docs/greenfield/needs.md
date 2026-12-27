@@ -147,6 +147,8 @@ The 1,680 B is a fixed amount that did not grow with a tenfold window; its sourc
 | `Evaluate`: one admitted social reading | 171 ns | none |
 | `ComposedMeal`: consume and satisfy, one commit (includes 1/1000 of an advancement) | 562 ns | none |
 
+The direct workload and BenchmarkDotNet measurements above predate the F01 correction. Corrected commands validate finite motivation before committing final state; intermediate rebased states need not have finite motivation. Focused warmed allocation tests for membership, rebasing, refused results and the existing composed workload passed after correction. The full benchmark campaign was not repeated. An estimate may expose an unavailable Before and a valid After when satisfaction repairs an invalid motivational reading.
+
 ## Limitations
 
 - No physiology, mandatory needs, planner, automatic threshold scheduling, generic modifiers or persistence.
