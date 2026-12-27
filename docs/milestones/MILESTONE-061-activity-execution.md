@@ -79,7 +79,19 @@ Create docs/greenfield/activity-execution.md with authoring examples, state and 
 
 ## Completion note
 
-Pending implementation and planner review.
+Implemented 2026-12-27; awaiting planner review. Operative contract: [activity execution](../greenfield/activity-execution.md). Evidence and status per obligation: `.execution/M061.md`.
+
+Consequential choices:
+
+- Graphs are flattened into node tables with static branch and slot assignment; subactivities are inlined, so there is no call stack.
+- Records are attached at `Start` and only rewritten by progression, so groups with distinct stores overlap under real admission. Structural claims are limited to the wake queue during progression.
+- A notification is a ticketed request scheduled in the domain's own commit; the condition is always evaluated again. No subscription registry.
+- Cancellation is one atomic transition; cleanup runs as scheduled work of the same instant, one commit per release.
+- Suspension retains domain claims; the reference builder keeps the work position.
+- R03 adds a domain-owned synthesis receipt. `FarmSynthesis` accepts it optionally; M060 behaviour without it is unchanged.
+- `Engine.Simulation` is unchanged, so its suite was not run.
+
+Limitations and outstanding: see the contract's limitations section. Linux/NativeAOT and timing/GC qualification stay deferred to release; planner review is outstanding.
 
 ## Binding readiness clarifications — 2026-12-27
 

@@ -11,6 +11,7 @@ This document indexes structural design documents for the engine.
 - [Temporal execution](greenfield/temporal-execution.md): single clock authority, periodic systems and discrete events on the simulation core.
 - [Physical scene](greenfield/spatial.md): metric bodies, produced geometry, derived spatial index and placement on the simulation core.
 - [Capability composition](greenfield/capability-composition.md): gameplay authoring over the core, without further state or execution authority.
+- [Activity execution](greenfield/activity-execution.md): character-bound work as records of the world, progressed through typed request queues and existing operations.
 
 ## Current architecture documents
 

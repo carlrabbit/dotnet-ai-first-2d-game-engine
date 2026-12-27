@@ -104,7 +104,25 @@ public sealed class CapabilityBuilder
             throw new CapabilityException($"'{operation.Name}' is registered as {role} but does not declare read only access.");
         }
 
-        var claims = operation.Access.Claims
+        _operations.Add((operation, new OperationDescription(
+            operation.Name,
+            role,
+            Metadata.TypeName(typeof(TArgs)),
+            Metadata.TypeName(typeof(TResult)),
+            operation.Access.IsExclusive,
+            Metadata.Claims(operation.Access),
+            summary,
+            Sorted([.. outcomes]))));
+        return this;
+    }
+}
+
+/// <summary>How capability and activity descriptions write types and access.</summary>
+internal static class Metadata
+{
+    public static ImmutableArray<ClaimDescription> Claims(AccessSet access) =>
+    [
+        .. access.Claims
             .Select(c => new ClaimDescription(
                 c.Store.Name,
                 c.Mode.ToString(),
@@ -112,21 +130,11 @@ public sealed class CapabilityBuilder
             .Distinct()
             .OrderBy(c => c.Store, StringComparer.Ordinal)
             .ThenBy(c => c.Mode, StringComparer.Ordinal)
-            .ThenBy(c => c.Keys, StringComparer.Ordinal);
-        _operations.Add((operation, new OperationDescription(
-            operation.Name,
-            role,
-            TypeName(typeof(TArgs)),
-            TypeName(typeof(TResult)),
-            operation.Access.IsExclusive,
-            [.. claims],
-            summary,
-            Sorted([.. outcomes]))));
-        return this;
-    }
+            .ThenBy(c => c.Keys, StringComparer.Ordinal),
+    ];
 
     /// <summary>A readable name without assembly identity, so the output does not change between builds.</summary>
-    private static string TypeName(Type type)
+    public static string TypeName(Type type)
     {
         var name = type.Name;
         var tick = name.IndexOf('`', StringComparison.Ordinal);

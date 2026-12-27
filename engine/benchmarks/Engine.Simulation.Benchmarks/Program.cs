@@ -11,6 +11,8 @@ using Engine.Simulation.Benchmarks;
 //   representative --filter '*Temporal*' --job short   one BenchmarkDotNet case per temporal shape
 //   capability-temporal                       warmed composed gameplay allocation and retention evidence
 //   --filter '*Capability*' --job short        definition lookup and composed restock
+//   activity-temporal                         warmed activity allocation and retention evidence
+//   --filter '*Activity*' --job short          activity step and branch progression
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -34,6 +36,11 @@ if (args.Length > 0 && args[0] == "temporal-scaling")
 if (args.Length > 0 && args[0] == "capability-temporal")
 {
     return CapabilityTemporal.Run();
+}
+
+if (args.Length > 0 && args[0] == "activity-temporal")
+{
+    return ActivityTemporal.Run();
 }
 
 var representative = args.Length > 0 && args[0] == "representative";
