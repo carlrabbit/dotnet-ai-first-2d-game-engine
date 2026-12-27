@@ -73,6 +73,9 @@ internal static class ValueSchema<T>
 
     public static FieldLayout[] Fields => _fields ??= Build();
 
+    /// <summary>Whether the type is one leaf itself rather than a composite of fields.</summary>
+    public static bool IsScalar => IsLeaf(typeof(T));
+
     private static FieldLayout[] Build()
     {
         var result = new List<FieldLayout>();

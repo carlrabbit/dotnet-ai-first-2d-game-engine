@@ -14,6 +14,7 @@ This document indexes structural design documents for the engine.
 - [Capability composition](greenfield/capability-composition.md): gameplay authoring over the core, without further state or execution authority.
 - [Activity execution](greenfield/activity-execution.md): character-bound work as records of the world, progressed through typed request queues and existing operations.
 - [Needs and motivational state](greenfield/needs.md): authored needs as typed sparse state, calculated from semantic time and satisfied by ordinary operations.
+- [Relationship storage](greenfield/relationships.md): sparse typed associations as one more store of the simulation core.
 
 ## Current architecture documents
 
