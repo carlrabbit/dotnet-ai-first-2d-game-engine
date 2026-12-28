@@ -121,6 +121,19 @@ Three proposed runnable local briefs, illustrative extents subject to atlas insp
 
 For each: reference evidence map, geographic intent map, resolved composition/semantic map, actual produced asset catalog and provenance, editable declarations, v2 export and actual engine consumer validation/capture. Model production is separate Sprite Bench authoring workflow; no invocation from Geography Bench. Demonstrate reuse across placements, report distinct packages/placements/bytes, no arbitrary quota. At least one real model refinement and targeted affected-region revalidation across examples, not mandatory per example. These are planner proposals pending owner review; no implementation authorization.
 
+## Accepted consumer reconciliation, landscape briefs and authoring workflow — 2026-12-28
+
+Owner accepts preceding consumer reconciliation and three example briefs, including explicit rectangle lowering with author-selected resolution/coverage and actual consumer validation. Oblique only. Establish small-scale planner–implementer authoring practice distinct from engineering milestone execution. Planner owns geographic intent, constraints, review criteria and acceptance; implementer inspects reference data, discovers produced assets, composes, validates and reports gaps. Missing assets become bounded modeling briefs specifying physical purpose, metric dimensions/ranges, required interfaces, environment, production contract and representative use; model author owns decomposition and source configuration. Separate Sprite Bench production delivers packages and provenance; Geography Bench never invokes producer. Planner reviews intermediate maps and native captures, classifies deficiencies as reference/intent, composition, asset, or tooling; revise only affected authority. No mandatory separate agent/session or milestone per model, no automatic regeneration of protected materialized content. Model refinement explicitly adopts revision, identifies affected placements and revalidates interfaces; unrelated content remains unchanged. Provide runnable hillside initial/refinement example, coastal selection/reuse example, settlement materialization/recomposition example and concise task briefs. Human review available, not mandatory for engineering acceptance.
+
+Proposed acceptance groups for critical review:
+- Atlas: restore pinned archive, inspect source provenance, local coordinate frame and uncertainty; independent editable game derivatives, no hardcoded island in generic primitives.
+- Vocabulary: typed inspectable selections, modifications, constraints, spatial operations, regional refinements and deterministic seeded composition; explicit unknown semantics and reproducible maps.
+- Asset consumption: actual schema 3 produced packages, semantic region references, catalog discovery, physical compatibility/placement checks, oblique profile validation, revision adoption; no source/CLI/Blockbench dependency in geography tools.
+- Materialization: explicit authority transfer, stable placement identities, bounded recomposition with protection/conflict report and unaffected content preservation.
+- Export: v2, explicit cm quantization and rectangle lowering report, confined package references, actual TerrainContent/TerrainScene/NavigationService validation, three oblique captures and reachable/unreachable/connection cases.
+- Evidence: three runnable briefs, actual model production/refinement through separate workflow, package reuse/size counts and reproducible review maps; no arbitrary quotas or full island production.
+- Guidance: concise authoring/discovery/API/model integration/review docs, exact commands and durable tests for affected contracts; distinguish implementation verification from durable regression. No authorization until guide-aligned readiness review and reconciliation.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
