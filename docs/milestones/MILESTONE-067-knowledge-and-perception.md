@@ -1,7 +1,7 @@
 # Milestone — Knowledge and perception
 
 **ID:** M067
-**State:** ready
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -79,3 +79,7 @@ Readiness review: source-confirmed F03, bounded correction scope, explicit invar
 ## Ready correction C03 — cross-world initialization (2026-12-28)
 
 Reviewed b5d918cc87fd32651aa6b89803e7ca7698eb2e40. F01–F03 accepted; AC-01–03 accepted; AC-05 C02 evidence accepted. F04 residual: Take reads _world before ownership word; if initially null, a concurrent first producer in another world can bind and publish before the ownership read, permitting foreign acquisition. Return no batch immediately when the initial world read is null; retain mismatch refusal for bound foreign worlds. Preserve CAS acquisition and execution-bound ownership. Review the narrow initialization ordering; no broader redesign. At-most-once applies per successfully published batch; repeated production at the same instant after consumption/discard is allowed, with existing matching rules and authored predecessor ordering. This owner-delegated planner clarification supersedes stricter occurrence wording. Synchronize operative contract and ledger. Add focused regression for unbound acquisition, foreign-world refusal and first-publication concurrency (deterministic synchronization where feasible; explain any unforced interleaving). Run Release build, affected gameplay regressions and perception allocation tests; preserve C02 workload evidence unless changes warrant rerun. No timing gate. AC-04 and DOC-01 await correction review. Readiness: localized source-confirmed race, existing execution locus, no dependencies or human gate. Do not merge.
+
+## Closure — 2026-12-28
+
+All six obligations accepted; F01–F04 closed at reviewed implementation d025aa6c8c1286f4933cb6b2604da8ccda147a53. Per-batch at-most-once semantics supersede occurrence wording. See ledger for scoped validation and limitations.
