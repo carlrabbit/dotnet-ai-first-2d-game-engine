@@ -106,6 +106,10 @@ Supersedes direct producer API/CLI orchestration proposals above. Geography Benc
 
 Inspected pinned producer docs/specs/sprite-production.md, docs/API.md and src/spatial/produce.ts. Schema 3 provides component/region dictionaries, evaluated roots, anchors, subtree bounds, region transforms/vertices/bounds in metres per time/orientation, and optional explicitly selected ground/sprite maps. Ground maps are binary projected occupancy, not height/support/free-space or navigation authority. Region roles/support are explicit; package-local numeric IDs are not revision-stable, use qualified semantic paths. No generic boundary-profile or geographic suitability contract. Proposed catalog supplements missing family-specific interface semantics only; do not duplicate available physical facts. Verify actual packages and cross-profile physical registration during implementation. No producer change established as necessary. Exact catalog and integration acceptance remain open; no implementation authorization.
 
+## Accepted game-specific asset contracts and test perspective — 2026-12-28
+
+Owner accepts produced-assets-only boundary and game-owned catalog with authored classification and family-specific interface compatibility referencing produced semantic regions. Shared Lānaʻi atlas and reusable tools/model sources do not imply shared authored worlds, asset catalogs, physical configurations or production profiles. Each game selects its own production contract; no mandatory top/oblique pair per asset or world. M063 examples and visual integration tests use oblique production only, with perspective-independent geographic/physical tests wherever applicable. Do not duplicate example production for top-down coverage; existing engine multi-profile capability is unchanged. Any historical dual-profile example requirements or direct producer orchestration proposals in this document are superseded by this decision. No game camera choice is newly locked by the test perspective. No implementation authorization.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
