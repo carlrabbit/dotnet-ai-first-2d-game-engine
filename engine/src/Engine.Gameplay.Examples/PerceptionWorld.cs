@@ -248,17 +248,11 @@ public sealed class PerceptionWorld
         var buffer = Sightings[cohort];
         var scratch = SurvivorScratch[cohort];
         var seen = new HashSet<EntityId>();
-        return Operation.Define<PeriodicTick, CommitResult>(
+        return buffer.DefineProducer<PeriodicTick>(
             $"look-{cohort}",
             AccessSet.Of(Access.Read(Bodies), Access.Read(survivors), Access.Read(Personal)),
-            (context, tick) =>
+            (context, tick, fill) =>
             {
-                using var fill = buffer.Begin(context);
-                if (!fill.IsOpen)
-                {
-                    return new CommitResult(CommitStatus.Rejected, 0, "sightings are still pending");
-                }
-
                 var spatial = context.Spatial(Bodies);
                 var bodies = context.Read(Bodies);
                 var known = context.Read(Personal);
@@ -287,7 +281,6 @@ public sealed class PerceptionWorld
                     }
                 }
 
-                fill.Publish();
                 return default;
             });
     }
@@ -300,7 +293,7 @@ public sealed class PerceptionWorld
             foreach (var buffer in Sightings)
             {
                 using var batch = buffer.Take(context, new SensoryOccurrence(tick.Due));
-                foreach (ref readonly var sighting in batch.Items)
+                foreach (var sighting in batch)
                 {
                     Count(Knowledge.Acquire(context, Personal, sighting.Observer, sighting.Subject, sighting.Observed));
                 }
@@ -312,17 +305,11 @@ public sealed class PerceptionWorld
             "remember", AccessSet.Of(Access.Structure(Personal)), (context, tick) => context.Atomic(tick, remember));
     }
 
-    private Operation<PeriodicTick, CommitResult> DefineSurvey() => Operation.Define<PeriodicTick, CommitResult>(
+    private Operation<PeriodicTick, CommitResult> DefineSurvey() => Reports.DefineProducer<PeriodicTick>(
         "survey",
         AccessSet.Of(Access.Read(Bodies), Access.Read(Scouts)),
-        (context, tick) =>
+        (context, tick, fill) =>
         {
-            using var fill = Reports.Begin(context);
-            if (!fill.IsOpen)
-            {
-                return new CommitResult(CommitStatus.Rejected, 0, "reports are still pending");
-            }
-
             var spatial = context.Spatial(Bodies);
             var bodies = context.Read(Bodies);
             foreach (var id in context.Read(Scouts))
@@ -337,7 +324,6 @@ public sealed class PerceptionWorld
                 }
             }
 
-            fill.Publish();
             return default;
         });
 
@@ -346,7 +332,7 @@ public sealed class PerceptionWorld
         AtomicBody<PeriodicTick> report = (context, tick) =>
         {
             using var batch = Reports.Take(context, new SensoryOccurrence(tick.Due));
-            foreach (ref readonly var item in batch.Items)
+            foreach (var item in batch)
             {
                 Count(Knowledge.Contribute(
                     context, Shared, Members, item.Observer, Settlement, item.Facility, item.Observed));

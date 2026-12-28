@@ -113,10 +113,8 @@ public sealed class PerceptionScenarioTests
         var buffers = new[] { new ObservationBuffer<int>(), new ObservationBuffer<int>() };
         var together = 0;
         var evaluations = buffers.Select((buffer, i) => world.Clock.AddFixedStep(
-            Operation.Define<PeriodicTick, CommitResult>($"meet-{i}", AccessSet.Of(Access.Read(world.Bodies)), (context, _) =>
+            buffer.DefineProducer<PeriodicTick>($"meet-{i}", AccessSet.Of(Access.Read(world.Bodies)), (context, _, fill) =>
             {
-                using var fill = buffer.Begin(context);
-
                 // Both must be inside their bodies at once, with the same read claim.
                 if (meet.SignalAndWait(TimeSpan.FromSeconds(30)))
                 {
@@ -124,7 +122,6 @@ public sealed class PerceptionScenarioTests
                 }
 
                 fill.Add(i);
-                fill.Publish();
                 return default;
             }),
             SimulationDuration.FromSeconds(100),
@@ -136,7 +133,10 @@ public sealed class PerceptionScenarioTests
                 foreach (var buffer in buffers)
                 {
                     using var batch = buffer.Take(context, new SensoryOccurrence(tick.Due));
-                    order.AddRange(batch.Items);
+                    foreach (var item in batch)
+                    {
+                        order.Add(item);
+                    }
                 }
 
                 return default;

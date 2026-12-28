@@ -80,13 +80,20 @@ The field is in world X/Y/Z. It has no navigation context, and navigation does n
 
 Expensive evaluation and authoritative writing are separate operations. The evaluation runs under read claims and writes detached unmanaged facts, stamped with its instant, into a buffer; the acquisition runs after it (`after` predecessors) and commits them in one atomic scope. Evaluations with compatible claims may overlap, each with its own buffer and scratch.
 
-`ObservationBuffer<T>` is the hand over, not state:
+`ObservationBuffer<T>` is the hand over, not state. Its lifecycle is enforced, not a convention of the body.
 
-- One producing operation per buffer (`perception.producer`).
-- `Begin` opens the current occurrence's output. **`Publish` must be the producer's last step**; disposal without it, as a fault causes, discards the output.
-- `Take` returns it once, only to the matching occurrence of the same instant (`SensoryOccurrence`: instant and, for a request, its handle).
+**One producer.** `DefineProducer<TArgs>(name, access, body)` creates the only operation that can fill the buffer. A second definition fails with `perception.producer`, whatever its name; identity is the operation, never its name. The body receives a fill it can only `Add` to, and returns a `CommitResult`.
+
+**Publication follows success.** What the body adds becomes available only when the whole execution it ran in has ended successfully: the body returned without rejecting, nothing threw afterwards, and the operation the world dispatched did not return a rejected `CommitResult`. Otherwise it is discarded, including when the producer was composed into a parent that failed after it. Until then nobody can take it, the producing execution included, and acknowledging a fault exposes nothing. A root operation with another result type succeeds by returning. The core does this with an internal hand-off settled at the end of an execution, before its claims are released; it is not a public transaction participant.
+
+**Acquisition.**
+
+- `Take` returns the output once, only to the matching occurrence of the same instant (`SensoryOccurrence`: instant and, for a request, its handle).
+- Published output survives bounded advancement within its instant.
 - Disposing the batch drops it whether the acquisition committed, was rejected or failed. There is no implicit retry.
-- Published output of the same instant is not overwritten (`Begin` reports it is not open); output of an earlier instant that nobody took is expired.
+- While output of the same instant is published or taken, the producer is rejected (`perception.pending`) without running its body. Output of an earlier instant has expired and the next evaluation replaces it, also a batch that was never disposed.
+
+**Handles own one generation.** Every evaluation starts a new one. A batch is read by `Count`, indexer and `foreach`, which copy items out and check ownership, so no view of the reused storage is handed out. Copies of a batch are the same batch: once one is disposed, or the buffer has moved on, `Found` is false, `Count` is 0, the indexer fails with `perception.closed` and disposal does nothing. A fill cannot leave its evaluation body (the compiler enforces that), and is checked against its generation all the same.
 
 A buffer is used where both halves run at one instant. A purely transient consumer, such as a zombie that only updates its own target, writes its own component and needs neither buffer nor knowledge.
 
@@ -119,7 +126,7 @@ Static content, one visual placement per square metre and one physical contribut
 | Candidate capacity of 10,000 area queries | 32 | 32 |
 | Allocated by 20,000 warmed queries | 304 B | 304 B |
 
-BenchmarkDotNet short job: one 8 s walk of the composition 116 ms, 1,000 composed sight lines 0.83 ms, no allocation reported for either.
+BenchmarkDotNet short job: one 8 s walk of the composition 115 ms, 1,000 composed sight lines 0.82 ms, no allocation reported for either. The walk includes 72 evaluations handed over through buffers to 24 acquiring operations.
 
 ## Limitations
 
