@@ -10,7 +10,12 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Simulation core](greenfield/simulation.md): authority, access, atomicity and observation contracts for `engine/` work only.
 - [Temporal execution](greenfield/temporal-execution.md): time, scheduling, ordering, advancement and fault contracts for `engine/` work only.
 - [Physical scene](greenfield/spatial.md): coordinates, geometry, spatial query, placement and import contracts for `engine/` work only.
+- [Resolved terrain content](greenfield/terrain-content.md): exchange v1, planar terrain semantics and static sprite selection for `engine/` work only.
 - [Capability composition](greenfield/capability-composition.md): typed definitions, composed gameplay operations, quantities, lifecycle and capability discovery for `engine/` work only.
+- [Activity execution](greenfield/activity-execution.md): activity graphs, continuation, waits, lifecycle, cleanup, recovery and execution groups for `engine/` work only.
+- [Needs and motivational state](greenfield/needs.md): definitions, progression, satisfaction, temporary conditions, estimates and prediction for `engine/` work only.
+- [Relationship storage](greenfield/relationships.md): directed pairs, endpoint lifecycle, whole-store access, transactions and relationship evidence for `engine/` work only.
+- [Knowledge and perception](greenfield/knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content and observation hand over for `engine/` work only.
 
 ## Current spec documents
 

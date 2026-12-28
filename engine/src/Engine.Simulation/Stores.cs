@@ -41,8 +41,11 @@ public abstract class Store
 
     internal abstract bool HasMembership { get; }
 
-    /// <summary>Indexed stores are written only under a claim covering every key.</summary>
-    internal virtual bool IsIndexed => false;
+    /// <summary>Indexed stores and derived-state inputs are written only under a claim covering every key.</summary>
+    internal virtual bool IsIndexed => Participants.Length != 0;
+
+    /// <summary>Replaced, never mutated, and only under exclusive access.</summary>
+    internal CommitParticipant[] Participants { get; set; } = [];
 
     internal virtual bool AllowsStructure => HasMembership;
 
@@ -65,6 +68,9 @@ public abstract class Store
     public override string ToString() => Name;
 
     internal abstract Journal CreateJournal();
+
+    /// <summary>Whether destroying an entity can change this store.</summary>
+    internal virtual bool FollowsEntities => HasMembership;
 
     /// <summary>Drops the entity's membership as part of its destruction.</summary>
     internal virtual void RemoveFor(Frame frame, EntityId id)
@@ -93,7 +99,7 @@ public abstract class Store<T> : Store
     /// <summary>Set at registration only, by engine stores with derived state.</summary>
     internal IStoreIndex<T>? Index { get; set; }
 
-    internal override bool IsIndexed => Index is not null;
+    internal override bool IsIndexed => Index is not null || Participants.Length != 0;
 
     /// <summary>Adds an invariant. Existing values must already satisfy it.</summary>
     public void Require(string reason, Invariant<T> invariant)
@@ -180,8 +186,8 @@ public abstract class Store<T> : Store
             return WriteStatus.Staged;
         }
 
-        // An index is maintained at the commit boundary of atomic scopes, so an immediate write is one.
-        if (Index is not null)
+        // Derived state is maintained at the commit boundary of atomic scopes, so an immediate write is one.
+        if (IsIndexed)
         {
             var commit = frame.Atomic((Store: this, Frame: frame, Slot: slot, Key: key, Value: value), static (_, s) =>
             {
@@ -273,6 +279,13 @@ public abstract class Store<T> : Store
     internal void Emit(List<MutationRecord> into, Frame frame, MutationKind kind, int key, EntityId subject, long revision, in T before, in T after)
     {
         var record = new MutationRecord(frame, kind, this, key, subject, revision);
+        EmitFields(into, in record, in before, in after);
+    }
+
+    /// <summary>One record per observed field that the record's kind reports; one for a value without fields.</summary>
+    internal void EmitFields(List<MutationRecord> into, in MutationRecord record, in T before, in T after)
+    {
+        var kind = record.Kind;
         if (Leaves.Length == 0)
         {
             into.Add(record);
@@ -287,10 +300,10 @@ public abstract class Store<T> : Store
                 continue;
             }
 
-            var old = kind is MutationKind.ComponentAdded or MutationKind.RequestScheduled
+            var old = kind is MutationKind.ComponentAdded or MutationKind.RequestScheduled or MutationKind.RelationshipAdded
                 ? default
                 : FieldValue.Read(in before, field.Offset, field.Size);
-            var now = kind is MutationKind.ComponentRemoved or MutationKind.RequestCancelled
+            var now = kind is MutationKind.ComponentRemoved or MutationKind.RequestCancelled or MutationKind.RelationshipRemoved
                 ? default
                 : FieldValue.Read(in after, field.Offset, field.Size);
             if (kind is MutationKind.Changed or MutationKind.RequestRescheduled && old.Low == now.Low && old.High == now.High)

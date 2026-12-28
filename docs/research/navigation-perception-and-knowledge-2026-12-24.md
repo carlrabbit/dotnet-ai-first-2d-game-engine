@@ -1,5 +1,14 @@
 # Navigation, spatial fields, perception and knowledge — 2026-12-24
 
+## Owner decision — 2026-12-27: planar geography and model elevation
+
+Geography is a flat X/Z plane. Geographic elevation, slope and seam constraints are authoring inputs only; resolved terrain is registered model placements plus authored material regions, binary navigation restrictions and explicit connections. Model Y remains meaningful for placement and rendering, including floors, bridges and tunnels. Navigation is planar within an applicable context; distinct contexts may share X/Z, and connections express traversal without geometric slope inference. Context identity and traversal implementation belong to the navigation milestone. No runtime terrain heightfield, elevation/slope lookup, support-surface reconstruction or elevation-banded obstruction maps. Earlier conflicting terrain elevation/support proposals below are superseded; general model placement elevation remains unchanged.
+
+
+## Owner decision — 2026-12-27: horde capability boundary
+
+Horde simulation is a dedicated game-authored capability system, not an engine navigation mode. It owns collective behavior, population accounting, spatial distribution and transfer between aggregate and individual representations. Different portions may use different simulation fidelities simultaneously; presentation fidelity is independent. Count and representative position, polygonal density and procedural crowd presentation are candidate representations, not mandated algorithms. Navigation queries are independent of actor entity representation. No horde-specific routing, flow fields, crowd rendering or statistical fidelity implementation is required by M064. Individual movement remains reusable.
+
 ## Status
 
 Owner-agreed conceptual direction for Zombie survival and Farm-Punk. Extends [physical scene inputs](physical-scene-instances-2026-12-19.md), [capability composition](capability-oriented-gameplay-composition-2026-12-20.md), [autonomous decisions](autonomous-decision-making-2026-12-20.md) and [projectability](gameplay-projectability-and-needs-2026-12-20.md). Research only; existing implementation authority unchanged.

@@ -152,40 +152,16 @@ public sealed class PhysicalScene
         ArgumentNullException.ThrowIfNull(camera);
         var bodies = new List<(EntityId Id, SpatialBody Body)>();
         World.Execute(_detach, bodies);
-        var overhead = camera.ElevationDegrees == 90;
         return
         [
             .. bodies.Select(item =>
             {
                 var (id, body) = item;
                 var package = _visuals[(body.Definition.Value, body.State)];
-                var position = new Vector3(
-                    (float)(((long)body.Position.X - origin.X) / 100.0),
-                    (float)(((long)body.Position.Y - origin.Y) / 100.0),
-                    (float)(((long)body.Position.Z - origin.Z) / 100.0));
-                var sprite = new SpriteInstance(id.ToString(), package, position);
-                return overhead
-                    ? sprite with { YawDegrees = body.Yaw.Degrees }
-                    : sprite with { Direction = NearestDirection(package, camera.AzimuthDegrees - body.Yaw.Degrees) };
+                var position = TerrainScene.Metres(body.Position, origin);
+                return ViewFacing.Sprite(id.ToString(), package, position, body.Yaw, camera);
             }),
         ];
-    }
-
-    /// <summary>Seeing an object turned by yaw equals seeing it unturned from azimuth camera - yaw.</summary>
-    private static int NearestDirection(SpritePackage package, float azimuth)
-    {
-        var best = 0;
-        for (var i = 1; i < package.Directions.Count; i++)
-        {
-            if (Distance(package.Directions[i].AzimuthDegrees, azimuth) < Distance(package.Directions[best].AzimuthDegrees, azimuth))
-            {
-                best = i;
-            }
-        }
-
-        return best;
-
-        static float Distance(float a, float b) => MathF.Abs(MathF.IEEERemainder(a - b, 360));
     }
 
     /// <summary>The viewer's <c>yard-overhead</c> and <c>yard-oblique</c> scenes.</summary>

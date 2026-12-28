@@ -54,7 +54,7 @@ public sealed class SpatialResults(int capacity = 16)
 /// Spatial queries over one store under a claim covering the whole store. Inside an atomic scope they see
 /// the scope's own creations, moves and removals; other executions only ever see committed bodies.
 /// </summary>
-public readonly ref struct SpatialReader
+public readonly ref partial struct SpatialReader
 {
     /// <summary>Category mask that matches every body, including one without categories.</summary>
     public const uint AllCategories = uint.MaxValue;

@@ -68,6 +68,22 @@ public readonly ref struct SimContext
         where TAddress : unmanaged
         where T : unmanaged => new(_frame, store, _frame.Claimed(store, true));
 
+    /// <summary>Lookup and adjacency of a relationship store. Needs a claim on the whole store.</summary>
+    public RelationshipReader<TSource, TTarget, TValue> Read<TSource, TTarget, TValue>(RelationshipStore<TSource, TTarget, TValue> store)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget>
+        where TValue : unmanaged
+    {
+        _frame.Claimed(store, false);
+        return new(_frame, store);
+    }
+
+    /// <summary>Changes a relationship store: values under a write claim, membership under a structure claim.</summary>
+    public RelationshipWriter<TSource, TTarget, TValue> Write<TSource, TTarget, TValue>(RelationshipStore<TSource, TTarget, TValue> store)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget>
+        where TValue : unmanaged => new(_frame, store, _frame.Claimed(store, true));
+
     /// <summary>
     /// Spatial queries over an indexed store. Needs read or write access to the whole store.
     /// </summary>
@@ -227,7 +243,7 @@ public readonly ref struct ComponentWriter<T>
     {
         ArgumentNullException.ThrowIfNull(body);
         var changed = 0;
-        var chunk = !_frame.InAtomic && _store.Index is null && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
+        var chunk = !_frame.InAtomic && !_store.IsIndexed && _store.Observers.Length != 0 ? _frame.ChunkFor(_store) : null;
         try
         {
             var members = new EntityEnumerator<T>(_frame, _store, _access.Written);

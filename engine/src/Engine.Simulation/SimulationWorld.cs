@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Engine.Simulation;
@@ -67,7 +68,10 @@ public sealed class SimulationWorld
 
     internal EntityTable Entities { get; }
 
-    internal Store[] ComponentStores { get; private set; } = [];
+    /// <summary>Stores that entity destruction can change.</summary>
+    internal Store[] EntityStores { get; private set; } = [];
+
+    internal CommitParticipant[] Participants { get; private set; } = [];
 
     internal MutationSubscription[] LifecycleObservers { get; private set; } = [];
 
@@ -92,6 +96,37 @@ public sealed class SimulationWorld
         ArgumentNullException.ThrowIfNull(layout);
         return Register(name, id => new DenseStore<TAddress, T>(this, id, name, layout, in initial));
     }
+
+    /// <summary>Attaches derived state to the commit boundary of its input stores, for the life of the world.</summary>
+    internal void Participate(CommitParticipant participant) => Quiescent(() =>
+    {
+        foreach (var input in participant.Inputs)
+        {
+            if (input.World != this || !input.HasMembership)
+            {
+                throw new SimulationException("world.mismatch", $"'{input.Name}' is not a component store of this world.");
+            }
+        }
+
+        foreach (var input in participant.Inputs)
+        {
+            input.Participants = [.. input.Participants, participant];
+        }
+
+        Participants = [.. Participants, participant];
+    });
+
+    /// <summary>
+    /// A store of sparse directed associations, at most one value per pair. An <see cref="EntityId"/> endpoint
+    /// is <see cref="EndpointPolicy.Live"/> or <see cref="EndpointPolicy.Historical"/>, any other one
+    /// <see cref="EndpointPolicy.Domain"/>.
+    /// </summary>
+    public RelationshipStore<TSource, TTarget, TValue> RegisterRelationship<TSource, TTarget, TValue>(
+        string name, EndpointPolicy source, EndpointPolicy target)
+        where TSource : unmanaged, IEquatable<TSource>
+        where TTarget : unmanaged, IEquatable<TTarget>
+        where TValue : unmanaged =>
+        Register(name, id => new RelationshipStore<TSource, TTarget, TValue>(this, id, name, source, target));
 
     /// <summary>
     /// Makes a coordinator the only clock authority of this world, for good. Configure it before gameplay:
@@ -291,13 +326,17 @@ public sealed class SimulationWorld
 
     internal TResult RunAdmitted<TArgs, TResult>(Frame frame, Operation<TArgs, TResult> operation, TArgs args)
     {
+        var succeeded = false;
         try
         {
             using var boundary = Enter(isCallback: false);
-            return operation.Invoke(new SimContext(frame), args);
+            var result = operation.Invoke(new SimContext(frame), args);
+            succeeded = !Refused(ref result);
+            return result;
         }
         finally
         {
+            frame.SettleHandoffs(succeeded);
             Complete(frame);
         }
     }
@@ -305,6 +344,7 @@ public sealed class SimulationWorld
     /// <summary>A request handler: the same boundary, plus the outcome of the request as evidence.</summary>
     internal CommitResult RunRequest<TArgs>(Frame frame, Operation<TArgs, CommitResult> operation, TArgs args, Store queue, RequestHandle request)
     {
+        var succeeded = false;
         try
         {
             using var boundary = Enter(isCallback: false);
@@ -328,10 +368,12 @@ public sealed class SimulationWorld
                 request,
                 result.CommitId,
                 result.Reason);
+            succeeded = !rejected;
             return result;
         }
         finally
         {
+            frame.SettleHandoffs(succeeded);
             Complete(frame);
         }
     }
@@ -483,9 +525,9 @@ public sealed class SimulationWorld
 
             store = create(_stores.Count);
             _stores.Add(store);
-            if (store.HasMembership)
+            if (store.FollowsEntities)
             {
-                ComponentStores = [.. ComponentStores, store];
+                EntityStores = [.. EntityStores, store];
             }
 
             Wire();
@@ -513,6 +555,9 @@ public sealed class SimulationWorld
             throw new SimulationException("operation.reentrant", "Operations and observers cannot schedule or administer the world. Compose with Invoke, or follow up after the boundary.");
         }
     }
+
+    private static bool Refused<TResult>(ref TResult result) =>
+        typeof(TResult) == typeof(CommitResult) && Unsafe.As<TResult, CommitResult>(ref result).Status == CommitStatus.Rejected;
 
     private static SimulationException CoordinatedOnly() =>
         new("time.coordinated", "A coordinator owns the clock of this world; execute through it.");

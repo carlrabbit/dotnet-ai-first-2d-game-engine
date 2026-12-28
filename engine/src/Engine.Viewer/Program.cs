@@ -15,6 +15,8 @@ const string Usage = """
       capture --scene NAME --out DIR [--frames N]    offscreen, no window
       window  --scene NAME [--frames N] [--out DIR]  interactive window
                                                NAME: overhead oblique rain smoke yard-overhead yard-oblique
+                                                     terrain-overhead terrain-oblique
+                                                     navigation-overhead navigation-oblique
       present-check [--out FILE]                 on-screen color of a mixed frame
       input-smoke --out FILE                     native window-message input check
       audio-smoke [--out FILE]                   default playback device check
@@ -103,7 +105,11 @@ int Render(bool interactive)
     var packages = Option("--packages", string.Empty);
     var scene = name.StartsWith("yard", StringComparison.Ordinal)
         ? PhysicalScene.Demo(name, packages.Length > 0 ? packages : PhysicalScene.FindFixtures())
-        : DemoScenes.Load(name, packages.Length > 0 ? packages : DemoScenes.FindPackages());
+        : name.StartsWith("navigation", StringComparison.Ordinal)
+            ? NavigationDemo.Demo(name, packages.Length > 0 ? packages : TerrainDemo.FindFixtures())
+            : name.StartsWith("terrain", StringComparison.Ordinal)
+            ? TerrainDemo.Demo(name, packages.Length > 0 ? packages : TerrainDemo.FindFixtures())
+            : DemoScenes.Load(name, packages.Length > 0 ? packages : DemoScenes.FindPackages());
     var output = options.GetValueOrDefault("--out");
     var frames = Number("--frames", interactive ? 0 : 1);
     if (!interactive && (output is null || frames <= 0))
@@ -174,7 +180,7 @@ int Render(bool interactive)
         var animation = interactive ? (int)(clock.Elapsed.TotalSeconds * 8) % scene.Frames : rendered % scene.Frames;
         var clear = new Vector4(0.08f, 0.09f, 0.11f, 1);
         FrameStats stats;
-        if (rain is null && smoke is null)
+        if (rain is null && smoke is null && scene.Field is null)
         {
             stats = renderer.Render(target, scene.Instances(animation), camera, clear, window);
         }
@@ -185,6 +191,7 @@ int Render(bool interactive)
             rain?.Update(DemoScenes.RainDrops, now, (float)Math.Min(0.1, now - simulated));
             simulated = now;
             frame.Begin(camera, target.Width, target.Height);
+            scene.Field?.AddTo(frame);
             foreach (var instance in scene.Instances(animation))
             {
                 frame.Add(instance);

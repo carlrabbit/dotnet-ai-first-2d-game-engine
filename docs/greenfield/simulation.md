@@ -28,6 +28,8 @@ A `SimulationWorld` is one logical authority. It owns entity identities and a se
 
 A component store of `SpatialBody` registered with `RegisterSpatial` also maintains a spatial index and requires whole-store claims for writes; see [physical scene](spatial.md).
 
+Sparse directed associations between typed endpoints live in `RelationshipStore<TSource, TTarget, TValue>`; its contract, including its filters and endpoint lifecycle, is [relationship storage](relationships.md) (M066).
+
 Scheduled requests live in a third store kind, `RequestQueue<TArgs>`. Semantic time, clock authority, periodic systems and scheduled execution are in [temporal execution](temporal-execution.md) (M058). The examples below use a standalone world, whose callers supply stamps.
 
 Everything that reads or writes state runs as an execution admitted by the world. There are no writable references to storage: values are `unmanaged` and move by copy, and the bulk update body edits a copy.
@@ -157,6 +159,8 @@ Outside an atomic scope each changed write is its own commit and stays factual e
 - A net effect of nothing is `NoChange` with commit id 0. A→B→A inside a scope reports nothing; across commits it reports two transitions.
 
 `Add`, `Remove`, `CreateEntity` and `DestroyEntity` outside a scope each form an atomic commit of their own. `Setup` is one atomic scope and throws `setup.rejected` if an invariant refuses it. `Require` adds an invariant between executions and refuses one that existing values already violate.
+
+A store that feeds a derived structure with cross store invalidation (today [navigation](navigation.md#committed-updates)) is journaled on every write, takes no deferred bulk path, and admits a writer only with whole store claims on the other inputs.
 
 `Update` visits the claimed write ranges. A body exception or invariant violation stops the pass with earlier writes committed, unless an atomic scope surrounds it.
 

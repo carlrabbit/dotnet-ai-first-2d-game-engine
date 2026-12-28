@@ -11,6 +11,16 @@ using Engine.Simulation.Benchmarks;
 //   representative --filter '*Temporal*' --job short   one BenchmarkDotNet case per temporal shape
 //   capability-temporal                       warmed composed gameplay allocation and retention evidence
 //   --filter '*Capability*' --job short        definition lookup and composed restock
+//   activity-temporal                         warmed activity allocation and retention evidence
+//   --filter '*Activity*' --job short          activity step and branch progression
+//   navigation [--island] [--sensitivity] [--out file.json] query, rebuild, demand and movement workloads
+//   --filter '*Navigation*' --job short        warmed route, reachability and movement batch
+//   need-temporal [--window N]                 warmed needs allocation and retention evidence
+//   --filter '*NeedOperation*' --job short     need evaluation and composed meal
+//   relationships [--out file.json]           warmed sparse relationship allocation and retention evidence
+//   --filter '*Relationship*' --job short     pair lookup, update, replacement and hub traversal
+//   perception [--out file.json]              perception counts, retention, static content and warmed allocation
+//   --filter '*PerceptionBenchmarks*' --job short   one sensory period and composed sight lines
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -19,6 +29,11 @@ if (args.Length > 0 && args[0] == "sustained")
 if (args.Length > 0 && args[0] == "spatial")
 {
     return SpatialCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "navigation")
+{
+    return NavigationCharacterization.Run(args[1..]);
 }
 
 if (args.Length > 0 && args[0] == "temporal")
@@ -34,6 +49,26 @@ if (args.Length > 0 && args[0] == "temporal-scaling")
 if (args.Length > 0 && args[0] == "capability-temporal")
 {
     return CapabilityTemporal.Run();
+}
+
+if (args.Length > 0 && args[0] == "activity-temporal")
+{
+    return ActivityTemporal.Run();
+}
+
+if (args.Length > 0 && args[0] == "need-temporal")
+{
+    return NeedTemporal.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "relationships")
+{
+    return RelationshipCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "perception")
+{
+    return PerceptionCharacterization.Run(args[1..]);
 }
 
 var representative = args.Length > 0 && args[0] == "representative";
