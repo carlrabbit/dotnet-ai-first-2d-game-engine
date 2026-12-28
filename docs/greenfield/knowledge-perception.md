@@ -112,7 +112,7 @@ A buffer is used where both halves run at one instant. A purely transient consum
 
 ## Measurements
 
-Recorded 2026-12-27 on an Intel Core i7-8650U, Windows 11 build 26300, .NET 10.0.15, Release. One shared machine; times are diagnostic.
+Recorded 2026-12-27–28 on an Intel Core i7-8650U, Windows 11 build 26300, .NET 10.0.15, Release. One shared machine; times are diagnostic.
 
 Reference composition: 500 clones reading one settlement collection fed by 8 scouts over 40 facilities, 100 survivors looking every 500 ms in 4 cohorts, 200 zombies every 200 ms in 4 staggered cohorts, 320 static placements. 40 simulated seconds after warmup:
 
@@ -141,7 +141,7 @@ Static content, one visual placement per square metre and one physical contribut
 | Candidate capacity of 10,000 area queries | 32 | 32 |
 | Allocated by 20,000 warmed queries | 304 B | 304 B |
 
-BenchmarkDotNet short job: one 8 s walk of the composition 130 ms, 1,000 composed sight lines 0.98 ms, no allocation reported for either. The walk includes 72 evaluations handed over through buffers to 24 acquiring operations.
+C02 BenchmarkDotNet short job (not rerun for localized C03): one 8 s walk of the composition 130 ms, 1,000 composed sight lines 0.98 ms, no allocation reported for either. The walk includes 72 evaluations handed over through buffers to 24 acquiring operations.
 
 ## Limitations
 
