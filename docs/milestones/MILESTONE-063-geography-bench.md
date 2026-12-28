@@ -86,6 +86,10 @@ Reference GeoTIFF decoded to typed arrays, GeoJSON and attribute tables; authore
 
 Select JSTS (investigated 2.12.1, EDL-1.0 or EPL-1.0) for planar topology behind narrow typed domain primitives, not direct author dependency. Retain geotiff, proj4, @resvg/resvg-js and built-in bun:sqlite as needed; PDF tooling remains acquisition-only, Turf exploratory only unless separately justified. Pin actual dependencies and verify licenses, Bun/TS execution and representative atlas geometry during implementation. Metric buffer, union/intersection/difference, holes, disconnected regions, invalid topology and centimetre quantization require durable tests. Validate before and after quantization using actual engine consumer; report invalid or changed topology, no silent repair; explicit snapping/simplification allowed. No runtime elevation authority. M063 remains draft.
 
+## Accepted authoring vocabulary direction — 2026-12-28
+
+Typed textual TypeScript vocabulary for reference declarations, geography, spatial/semantic selection, explicit modifications, composition and presentation. Discoverable atlas/layer/attribute metadata and local archive resolver. Inspectable selections with defined unknown semantics, measurement, visualization and explicit conversion to authored regions. Explicit elevation adjustments, flattening, grading, smoothing and layer assignment/replacement; report unsatisfied requirements. Ordinary TypeScript procedural composition using reusable placement, alignment, attachment, repetition, distribution, footprint and overlap primitives. Hard requirements, preferences and protected content are distinct; no mandatory global constraint solver. First-class reproducible thematic maps for reference, design and composition inspection. Discover/describe/inspect/sample/measure/preview/validate/materialize/produce are candidate operations, not fixed CLI signatures. Exact API remains planning work. Materialization authority, stable identities, explicit regeneration and targeted production are next design topics. No implementation authorization.
+
 ## Exchange contract snapshot
 
 # Resolved terrain content — exchange v1
