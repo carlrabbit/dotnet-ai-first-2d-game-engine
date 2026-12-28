@@ -28,6 +28,7 @@ This document indexes planned and completed implementation milestones.
 | M064 | [Navigation and movement](milestones/MILESTONE-064-navigation-and-movement.md) | Complete |
 | M065 | [Needs and motivational state](milestones/MILESTONE-065-needs.md) | Complete |
 | M066 | [Generic sparse relationship storage](milestones/MILESTONE-066-relationship-storage.md) | Complete |
+| M067 | [Knowledge and perception](milestones/MILESTONE-067-knowledge-and-perception.md) | Complete |
 
 ## Current milestone documents
 

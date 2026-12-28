@@ -12,6 +12,7 @@
     <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/CapabilityWorkload.cs" Link="CapabilityWorkload.cs" />
     <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/ActivityWorkload.cs" Link="ActivityWorkload.cs" />
     <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/NeedWorkload.cs" Link="NeedWorkload.cs" />
+    <Compile Include="../../benchmarks/Engine.Simulation.Benchmarks/PerceptionWorkload.cs" Link="PerceptionWorkload.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Engine.Gameplay.Examples/Engine.Gameplay.Examples.csproj" />

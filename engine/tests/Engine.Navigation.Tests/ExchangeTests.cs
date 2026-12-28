@@ -57,6 +57,17 @@ public class ExchangeTests
     }
 
     [Test]
+    public async Task Version_three_keeps_the_navigation_facts_of_version_two()
+    {
+        var manifest = new Manifest().Domain("land", "ground", Shell, Manifest.Box(100, 100, 200, 200));
+        var two = manifest.Load();
+        var three = manifest.Load(3);
+        await Assert.That(three.Version).IsEqualTo(3);
+        await Assert.That(three.NavigationDomains.Single().Polygons[0].Outer.SequenceEqual(two.NavigationDomains.Single().Polygons[0].Outer)).IsTrue();
+        await Assert.That(three.NavigationDomains.Single().Polygons[0].Holes[0].SequenceEqual(two.NavigationDomains.Single().Polygons[0].Holes[0])).IsTrue();
+    }
+
+    [Test]
     public async Task Version_one_keeps_its_facts_and_offers_no_walkability()
     {
         var manifest = new Manifest().Material("road", 0, 0, 1000, 100).Domain("land", "ground", Shell);

@@ -15,6 +15,7 @@ This document indexes structural design documents for the engine.
 - [Activity execution](greenfield/activity-execution.md): character-bound work as records of the world, progressed through typed request queues and existing operations.
 - [Needs and motivational state](greenfield/needs.md): authored needs as typed sparse state, calculated from semantic time and satisfied by ordinary operations.
 - [Relationship storage](greenfield/relationships.md): sparse typed associations as one more store of the simulation core.
+- [Knowledge and perception](greenfield/knowledge-perception.md): knowledge as relationships, sensing over the spatial index and static content, evaluation apart from acquisition.
 
 ## Current architecture documents
 

@@ -15,6 +15,7 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Activity execution](greenfield/activity-execution.md): activity graphs, continuation, waits, lifecycle, cleanup, recovery and execution groups for `engine/` work only.
 - [Needs and motivational state](greenfield/needs.md): definitions, progression, satisfaction, temporary conditions, estimates and prediction for `engine/` work only.
 - [Relationship storage](greenfield/relationships.md): directed pairs, endpoint lifecycle, whole-store access, transactions and relationship evidence for `engine/` work only.
+- [Knowledge and perception](greenfield/knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content and observation hand over for `engine/` work only.
 
 ## Current spec documents
 

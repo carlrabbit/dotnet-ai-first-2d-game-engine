@@ -36,7 +36,7 @@ public readonly record struct TerrainEndpoint(TerrainContextId Context, WorldPos
 public readonly record struct TerrainConnection(string Id, TerrainEndpoint From, TerrainEndpoint To, bool Bidirectional);
 
 /// <summary>
-/// Resolved terrain composition, exchange v1 and v2: immutable definitions, static placements, planar
+/// Resolved terrain composition, exchange v1 to v3: immutable definitions, static placements, planar
 /// semantics. It is content, not simulation state; nothing here changes after <see cref="Load"/>, and
 /// there is no terrain height, slope, support or path. Loading is all or nothing.
 /// </summary>

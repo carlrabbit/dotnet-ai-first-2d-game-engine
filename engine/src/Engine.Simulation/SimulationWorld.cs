@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Engine.Simulation;
@@ -325,13 +326,17 @@ public sealed class SimulationWorld
 
     internal TResult RunAdmitted<TArgs, TResult>(Frame frame, Operation<TArgs, TResult> operation, TArgs args)
     {
+        var succeeded = false;
         try
         {
             using var boundary = Enter(isCallback: false);
-            return operation.Invoke(new SimContext(frame), args);
+            var result = operation.Invoke(new SimContext(frame), args);
+            succeeded = !Refused(ref result);
+            return result;
         }
         finally
         {
+            frame.SettleHandoffs(succeeded);
             Complete(frame);
         }
     }
@@ -339,6 +344,7 @@ public sealed class SimulationWorld
     /// <summary>A request handler: the same boundary, plus the outcome of the request as evidence.</summary>
     internal CommitResult RunRequest<TArgs>(Frame frame, Operation<TArgs, CommitResult> operation, TArgs args, Store queue, RequestHandle request)
     {
+        var succeeded = false;
         try
         {
             using var boundary = Enter(isCallback: false);
@@ -362,10 +368,12 @@ public sealed class SimulationWorld
                 request,
                 result.CommitId,
                 result.Reason);
+            succeeded = !rejected;
             return result;
         }
         finally
         {
+            frame.SettleHandoffs(succeeded);
             Complete(frame);
         }
     }
@@ -547,6 +555,9 @@ public sealed class SimulationWorld
             throw new SimulationException("operation.reentrant", "Operations and observers cannot schedule or administer the world. Compose with Invoke, or follow up after the boundary.");
         }
     }
+
+    private static bool Refused<TResult>(ref TResult result) =>
+        typeof(TResult) == typeof(CommitResult) && Unsafe.As<TResult, CommitResult>(ref result).Status == CommitStatus.Rejected;
 
     private static SimulationException CoordinatedOnly() =>
         new("time.coordinated", "A coordinator owns the clock of this world; execute through it.");

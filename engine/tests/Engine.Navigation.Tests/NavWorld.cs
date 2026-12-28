@@ -66,17 +66,27 @@ internal sealed class Manifest
         return this;
     }
 
-    public string Json(int version = 2) => JsonSerializer.Serialize(new Dictionary<string, object>
+    public string Json(int version = 2)
     {
-        ["schemaVersion"] = version,
-        ["definitions"] = Array.Empty<object>(),
-        ["placements"] = Array.Empty<object>(),
-        ["contexts"] = _contexts,
-        ["materials"] = _materials,
-        ["restrictions"] = _restrictions,
-        ["connections"] = _connections,
-        ["navigationDomains"] = _domains,
-    });
+        var manifest = new Dictionary<string, object>
+        {
+            ["schemaVersion"] = version,
+            ["definitions"] = Array.Empty<object>(),
+            ["placements"] = Array.Empty<object>(),
+            ["contexts"] = _contexts,
+            ["materials"] = _materials,
+            ["restrictions"] = _restrictions,
+            ["connections"] = _connections,
+            ["navigationDomains"] = _domains,
+        };
+        if (version >= TerrainContent.PhysicalSchemaVersion)
+        {
+            manifest["physicalDefinitions"] = Array.Empty<object>();
+            manifest["physicalPlacements"] = Array.Empty<object>();
+        }
+
+        return JsonSerializer.Serialize(manifest);
+    }
 
     public TerrainContent Load(int version = 2) => Load(Json(version));
 

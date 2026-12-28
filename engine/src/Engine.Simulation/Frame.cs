@@ -2,6 +2,16 @@ using System.Runtime.InteropServices;
 
 namespace Engine.Simulation;
 
+/// <summary>
+/// Transient storage an execution holds until it ends: output others may see only if it succeeds, or output
+/// it took and must give back. Told once per hand-off, on the executing thread, while the execution's claims
+/// are still held, and must not throw.
+/// </summary>
+internal interface IExecutionHandoff
+{
+    void Settle(long ticket, bool succeeded);
+}
+
 /// <summary>Per execution state, pooled by the world so that sustained execution reuses its buffers.</summary>
 internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposable
 {
@@ -10,6 +20,7 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
     private readonly List<(bool Created, EntityId Id)> _lifecycle = [];
     private readonly HashSet<EntityId> _createdHere = [];
     private readonly List<CommitParticipant> _collected = [];
+    private readonly List<(IExecutionHandoff Target, long Ticket)> _handoffs = [];
     private EntityId _lastCreated;
     private Journal?[] _journals = [];
     private string? _nestedRejection;
@@ -45,6 +56,19 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         Access = access;
         Origin = origin;
         Stamp = stamp;
+    }
+
+    /// <summary>Settles the storage when this execution has ended; see <see cref="IExecutionHandoff"/>.</summary>
+    public void HandOff(IExecutionHandoff target, long ticket) => _handoffs.Add((target, ticket));
+
+    public void SettleHandoffs(bool succeeded)
+    {
+        foreach (var (target, ticket) in _handoffs)
+        {
+            target.Settle(ticket, succeeded);
+        }
+
+        _handoffs.Clear();
     }
 
     public void Granted()

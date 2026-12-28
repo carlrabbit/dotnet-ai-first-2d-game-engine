@@ -27,6 +27,17 @@ public sealed class TerrainSelectionTests
     }
 
     [Test]
+    public async Task AVersionThreeSceneIsViewedWithoutItsPhysicalContent()
+    {
+        // Unseen and physical-only placements have no visual package to load and add nothing to draw.
+        var scene = TerrainScene.Load(Path.Combine(TerrainDemo.FindFixtures(), "physical.json"), "top");
+
+        await Assert.That(scene.Content.Version).IsEqualTo(TerrainContent.PhysicalSchemaVersion);
+        await Assert.That(scene.Content.PhysicalPlacements.Count).IsGreaterThan(0);
+        await Assert.That(scene.Field.Count).IsEqualTo(scene.Content.Placements.Count);
+    }
+
+    [Test]
     [Arguments("missing")]
     [Arguments("assets/grass_top")]
     public async Task ASceneWithAnUnusableRequestedPackageIsNotCreated(string isoDirectory)

@@ -19,6 +19,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*NeedOperation*' --job short     need evaluation and composed meal
 //   relationships [--out file.json]           warmed sparse relationship allocation and retention evidence
 //   --filter '*Relationship*' --job short     pair lookup, update, replacement and hub traversal
+//   perception [--out file.json]              perception counts, retention, static content and warmed allocation
+//   --filter '*PerceptionBenchmarks*' --job short   one sensory period and composed sight lines
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -62,6 +64,11 @@ if (args.Length > 0 && args[0] == "need-temporal")
 if (args.Length > 0 && args[0] == "relationships")
 {
     return RelationshipCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "perception")
+{
+    return PerceptionCharacterization.Run(args[1..]);
 }
 
 var representative = args.Length > 0 && args[0] == "representative";

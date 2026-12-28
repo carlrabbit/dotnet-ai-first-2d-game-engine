@@ -31,9 +31,9 @@ public sealed partial class TerrainContent
 
     private static TerrainContent Read(JsonElement manifest, string root)
     {
-        if (!manifest.GetProperty("schemaVersion").TryGetInt32(out var version) || version is < SchemaVersion or > NavigationSchemaVersion)
+        if (!manifest.GetProperty("schemaVersion").TryGetInt32(out var version) || version is < SchemaVersion or > PhysicalSchemaVersion)
         {
-            throw Invalid($"only schemaVersion {SchemaVersion} and {NavigationSchemaVersion} are supported");
+            throw Invalid($"only schemaVersion {SchemaVersion} to {PhysicalSchemaVersion} are supported");
         }
 
         var definitionArray = Items(manifest, "definitions");
@@ -186,6 +186,8 @@ public sealed partial class TerrainContent
         // Version 1 declares no positive domains, and nothing is inferred from its other facts.
         var domains = version >= NavigationSchemaVersion ? ReadDomains(manifest, ContextOf) : [];
 
+        var (physicalDefinitions, physicalPlacements) = version >= PhysicalSchemaVersion ? ReadPhysical(manifest, root) : ([], []);
+
         var materials = new string[materialIds.Count];
         foreach (var (name, value) in materialIds)
         {
@@ -205,7 +207,11 @@ public sealed partial class TerrainContent
             version,
             domains,
             [.. materialRects.Select(r => r.Select(Public).ToArray())],
-            [.. restrictionRects.Select(r => r.Select(Public).ToArray())]);
+            [.. restrictionRects.Select(r => r.Select(Public).ToArray())])
+        {
+            PhysicalDefinitions = Array.AsReadOnly(physicalDefinitions),
+            PhysicalPlacements = Array.AsReadOnly(physicalPlacements),
+        };
     }
 
     private static TerrainRect Public(RegionRect r) => new(r.MinX, r.MinZ, r.MaxX, r.MaxZ, r.Value);
