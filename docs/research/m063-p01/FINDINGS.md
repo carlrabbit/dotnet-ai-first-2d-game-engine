@@ -141,6 +141,8 @@ Also not acquired: temperature, wind and evapotranspiration; power, water-supply
 - Reproduction: a second acquisition into an empty directory gave byte-identical results for all 57 checksummed downloads and layers (same day, same service editions).
 - **Licensing:** the state download page says its contents are public domain, without warranty. No layer acquired states its own redistribution terms, so **no raw vector or raster data is committed**. Attribution is preserved per layer in the lock file. USGS, NRCS, USFWS and Census material is US federal work. The 2020 agriculture layer asks for acknowledgement of Perroy & Collier (2021); cite Giambelluca et al. (2013) for rainfall and Price et al. (2012) for moisture zones. MEDB and county report text and charts are not committed; only stated facts appear here. The Community Plan is a county publication; no redistribution statement was checked, so neither the PDF nor its map images are committed. The Carbon Assessment layers carry a USGS, US Forest Service and University of Hawaiʻi credit and no stated redistribution terms.
 
+- **Source archive:** the acquired source editions are preserved in the owner's private Drive; contents, checksums and restore steps are in [ARCHIVE.md](ARCHIVE.md).
+
 ## 8. Candidate landscape locations and model requirements
 
 Measured circles are in [candidates.json](review/data/candidates.json). Model requirements are inferences from terrain and land-use evidence. Nothing was checked against imagery or the sprite catalogue, and no model was made.
