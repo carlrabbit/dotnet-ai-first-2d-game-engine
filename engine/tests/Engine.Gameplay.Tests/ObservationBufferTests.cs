@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Engine.Gameplay.Perception;
 using Engine.Simulation;
 
@@ -209,25 +210,263 @@ public sealed class ObservationBufferTests
         await Assert.That(relay.Total).IsEqualTo((Interval.Microseconds * 2) + 3);
     }
 
-    [Test]
-    public async Task ABatchLeftUndisposedDoesNotHoldTheBufferPastItsInstant()
-    {
-        var world = new SimulationWorld();
-        var buffer = new ObservationBuffer<int>();
-        var producer = buffer.DefineProducer<int>("eyes", AccessSet.None, (_, value, fill) =>
+    private static readonly ExecutionStamp Later = new(SimulationInstant.Zero + Interval);
+
+    /// <summary>A buffer of one value, filled by one operation.</summary>
+    private static Operation<int, CommitResult> Eyes(ObservationBuffer<int> buffer) =>
+        buffer.DefineProducer<int>("eyes", AccessSet.None, (_, value, fill) =>
         {
             fill.Add(value);
             return default;
         });
-        var leak = Operation.Define<int, int>("leak", AccessSet.None, (context, _) =>
-            buffer.Take(context, SensoryOccurrence.Of(context)).Count);
-        var later = new ExecutionStamp(SimulationInstant.Zero + Interval);
+
+    /// <summary>Takes this instant's batch, disposes it and returns its value, or -1.</summary>
+    private static Operation<int, int> Reading(ObservationBuffer<int> buffer) =>
+        Operation.Define<int, int>("read", AccessSet.None, (context, _) =>
+        {
+            using var batch = buffer.Take(context, SensoryOccurrence.Of(context));
+            return batch.Found ? batch[0] : -1;
+        });
+
+    /// <summary>A rendezvous, not a delay: the timeout only keeps a broken run from hanging.</summary>
+    private static void Meet(ManualResetEventSlim signal)
+    {
+        if (!signal.Wait(TimeSpan.FromSeconds(30)))
+        {
+            throw new TimeoutException("The other side never arrived.");
+        }
+    }
+
+    [Test]
+    public async Task ATakenBatchIsNotReclaimedByLaterTimeWhileItsExecutionRuns()
+    {
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        using var holding = new ManualResetEventSlim();
+        using var tried = new ManualResetEventSlim();
+        var seen = (Found: false, Count: 0, Value: 0);
+        var consume = Operation.Define<int, int>("slow", AccessSet.None, (context, _) =>
+        {
+            using var batch = buffer.Take(context, SensoryOccurrence.Of(context));
+            holding.Set();
+            Meet(tried);
+            seen = (batch.Found, batch.Count, batch[0]);
+            return 0;
+        });
 
         world.Execute(producer, 1);
-        await Assert.That(world.Execute(leak, 0)).IsEqualTo(1);
-        await Assert.That(world.Execute(producer, 2).Status).IsEqualTo(CommitStatus.Rejected);
-        await Assert.That(world.Execute(producer, 3, later).Status).IsEqualTo(CommitStatus.Committed);
-        await Assert.That(world.Execute(leak, 0, later)).IsEqualTo(1);
+        var consumer = Task.Factory.StartNew(() => world.Execute(consume, 0), TaskCreationOptions.LongRunning);
+        Meet(holding);
+
+        // Admitted beside the consumer, at a later instant.
+        var refused = world.Execute(producer, 2, Later).Status;
+        tried.Set();
+        await consumer;
+
+        await Assert.That(refused).IsEqualTo(CommitStatus.Rejected);
+        await Assert.That(seen).IsEqualTo((true, 1, 1));
+        await Assert.That((buffer.ExpiredBatches, buffer.RefusedFills)).IsEqualTo((0L, 1L));
+
+        // Released, the storage serves the next evaluation.
+        await Assert.That(world.Execute(producer, 3, Later).Status).IsEqualTo(CommitStatus.Committed);
+        await Assert.That(world.Execute(Reading(buffer), 0, Later)).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task CompetingConsumersGetABatchExactlyOnce()
+    {
+        const int Consumers = 4, Rounds = 50;
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        using var start = new Barrier(Consumers);
+        using var held = new Barrier(Consumers);
+        var taken = new ConcurrentQueue<int>();
+        var consume = Operation.Define<int, int>("race", AccessSet.None, (context, _) =>
+        {
+            start.SignalAndWait(TimeSpan.FromSeconds(30));
+            using var batch = buffer.Take(context, SensoryOccurrence.Of(context));
+            if (batch.Found)
+            {
+                taken.Enqueue(batch[0]);
+            }
+
+            // Nobody lets go before everybody has tried.
+            held.SignalAndWait(TimeSpan.FromSeconds(30));
+            return 0;
+        });
+
+        for (var round = 0; round < Rounds; round++)
+        {
+            var stamp = new ExecutionStamp(new SimulationInstant(round));
+            world.Execute(producer, round, stamp);
+            await Task.WhenAll(Enumerable.Range(0, Consumers)
+                .Select(_ => Task.Factory.StartNew(() => world.Execute(consume, 0, stamp), TaskCreationOptions.LongRunning)));
+        }
+
+        await Assert.That(taken).IsEquivalentTo(Enumerable.Range(0, Rounds));
+        await Assert.That(buffer.TakenBatches).IsEqualTo((long)Rounds);
+    }
+
+    [Test]
+    public async Task CompetingEvaluationsFillABufferOnceAndCountEveryRefusal()
+    {
+        const int Producers = 4;
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        using var release = new ManualResetEventSlim();
+        var refused = 0;
+        var producer = buffer.DefineProducer<int>("eyes", AccessSet.None, (_, value, fill) =>
+        {
+            fill.Add(value);
+            Meet(release);
+            return default;
+        });
+        var attempts = Enumerable.Range(0, Producers).Select(i => Task.Factory.StartNew(
+            () =>
+            {
+                if (world.Execute(producer, i).Status == CommitStatus.Rejected && Interlocked.Increment(ref refused) == Producers - 1)
+                {
+                    release.Set(); // The winner holds the buffer until all others have been turned away.
+                }
+            },
+            TaskCreationOptions.LongRunning)).ToArray();
+        await Task.WhenAll(attempts);
+
+        await Assert.That((buffer.PublishedBatches, buffer.RefusedFills)).IsEqualTo((1L, Producers - 1L));
+    }
+
+    [Test]
+    [Arguments(Spoil.None)]
+    [Arguments(Spoil.Throws)]
+    [Arguments(Spoil.Rejects)]
+    public async Task ABatchLeftUndisposedEndsWithItsExecution(Spoil spoil)
+    {
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        var held = 0;
+        var leak = Operation.Define<int, CommitResult>("leak", AccessSet.None, (context, _) =>
+        {
+            held = buffer.Take(context, SensoryOccurrence.Of(context)).Count;
+            return Apply(spoil);
+        });
+
+        world.Execute(producer, 1);
+        try
+        {
+            world.Execute(leak, 0);
+        }
+        catch (InvalidOperationException) when (spoil == Spoil.Throws)
+        {
+        }
+
+        await Assert.That((held, buffer.HasPending)).IsEqualTo((1, false));
+        await Assert.That(world.Execute(Reading(buffer), 0)).IsEqualTo(-1); // Dropped, not handed back.
+        await Assert.That(world.Execute(producer, 2).Status).IsEqualTo(CommitStatus.Committed);
+        await Assert.That(world.Execute(Reading(buffer), 0)).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task TheEndOfAnExecutionDoesNotTouchWhatReusedADisposedBatch()
+    {
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        var relook = Operation.Define<int, int>("relook", AccessSet.None, (context, _) =>
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                buffer.Take(context, SensoryOccurrence.Of(context)).Dispose();
+                producer.Invoke(context, 10 + i);
+                if (i < 2)
+                {
+                    // Still filling: a second evaluation in this execution is turned away.
+                    producer.Invoke(context, 99);
+                    return 0;
+                }
+            }
+
+            return 0;
+        });
+
+        world.Execute(producer, 1);
+        world.Execute(relook, 0);
+        await Assert.That((buffer.HasPending, buffer.RefusedFills)).IsEqualTo((true, 1L));
+        await Assert.That(world.Execute(Reading(buffer), 0)).IsEqualTo(10);
+    }
+
+    [Test]
+    public async Task ExecutionsThatReuseAPooledFrameDoNotSettleAnotherExecutionsOutput()
+    {
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        var breaks = Operation.Define<int, CommitResult>("breaks", AccessSet.None, (context, unused) =>
+        {
+            buffer.Take(context, SensoryOccurrence.Of(context));
+            throw new InvalidOperationException("mind broke");
+        });
+        var idle = Operation.Define<int, int>("idle", AccessSet.None, (_, value) => value);
+
+        world.Execute(producer, 1);
+        await Assert.That(() => world.Execute(breaks, 0)).Throws<InvalidOperationException>();
+        world.Execute(producer, 2);
+        world.Execute(idle, 0);
+        world.Execute(idle, 0);
+
+        await Assert.That((buffer.HasPending, buffer.PublishedBatches, buffer.DiscardedFills)).IsEqualTo((true, 2L, 0L));
+        await Assert.That(world.Execute(Reading(buffer), 0)).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task NothingIsEvaluatedInsideAnAtomicScopeThatMightBeRolledBack()
+    {
+        var world = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        var codes = new List<string>();
+        var parent = Operation.Define<int, CommitResult>("parent", AccessSet.None, (context, value) =>
+        {
+            // The scope would commit, but it caught the refusal of a step inside it.
+            var scope = context.Atomic(value, (inner, v) =>
+            {
+                try
+                {
+                    producer.Invoke(inner, v);
+                }
+                catch (SimulationException exception)
+                {
+                    codes.Add(exception.Code);
+                }
+
+                return Decision.Commit;
+            });
+            codes.Add($"{scope.Status}");
+            return default; // The execution succeeds all the same.
+        });
+        world.Execute(parent, 1);
+
+        await Assert.That(codes).IsEquivalentTo(new[] { "perception.scope", "Rejected" });
+        await Assert.That((buffer.HasPending, buffer.PublishedBatches)).IsEqualTo((false, 0L));
+    }
+
+    [Test]
+    public async Task ABufferServesOneWorld()
+    {
+        var home = new SimulationWorld();
+        var away = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var producer = Eyes(buffer);
+        var read = Reading(buffer);
+        home.Execute(producer, 1);
+
+        // Equal instants and occurrences of another world do not make the output its own.
+        await Assert.That(() => away.Execute(read, 0)).Throws<SimulationException>();
+        await Assert.That(() => away.Execute(producer, 2)).Throws<SimulationException>();
+        await Assert.That(home.Execute(read, 0)).IsEqualTo(1);
+        await Assert.That(() => away.Execute(producer, 3)).Throws<SimulationException>();
     }
 
     [Test]
@@ -453,7 +692,7 @@ public sealed class ObservationBufferTests
     [Test]
     public async Task SerialAndParallelFailuresLeaveTheSameObservations()
     {
-        static string Run(ExecutionMode mode)
+        static string Run(ExecutionMode mode, int budget = int.MaxValue)
         {
             var world = new SimulationWorld();
             var clock = world.Coordinate();
@@ -477,7 +716,8 @@ public sealed class ObservationBufferTests
                 {
                     foreach (var buffer in buffers)
                     {
-                        using var batch = buffer.Take(context, new SensoryOccurrence(tick.Due));
+                        // Left to the end of the execution to drop.
+                        var batch = buffer.Take(context, new SensoryOccurrence(tick.Due));
                         foreach (var item in batch)
                         {
                             taken.Add($"{item}");
@@ -489,9 +729,10 @@ public sealed class ObservationBufferTests
                 Interval, SimulationInstant.Zero, sources);
             var target = SimulationInstant.Zero + SimulationDuration.FromSeconds(1);
             var faults = 0;
-            while (clock.AdvanceTo(target, mode: mode).Status == AdvanceStatus.Faulted)
+            AdvanceStatus status;
+            while ((status = clock.AdvanceTo(target, budget, mode: mode).Status) != AdvanceStatus.Reached)
             {
-                faults += clock.Acknowledge().Work.Count;
+                faults += status == AdvanceStatus.Faulted ? clock.Acknowledge().Work.Count : 0;
             }
 
             return $"{faults} faults; {string.Join(",", taken)}";
@@ -500,6 +741,7 @@ public sealed class ObservationBufferTests
         var serial = Run(ExecutionMode.Serial);
         await Assert.That(serial).Contains("11 faults");
         await Assert.That(Run(ExecutionMode.Parallel)).IsEqualTo(serial);
+        await Assert.That(Run(ExecutionMode.Serial, budget: 1)).IsEqualTo(serial);
     }
 
     private static string Refused(ObservationBatch<long> batch)

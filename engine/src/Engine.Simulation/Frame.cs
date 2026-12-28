@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 namespace Engine.Simulation;
 
 /// <summary>
-/// Transient output prepared by an execution that others may see only if the execution succeeds. It is told
-/// once, on the executing thread, while the execution's claims are still held, and must not throw.
+/// Transient storage an execution holds until it ends: output others may see only if it succeeds, or output
+/// it took and must give back. Told once per hand-off, on the executing thread, while the execution's claims
+/// are still held, and must not throw.
 /// </summary>
 internal interface IExecutionHandoff
 {
@@ -57,7 +58,7 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         Stamp = stamp;
     }
 
-    /// <summary>Holds output back until this execution has ended; see <see cref="IExecutionHandoff"/>.</summary>
+    /// <summary>Settles the storage when this execution has ended; see <see cref="IExecutionHandoff"/>.</summary>
     public void HandOff(IExecutionHandoff target, long ticket) => _handoffs.Add((target, ticket));
 
     public void SettleHandoffs(bool succeeded)

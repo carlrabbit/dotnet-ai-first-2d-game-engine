@@ -82,18 +82,31 @@ Expensive evaluation and authoritative writing are separate operations. The eval
 
 `ObservationBuffer<T>` is the hand over, not state. Its lifecycle is enforced, not a convention of the body.
 
-**One producer.** `DefineProducer<TArgs>(name, access, body)` creates the only operation that can fill the buffer. A second definition fails with `perception.producer`, whatever its name; identity is the operation, never its name. The body receives a fill it can only `Add` to, and returns a `CommitResult`.
+**One producer, one world.** `DefineProducer<TArgs>(name, access, body)` creates the only operation that can fill the buffer. A second definition fails with `perception.producer`, whatever its name; identity is the operation, never its name. The first evaluation binds the buffer to its world; evaluating or taking from another one fails with `world.mismatch`. The body receives a fill it can only `Add` to, and returns a `CommitResult`.
 
-**Publication follows success.** What the body adds becomes available only when the whole execution it ran in has ended successfully: the body returned without rejecting, nothing threw afterwards, and the operation the world dispatched did not return a rejected `CommitResult`. Otherwise it is discarded, including when the producer was composed into a parent that failed after it. Until then nobody can take it, the producing execution included, and acknowledging a fault exposes nothing. A root operation with another result type succeeds by returning. The core does this with an internal hand-off settled at the end of an execution, before its claims are released; it is not a public transaction participant.
+**Evaluation is not part of an atomic scope.** Invoking the producer inside one fails with `perception.scope` and leaves the scope uncommittable: a scope can be rolled back while its execution goes on to succeed, and what it read or staged must not be published. A scope body cannot capture the fill (a `ref struct`), so none can add from inside a scope the evaluation opens. Values a body copies out of its own rolled-back scope into its own variables are beyond the buffer's sight; evaluate from committed state.
+
+**Publication follows success.** What the body adds becomes available only when the whole execution it ran in has ended successfully: the body returned without rejecting, nothing threw afterwards, and the operation the world dispatched did not return a rejected `CommitResult`. Otherwise it is discarded, including when the producer was composed into a parent that failed after it. Until then nobody can take it, the producing execution included, and acknowledging a fault exposes nothing. A root operation with another result type succeeds by returning.
+
+**One user of the storage at a time.**
+
+| State | Who may use the storage | Ends |
+|---|---|---|
+| Filling | The producing execution. | With that execution: published or discarded. |
+| Published | Nobody; immutable. | Taken once, or replaced by an evaluation of a later instant. |
+| Taken | The execution that took it. | On disposal, or with that execution however it ends. |
+
+The core does both endings with one internal hand-off settled at the end of an execution, before its claims are released; it is not a public transaction participant. No lock or time-out is involved: every change of state is one compare-and-swap or one write by the owner.
 
 **Acquisition.**
 
-- `Take` returns the output once, only to the matching occurrence of the same instant (`SensoryOccurrence`: instant and, for a request, its handle).
+- `Take` returns the output once, only to the matching occurrence of the same instant (`SensoryOccurrence`: instant and, for a request, its handle). Of competing consumers exactly one gets it.
 - Published output survives bounded advancement within its instant.
-- Disposing the batch drops it whether the acquisition committed, was rejected or failed. There is no implicit retry.
-- While output of the same instant is published or taken, the producer is rejected (`perception.pending`) without running its body. Output of an earlier instant has expired and the next evaluation replaces it, also a batch that was never disposed.
+- Disposing the batch drops it whether the acquisition committed, was rejected or failed. An execution that does not dispose it drops it when it ends. There is no implicit retry.
+- While the buffer is filling, holds output of the same instant or is taken, the producer is rejected (`perception.pending`) without running its body. Only output nobody took expires by its instant: a later evaluation never reclaims a batch whose execution still runs.
+- "Once" is per published batch. A game that runs its producer again for an occurrence after that occurrence's batch was dropped publishes a new batch for it. The coordinator does not do this by itself: register a producer as one source.
 
-**Handles own one generation.** Every evaluation starts a new one. A batch is read by `Count`, indexer and `foreach`, which copy items out and check ownership, so no view of the reused storage is handed out. Copies of a batch are the same batch: once one is disposed, or the buffer has moved on, `Found` is false, `Count` is 0, the indexer fails with `perception.closed` and disposal does nothing. A fill cannot leave its evaluation body (the compiler enforces that), and is checked against its generation all the same.
+**Handles own one generation.** Every evaluation starts a new one. A batch is read by `Count`, indexer and `foreach`, which copy items out and check ownership, so no view of the reused storage is handed out. Copies of a batch are the same batch: once one is disposed, or its execution has ended, `Found` is false, `Count` is 0, the indexer fails with `perception.closed` and disposal does nothing. A fill cannot leave its evaluation body (the compiler enforces that), and is checked against its generation all the same.
 
 A buffer is used where both halves run at one instant. A purely transient consumer, such as a zombie that only updates its own target, writes its own component and needs neither buffer nor knowledge.
 
@@ -112,6 +125,8 @@ Reference composition: 500 clones reading one settlement collection fed by 8 sco
 | Acquisitions revised / unchanged | 104,280 / 1,040 | same |
 | Allocated, process-wide; collections | 376 B; 0 | 664 B; 0 |
 
+Allocation is process-wide and varies between processes: repeated runs gave 376 B serial in all but the first after a build (12,712 B), and 664 to 1,880 B parallel. The revision before C02 varies in the same way.
+
 `PerceptionScenarioTests` compares knowledge and acquisition counts between serial, parallel and bounded runs.
 
 Retention, unchanged over the run: 7 shared records (3,500 if copied per clone), 3,280 personal records in capacity 4,096, 500 memberships, 39 KB of deduplication scratch, a 31 KB static field. One 8 s walk observed: 35,840 mutation records in 8,548 commits, 24,476 of them personal knowledge.
@@ -126,7 +141,7 @@ Static content, one visual placement per square metre and one physical contribut
 | Candidate capacity of 10,000 area queries | 32 | 32 |
 | Allocated by 20,000 warmed queries | 304 B | 304 B |
 
-BenchmarkDotNet short job: one 8 s walk of the composition 115 ms, 1,000 composed sight lines 0.82 ms, no allocation reported for either. The walk includes 72 evaluations handed over through buffers to 24 acquiring operations.
+BenchmarkDotNet short job: one 8 s walk of the composition 130 ms, 1,000 composed sight lines 0.98 ms, no allocation reported for either. The walk includes 72 evaluations handed over through buffers to 24 acquiring operations.
 
 ## Limitations
 

@@ -23,8 +23,10 @@ public delegate CommitResult ObservationBody<in TArgs, T>(SimContext context, TA
 /// Reusable transient hand over from one evaluation to one acquisition. It is not state: nothing of it is
 /// authoritative, observed or persisted. It defines its own single producing operation; what that prepares
 /// can be taken only after the whole execution it ran in succeeded, and then at most once, by the matching
-/// occurrence. Coordinator predecessors (<c>after</c>) order the two. Output of an earlier instant can no
-/// longer be taken and is dropped by the next evaluation; output of the same instant is never overwritten.
+/// occurrence. Coordinator predecessors (<c>after</c>) order the two.
+/// The storage always has at most one user: the producing execution while filling, then nobody, then the one
+/// execution that took the batch, until it disposes the batch or ends. Only output nobody took can expire by
+/// its instant. A buffer serves one world, and is produced for outside atomic scopes only.
 /// </summary>
 public sealed class ObservationBuffer<T> : IExecutionHandoff
     where T : unmanaged
@@ -42,6 +44,8 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
     // Generation and state in one word: a handle is valid while the word is the one it was issued for.
     private long _word;
     private int _producerDefined;
+    private long _refusedFills;
+    private SimulationWorld? _world;
     private SensoryOccurrence _occurrence;
 
     public ObservationBuffer(int capacity = 16) => _items = new T[Math.Max(1, capacity)];
@@ -62,14 +66,15 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
     /// <summary>Published batches nothing took before their instant passed.</summary>
     public long ExpiredBatches { get; private set; }
 
-    /// <summary>Evaluations refused because output of the same instant was still in use.</summary>
-    public long RefusedFills { get; private set; }
+    /// <summary>Evaluations refused because the buffer was still in use.</summary>
+    public long RefusedFills => Interlocked.Read(ref _refusedFills);
 
     /// <summary>
     /// Defines the one operation that fills this buffer; a second definition is refused, whatever its name.
-    /// While output of the same instant is pending, the operation is rejected without running
-    /// <paramref name="body"/>. It may be composed into another operation; its observations then stay
-    /// unavailable until that whole execution has succeeded.
+    /// While the buffer is in use, the operation is rejected without running <paramref name="body"/>. It may
+    /// be composed into another operation; its observations then stay unavailable until that whole execution
+    /// has succeeded. Invoking it inside an atomic scope fails with <c>perception.scope</c>: what a scope
+    /// rolls back must not be published. A scope body cannot reach the fill, so none can add from inside one.
     /// </summary>
     public Operation<TArgs, CommitResult> DefineProducer<TArgs>(string name, AccessSet access, ObservationBody<TArgs, T> body)
     {
@@ -83,10 +88,16 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
     /// <summary>
     /// Takes the output of one occurrence of the current instant, once. When there is none, because the
     /// evaluation failed, was refused, or the batch was already taken, <see cref="ObservationBatch{T}.Found"/>
-    /// is false. Disposing the batch drops it, whatever became of the acquisition.
+    /// is false. The batch belongs to the running execution: disposing it, or the end of the execution however
+    /// it ends, drops it, whatever became of the acquisition.
     /// </summary>
     public ObservationBatch<T> Take(SimContext context, SensoryOccurrence occurrence)
     {
+        if (Volatile.Read(ref _world) is { } owner && owner != context.Frame.World)
+        {
+            throw OtherWorld(context);
+        }
+
         var word = Volatile.Read(ref _word);
         if ((word & StateMask) != Published || occurrence.At != context.Now || _occurrence != occurrence)
         {
@@ -100,10 +111,22 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
         }
 
         TakenBatches++;
+        context.Frame.HandOff(this, taken);
         return new ObservationBatch<T>(this, taken);
     }
 
-    void IExecutionHandoff.Settle(long ticket, bool succeeded) => Complete(ticket, succeeded);
+    // A taken batch ends with its execution, a filled one is published or discarded by its outcome.
+    void IExecutionHandoff.Settle(long ticket, bool succeeded)
+    {
+        if ((ticket & StateMask) == Taken)
+        {
+            Release(ticket);
+        }
+        else
+        {
+            Complete(ticket, succeeded);
+        }
+    }
 
     internal void Add(long ticket, in T item)
     {
@@ -146,12 +169,26 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
     private static SimulationException Closed() =>
         new("perception.closed", "The handle no longer owns the buffer: its evaluation or batch has ended.");
 
+    private static SimulationException OtherWorld(SimContext context) =>
+        context.Frame.Fail("world.mismatch", "The observation buffer serves another world.");
+
     private CommitResult Evaluate<TArgs>(SimContext context, TArgs args, ObservationBody<TArgs, T> body)
     {
+        if (context.InAtomicScope)
+        {
+            throw context.Frame.Fail("perception.scope", $"'{context.Origin}' cannot evaluate inside an atomic scope.");
+        }
+
+        var world = context.Frame.World;
+        if (Interlocked.CompareExchange(ref _world, world, null) is { } owner && owner != world)
+        {
+            throw OtherWorld(context);
+        }
+
         var ticket = Open(context);
         if (ticket == 0)
         {
-            return new CommitResult(CommitStatus.Rejected, 0, "perception.pending: observations of this instant are still pending");
+            return new CommitResult(CommitStatus.Rejected, 0, "perception.pending: the observation buffer is still in use");
         }
 
         var handedOff = false;
@@ -182,16 +219,16 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
         var word = Volatile.Read(ref _word);
         var state = word & StateMask;
 
-        // Output that was published or taken at an earlier instant has no user left.
-        var expired = state is Published or Taken && _occurrence.At < occurrence.At;
+        // Output nobody took by the end of its instant has no user left. A taken batch has one, however late.
+        var expired = state == Published && _occurrence.At < occurrence.At;
         var ticket = word - state + NextGeneration + Filling;
         if ((state != Empty && !expired) || Interlocked.CompareExchange(ref _word, ticket, word) != word)
         {
-            RefusedFills++;
+            Interlocked.Increment(ref _refusedFills);
             return 0;
         }
 
-        ExpiredBatches += expired && state == Published ? 1 : 0;
+        ExpiredBatches += expired ? 1 : 0;
         _occurrence = occurrence;
         _count = 0;
         return ticket;
@@ -247,8 +284,9 @@ public readonly ref struct ObservationFill<T>
 }
 
 /// <summary>
-/// A taken batch; dispose it when the acquisition is done with it. Copies share the one batch: after any of
-/// them is disposed, all of them are empty, and none can see or drop a later batch.
+/// A taken batch; dispose it when the acquisition is done with it, or it is dropped when the execution ends.
+/// Copies share the one batch: after any of them is disposed, all of them are empty, and none can see or drop
+/// a later batch.
 /// </summary>
 public readonly ref struct ObservationBatch<T>
     where T : unmanaged
