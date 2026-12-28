@@ -470,6 +470,93 @@ public sealed class ObservationBufferTests
     }
 
     [Test]
+    public async Task AnUnboundBufferGivesNothingAndABoundOneRefusesOtherWorldsFromItsFirstEvaluationOn()
+    {
+        var home = new SimulationWorld();
+        var away = new SimulationWorld();
+        var buffer = new ObservationBuffer<int>();
+        var read = Reading(buffer);
+
+        // Nothing was evaluated, so no world owns it yet and asking does not claim it.
+        await Assert.That((away.Execute(read, 0), home.Execute(read, 0))).IsEqualTo((-1, -1));
+
+        using var filling = new ManualResetEventSlim();
+        using var asked = new ManualResetEventSlim();
+        var producer = buffer.DefineProducer<int>("eyes", AccessSet.None, (_, value, fill) =>
+        {
+            fill.Add(value);
+            filling.Set();
+            Meet(asked);
+            return default;
+        });
+        var first = Task.Factory.StartNew(() => home.Execute(producer, 1), TaskCreationOptions.LongRunning);
+        Meet(filling);
+
+        // Bound while the first output is still being filled.
+        await Assert.That(() => away.Execute(read, 0)).Throws<SimulationException>();
+        asked.Set();
+        await first;
+
+        await Assert.That(() => away.Execute(read, 0)).Throws<SimulationException>();
+        await Assert.That(home.Execute(read, 0)).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// The moment between a consumer's two reads cannot be forced from outside, so this races a foreign
+    /// consumer against first publications repeatedly. It cannot fail spuriously; it can miss a regression.
+    /// </summary>
+    [Test]
+    public async Task AForeignConsumerNeverGetsAFirstPublicationItRacesWith()
+    {
+        const int Rounds = 2000;
+        var home = new SimulationWorld();
+        var away = new SimulationWorld();
+        var acquired = 0;
+        using var start = new Barrier(2);
+        var buffers = Enumerable.Range(0, Rounds).Select(_ => new ObservationBuffer<int>()).ToArray();
+        var producers = buffers.Select(Eyes).ToArray();
+        var done = 0L;
+        var ask = Operation.Define<int, int>("intrude", AccessSet.None, (context, round) =>
+        {
+            start.SignalAndWait(TimeSpan.FromSeconds(30));
+            do
+            {
+                try
+                {
+                    using var batch = buffers[round].Take(context, SensoryOccurrence.Of(context));
+                    acquired += batch.Found ? 1 : 0;
+                }
+                catch (SimulationException exception) when (exception.Code == "world.mismatch")
+                {
+                    break;
+                }
+            }
+            while (Interlocked.Read(ref done) <= round);
+            return 0;
+        });
+
+        var intruder = Task.Factory.StartNew(
+            () =>
+            {
+                for (var round = 0; round < Rounds; round++)
+                {
+                    away.Execute(ask, round);
+                }
+            },
+            TaskCreationOptions.LongRunning);
+        for (var round = 0; round < Rounds; round++)
+        {
+            start.SignalAndWait(TimeSpan.FromSeconds(30));
+            home.Execute(producers[round], round);
+            Interlocked.Increment(ref done);
+        }
+
+        await intruder;
+        await Assert.That((acquired, buffers.Sum(b => b.TakenBatches), buffers.Sum(b => b.PublishedBatches)))
+            .IsEqualTo((0, 0L, (long)Rounds));
+    }
+
+    [Test]
     public async Task CopiesOfABatchEndTogetherAndDoNotReachTheNextEvaluation()
     {
         var world = new SimulationWorld();

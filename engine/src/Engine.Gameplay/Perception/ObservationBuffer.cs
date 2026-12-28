@@ -93,7 +93,15 @@ public sealed class ObservationBuffer<T> : IExecutionHandoff
     /// </summary>
     public ObservationBatch<T> Take(SimContext context, SensoryOccurrence occurrence)
     {
-        if (Volatile.Read(ref _world) is { } owner && owner != context.Frame.World)
+        // The world is read once and first. Unbound, there is nothing to take, and another world's first
+        // evaluation may bind and publish right after this read, so the ownership word must not be consulted.
+        var owner = Volatile.Read(ref _world);
+        if (owner is null)
+        {
+            return default;
+        }
+
+        if (owner != context.Frame.World)
         {
             throw OtherWorld(context);
         }

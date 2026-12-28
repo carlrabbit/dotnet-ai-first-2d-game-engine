@@ -82,7 +82,7 @@ Expensive evaluation and authoritative writing are separate operations. The eval
 
 `ObservationBuffer<T>` is the hand over, not state. Its lifecycle is enforced, not a convention of the body.
 
-**One producer, one world.** `DefineProducer<TArgs>(name, access, body)` creates the only operation that can fill the buffer. A second definition fails with `perception.producer`, whatever its name; identity is the operation, never its name. The first evaluation binds the buffer to its world; evaluating or taking from another one fails with `world.mismatch`. The body receives a fill it can only `Add` to, and returns a `CommitResult`.
+**One producer, one world.** `DefineProducer<TArgs>(name, access, body)` creates the only operation that can fill the buffer. A second definition fails with `perception.producer`, whatever its name; identity is the operation, never its name. The first evaluation binds the buffer to its world; evaluating or taking from another one fails with `world.mismatch`. Before that first evaluation `Take` returns no batch and binds nothing. The body receives a fill it can only `Add` to, and returns a `CommitResult`.
 
 **Evaluation is not part of an atomic scope.** Invoking the producer inside one fails with `perception.scope` and leaves the scope uncommittable: a scope can be rolled back while its execution goes on to succeed, and what it read or staged must not be published. A scope body cannot capture the fill (a `ref struct`), so none can add from inside a scope the evaluation opens. Values a body copies out of its own rolled-back scope into its own variables are beyond the buffer's sight; evaluate from committed state.
 
@@ -104,7 +104,7 @@ The core does both endings with one internal hand-off settled at the end of an e
 - Published output survives bounded advancement within its instant.
 - Disposing the batch drops it whether the acquisition committed, was rejected or failed. An execution that does not dispose it drops it when it ends. There is no implicit retry.
 - While the buffer is filling, holds output of the same instant or is taken, the producer is rejected (`perception.pending`) without running its body. Only output nobody took expires by its instant: a later evaluation never reclaims a batch whose execution still runs.
-- "Once" is per published batch. A game that runs its producer again for an occurrence after that occurrence's batch was dropped publishes a new batch for it. The coordinator does not do this by itself: register a producer as one source.
+- At most once applies to each successfully published batch, not to an occurrence. Producing again at the same instant after a batch was consumed or discarded is allowed and publishes a new batch, taken under the same matching rules. Which consumer sees which batch is ordered by the authored predecessors; the coordinator does not run a producer registered as one source twice for an occurrence.
 
 **Handles own one generation.** Every evaluation starts a new one. A batch is read by `Count`, indexer and `foreach`, which copy items out and check ownership, so no view of the reused storage is handed out. Copies of a batch are the same batch: once one is disposed, or its execution has ended, `Found` is false, `Count` is 0, the indexer fails with `perception.closed` and disposal does nothing. A fill cannot leave its evaluation body (the compiler enforces that), and is checked against its generation all the same.
 
