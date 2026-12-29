@@ -35,7 +35,7 @@ This document indexes planned and completed implementation milestones.
 
 | ID | Topic | State |
 |---|---|---|
-| M069 | Game-authored reservations and coordination | Planned — open scope, not ready |
+| M069 | [Game-authored reservations and coordination](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Planned — open scope, not ready |
 
 M069 investigates optional temporary claims for game-authored coordination. Scope is deliberately open: inventory items/quantities, production inputs, work targets, facilities or other scarce opportunities where actual game requirements justify them. Determine whether inventory-local semantics suffice or cross-domain reuse is warranted. Distinguish shared knowledge of intentions, ownership/access and enforceable claims; competitive races remain valid and atomic inventory operations must work without reservations. Investigate claim granularity, lifecycle, feasibility and authorization, and reuse existing simulation, relationship, activity and knowledge mechanisms. No universal framework, API, execution authorization or dependency order selected. Complete guide-required planning and critical review before readiness. See docs/PROJECT-GUIDANCE.md, Resource competition and reservations (2026-12-29).
 
