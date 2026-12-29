@@ -1,28 +1,69 @@
 # Milestone — Game-authored reservations and coordination
 
 **ID:** M069
-**State:** Planned — open scope, not ready
-
-## Intent
-
-Investigate optional game-authored reservation semantics. Scope may be inventory-local or cross-domain, depending on actual game requirements.
-
-## Established constraints
-
-Reservations are optional gameplay mechanics. Competitive characters may race for resources; atomic inventory operations must remain correct without reservations. Shared knowledge of intentions, ownership/access and enforceable temporary claims are distinct. Reuse existing simulation authority, relationships, activities and knowledge where appropriate.
-
-## Open planning questions
-
-Investigate individual items and quantities, production inputs and outputs, work targets, facilities and other scarce opportunities where relevant. Determine claim granularity, exclusivity, partial claims, feasibility versus authorization, lifecycle (completion, cancellation, suspension, destruction, expiry), shared knowledge and competitive behavior. Determine whether domain-specific capabilities suffice or shared semantics are justified. Avoid speculative generalization.
-
-## Readiness
-
-Roadmap placeholder only. No implementation authorization, acceptance criteria, execution ledger, API or dependency order selected. Complete guide-required investigation, owner decisions, planning and critical review before readiness. Inventory must not depend on M069.
-
-Authority: docs/PROJECT-GUIDANCE.md, Resource competition and reservations (2026-12-29).
+**State:** Planned — technical proposal for discussion, not ready
 
 ## Owner-agreed direction — 2026-12-29
 
-Reservations coordinate cooperating decision-makers; they do not constrain authoritative domain mutations or guarantee feasibility. Game-authored acquisition, release, invalidation, suspension and expiration policies reuse existing typed relationships, atomic operations, activity Holding and semantic scheduling. Current scope: exclusive subjects and currently available quantities/capacity; no future capacity booking or interpersonal participation reservations. Competitive races remain valid. Demonstrate and characterize game-authored coordination, including atomic multi-claim acquisition, lifecycle, ordinary world changes and allocation/storage costs. No dedicated reservation subsystem; justify any missing primitive by concrete evidence. Discuss jointly with objectives and decision-making; formal readiness remains pending.
+Reservations coordinate cooperating decision-makers; they do not constrain authoritative domain mutations or guarantee feasibility. Game-authored acquisition, release, invalidation, suspension and expiration policies reuse existing typed relationships, atomic operations, activity Holding and semantic scheduling. Current scope: exclusive subjects and currently available quantities/capacity; no future capacity booking or interpersonal participation reservations. Competitive races remain valid. Demonstrate and characterize game-authored coordination, including atomic multi-claim acquisition, lifecycle, ordinary world changes and allocation/storage costs. No dedicated reservation subsystem; justify any missing primitive by concrete evidence.
 
-This supersedes earlier open questions about universal reservation semantics and enforceable domain claims.
+**Sequence:** M070 first establishes the decision-making baseline, including unreserved competition; M069 extends those same game-authored scenarios. M068 inventory and M070 decision correctness do not depend on M069. IDs remain unchanged.
+
+## Technical proposal (planner recommendation, not settled API)
+
+### 1. Model coordination, not resource authority
+
+Represent reservations in the game as ordinary typed state. A reservation is an agreement within a coordinating population about intended use, not ownership, a gameplay lock, a transfer, a prediction or a guarantee. A noncooperating character may pick up the item; a zombie may die; food may spoil; a facility may break or lose capacity. The underlying operations remain unchanged and may not be rejected merely because of a reservation. The cooperating policy may decline a competing commitment; ordinary gameplay authorization and inventory conservation remain independent.
+
+Use independent game-owned coordination domains wherever agreements differ. Example: two clone groups may coordinate internally but compete with each other; independent survivors need no claims at all. Publishing intended work in shared knowledge alone is also valid when exclusivity is unnecessary. Do not automatically expose agreements to every character.
+
+### 2. Candidate representations
+
+| Case | Recommended prototype | Admission and lifetime |
+|---|---|---|
+| Exclusive identifiable subject | Typed RelationshipStore or component keyed by subject, with claimant and generation/token | At most one active claimant in the coordinating domain; local lookup of subject and claimant; subject may cease to exist |
+| Currently available fungible quantity or slots | Sparse directed claimant-to-target relationship with amount, token and optional expiry; target identifies a domain-specific resource/slot pool | At acquisition, positive claim amount plus other current claims must fit current known/authoritative available amount under the game policy; subsequent domain reduction may leave overcommitment |
+| Compound commitment | Typed game-specific request with fixed fields for several targets/amounts, or bounded scratch for variable inputs | Revalidate all claims and acquire in one atomic scope; refuse all if any cannot be acquired. No resource transfer occurs |
+
+M066 permits one value per directed pair. With one current commitment per claimant/pool this suffices; if a scenario legitimately has simultaneous independent commitments against one pair, use explicit commitment identity or aggregate with game-owned accounting. Avoid entity per unit/slot or permanent record per historical attempt. Endpoint policies are deliberate: live entity endpoints can remove edges on destruction, domain keys (e.g. stock pool holder/resource type, location) cannot rely on automatic entity cleanup. Composite endpoints must fit M066 key restrictions; choose appropriate authored key or separate stores rather than enlarging the engine key contract speculatively. Use target-degree scans for sums first, claimant-degree enumeration for cleanup; consider incremental aggregate only if observed fan-in cost warrants it, including destruction/expiry effects. No whole-world reservation scan on ordinary admission.
+
+Exclusive uniqueness is across claimants to a target, not just directed pair uniqueness. Quantity sums use checked arithmetic or a safe equivalent, positive quantities, no stale/expired claims counted as active according to the policy. Define explicitly whether replacing/reducing one's own claim is allowed. Handle grouped admission against the entire proposed net change, including duplicate entries for a target. Do not enforce the quantity inequality as a persistent invariant on the underlying inventory or capacity: it is an admission rule at the time of reservation, not a requirement on later world mutations. Example: 8 reserved from 10 units, spoilage leaves 3; both facts may coexist. No new positive claims until policy reconciles or enough supply exists; do not invent a universal shrink/priority policy.
+
+### 3. Integrate with M070 commitments and activities
+
+Recommended comparison: same opportunity discovery and game strategy policy as M070, with an additional optional coordination filter during evaluation and an authoritative coordination check during commitment. A candidate may be stale; commit rechecks live subject, current amount and other active agreements inside one atomic operation. If policy elects to acquire now, acquire claim(s), persist game commitment and invoke activity Start together, using the composed access union. An unsuccessful start rolls everything back. Ordinary resource commands never consult this registry implicitly. A lost commitment is handled locally through the authored decision policy; no plan-wide rollback or forced reallocation.
+
+Two distinct lifetimes:
+- **Activity-scoped**: use M061 Holding to acquire and record release arguments in the same step. This works when acquisition at activity execution (before travel/use, as authored) is sufficient. Release idempotently using exact token; cancellation/failure releases, suspension retains by default unless game policy explicitly releases or reacquires. Holding does not make the subject immune to changes.
+- **Commitment-scoped**: reservations made before the first activity step belong to a game-authored commitment record, with explicit release and reconciliation paths. Current Holding has no adoption API: it records a new obligation only when its acquire step succeeds. Starting an activity after acquiring a claim is therefore NOT evidence that the activity will release it. Cover cancel before first wake, start rejection, replacement, failure before acquisition, terminal completion, suspension, expiry and actor loss. Prefer game-owned release in the relevant lifecycle/decision operations and explicit reconciliation of terminal outcomes, using root group/actor/run and a non-reused claim token. If cancellation stays Ending, choose whether the game retains claim until cleanup or relinquishes it when cancellation requested; do not infer terminal from Cancel return. If a commitment-to-Holding transfer is chosen, transfer responsibility atomically with token verification and handle pre-transfer cancellation; it is not an implicit runtime facility.
+
+Both paths must have one clear cleanup owner at each instant. Expiry optional per game policy, using semantic scheduled requests with handle or token correlation; superseded requests are cancelled where useful or ignored when dispatched. No generic TTL service, wall-clock timers or automatic reservation of future capacity. Explicit game-authored reconciliation may run at relevant semantic events or intentionally bounded periodic checks; avoid scanning all actors every tick. Invalidated or expired old releases must no-op rather than delete a newer claim. Live endpoint auto-removal is useful but raw DestroyEntity does not invoke activity cleanup, and non-live pool keys do not disappear automatically. Integrate authored removal or stale cleanup for these paths; if expiry and cleanup overlap, only the matching claim may be removed. Decide how cooperating actors discover invalidation, without granting omniscience or adding arbitrary world mutation callbacks.
+
+### 4. Source inspection findings
+
+At PR #29 baseline 0ff8d10c25dd7a66f7241bbe8c9e596eba2af6a7:
+- Engine.Simulation/Relationships.cs provides pair lookup, From/To and structural access, live endpoint cleanup; relationship enumeration is invalidated by structural mutation, so gather keys before mutating if necessary. Access.Structure is whole-store. Do not promise parallel write admission for unrelated targets.
+- Engine.Gameplay/Activities/Group.cs Start and Runtime.cs lifecycle use Composed.Atomic; Steps.cs Holding compiles an acquire node and its release obligation, not ownership of externally acquired state. The activity contract includes same-instant but budgeted cleanup with retryable Ending and retains obligations on suspension. Inspect with TryReadRoot rather than allocating Inspect snapshots on hot paths.
+- Engine.Simulation/Requests.cs uses world/queue/generation handles, not just a reusable slot. M058 requests do not vanish just because the actor is destroyed. M056 nested atomic rejection poisons the enclosing transaction, no savepoints. Keep unrelated claimant attempts in separate atomic scopes.
+- Engine.Gameplay/Items/Inventory.cs keeps actual containment and capacity/access rules separate. M068 quantity/conservation and placement commands remain untouched semantically. Ordinary spoilage, destruction, theft or capacity change can invalidate agreements regardless of claimant. Any added coordination indexes must not introduce dependency from domain authority to game reservations.
+
+These are source/contract findings, not executed tests or proven absence of missing primitives.
+
+### 5. Scenarios extending M070 and verification proposal
+
+Use paired experiments with comparable seeds, opportunities, actor mix and decision cadence; retain successful independent competition as a first-class behavior. Report changed actor choices/outcomes, not just reservation throughput.
+- Settlement (~500 clones): extend actual work/food production opportunities with exclusive crop/work-target agreements, present resource and/or machine-slot quantity claims, at least one compound commitment. Compare uncoordinated baseline and coordinated case: wasted journeys, conflicts at real pickup/start, completed work, idle time, utilization, eventual reconsideration. Include external spoilage and a disappearing target during travel; the world mutation succeeds and remaining claims can be infeasible.
+- Independent survivors (~100): keep no-reservation baseline and contrast with a cooperating subgroup if meaningful; a nonparticipant can win the actual pickup despite an agreement. A deliberately contested run must remain valid, not become an artificial lock.
+- Lightweight reactive zombies: no mandatory reservation overhead; demonstrate an exclusive target can be destroyed without veto, and stale references cannot claim or release a replacement incarnation. No reservation of interpersonal participation.
+
+Unit test game admission/coordination policies (exclusive conflicts, amounts, net multi-claim, expired claims, overcommitted supply, authored tie decision); integration test actual atomic claim/start rollback, multi-claim rejection leaving no partial claim, domain mutation despite active claims, mixed cooperative/noncooperative pickup, quantity shortfall without conservation regression, stale generation and duplicate release, cancel before first step and during Holding, suspend/resume, refusal/Ending/recovery, actor/target destruction with live and domain keys, expiration/replacement and queued stale work, deterministic same-instant conflict resolution. Validate both lifetimes where delivered. Report actual resource/slot use separately from reserved amount. Retain durable behavioral regressions; comparisons and emergence observations are exploratory evidence, not mandatory simulation outcome formulas.
+
+### 6. Performance, deliverable and boundary
+
+Characterize paired baseline/coordination with warmed policy/admission/release paths: target zero recurring managed allocations within capacity where feasible; separate cold claim creation, growth and lifecycle costs, quantify and justify necessary recurring exceptions. Measure actor/target count, fan-in, compound claim size, churn, active/expired edges, slot and queue retained capacity, admission/refusal attempts, inspected edges, activity attempts/failed journeys and managed allocations across workers. Include skewed high-demand target and churn after expiration/destruction; memory should follow supported concurrency/high-water capacity rather than cumulative attempts. No mandatory new index or partition design without evidence. Timing diagnostic under shared-machine policy. Reuse M070 scenario and benchmark facilities where meaningful.
+
+Deliver game-authored C# coordination examples, verified lifecycle and admission patterns, paired evidence and authoring guidance. Prefer already available capabilities; a narrowly scoped missing engine primitive is justifiable only with a demonstrated gap and clear integration benefit. No dedicated universal reservation service, universal lifecycle callbacks, domain veto/automatic inventory lock, mandatory reservation behavior, future capacity booking, interpersonal participation, priority framework, persistence implementation or full games.
+
+## Readiness
+
+Technical proposal only. Review with owner, then refine against delivered M070 patterns and actual test/benchmark fixtures. Establish concrete acceptance, budgets, verification route and ledger before ready. No product implementation or evidence claims yet.
