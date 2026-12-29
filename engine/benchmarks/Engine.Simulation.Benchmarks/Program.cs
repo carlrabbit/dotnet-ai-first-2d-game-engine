@@ -21,6 +21,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*Relationship*' --job short     pair lookup, update, replacement and hub traversal
 //   perception [--out file.json]              perception counts, retention, static content and warmed allocation
 //   --filter '*PerceptionBenchmarks*' --job short   one sensory period and composed sight lines
+//   inventory [--out file.json]               inventory work counts, warmed allocation and retention
+//   --filter '*Inventory*' --job short         stock lookup and transfer, containment moves, conversions
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -69,6 +71,11 @@ if (args.Length > 0 && args[0] == "relationships")
 if (args.Length > 0 && args[0] == "perception")
 {
     return PerceptionCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "inventory")
+{
+    return InventoryCharacterization.Run(args[1..]);
 }
 
 var representative = args.Length > 0 && args[0] == "representative";

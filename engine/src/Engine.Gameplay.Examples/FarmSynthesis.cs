@@ -103,8 +103,10 @@ public sealed class FarmSynthesis
         SimulationCoordinator clock,
         DefinitionCatalog<ResourceDefinition> resources,
         DefinitionCatalog<RecipeDefinition> recipes,
-        SynthesisReceipts? receipts = null)
+        SynthesisReceipts? receipts = null,
+        IReservoirOperations? reservoirs = null)
     {
+        _reservoirs = reservoirs ?? Quantities.Plain;
         _receipts = receipts;
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(resources);
@@ -118,11 +120,11 @@ public sealed class FarmSynthesis
         Synthesizers = world.RegisterComponent<Synthesizer>("synthesizer");
         Completions = clock.RegisterRequests<EntityId>("synthesis-completion");
 
-        ConsumeEnergy = Quantities.Consume("energy.consume", Energy);
-        ConsumeMaterial = Quantities.Consume("material.consume", Material);
-        ProduceProduct = Quantities.Produce("product.produce", Product);
-        TransferEnergy = Quantities.Transfer("energy.transfer", Energy, Energy);
-        TransferMaterial = Quantities.Transfer("material.transfer", Material, Material);
+        ConsumeEnergy = _reservoirs.Consume("energy.consume", Energy);
+        ConsumeMaterial = _reservoirs.Consume("material.consume", Material);
+        ProduceProduct = _reservoirs.Produce("product.produce", Product);
+        TransferEnergy = _reservoirs.Transfer("energy.transfer", Energy, Energy);
+        TransferMaterial = _reservoirs.Transfer("material.transfer", Material, Material);
         Restocking = Composed.Atomic<Restock>(
             "synthesis.restock",
             AccessSet.Union(TransferEnergy.Access, TransferMaterial.Access),
@@ -166,12 +168,17 @@ public sealed class FarmSynthesis
             CancelBody);
         Complete = Composed.Atomic<EntityId>(
             "synthesis.complete",
-            AccessSet.Union(ProduceProduct.Access, AccessSet.Of(Access.Write(Synthesizers)), receipts?.Access ?? AccessSet.None),
+            AccessSet.Union(
+                ProduceProduct.Access,
+                _reservoirs.FeasibilityAccess(Product),
+                AccessSet.Of(Access.Write(Synthesizers)),
+                receipts?.Access ?? AccessSet.None),
             CompleteBody);
         clock.Handle(Completions, Complete);
     }
 
     private readonly SynthesisReceipts? _receipts;
+    private readonly IReservoirOperations _reservoirs;
 
     public DefinitionCatalog<ResourceDefinition> Resources { get; }
 
@@ -420,9 +427,12 @@ public sealed class FarmSynthesis
 
         var recipe = Recipes[state.Recipe];
         var outcome = SynthesisOutcome.OutputBlocked;
-        if (context.Read(Product).TryGet(id, out var product) && product.CanAccept(recipe.Product, recipe.ProductAmount) is null)
+        var output = new QuantityChange(id, recipe.Product, recipe.ProductAmount);
+
+        // Checked, not attempted: a refused nested production would refuse the whole completion.
+        if (_reservoirs.CanProduce(context, Product, output) is null)
         {
-            var produced = ProduceProduct.Invoke(context, new QuantityChange(id, recipe.Product, recipe.ProductAmount));
+            var produced = ProduceProduct.Invoke(context, output);
             if (!produced.Succeeded())
             {
                 return Decision.Reject(produced.Reason!);

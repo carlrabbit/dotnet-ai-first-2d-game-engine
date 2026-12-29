@@ -33,3 +33,4 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Relationship storage](relationships.md): directed pair storage, endpoint policies, access, evidence, commands and measured limits (M066).
 - [Geography Bench](../../engine/benches/geography/GEOGRAPHY.md): offline geographic authoring over the reference atlas and produced asset catalog, export v3, commands and limits (M063). Developer tooling under `engine/benches/geography`; not a runtime dependency.
 - [Knowledge and perception](knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content, commands and measured limits (M067).
+- [Items, resources and inventory](inventory.md): item authoring, stock and collections, containment, mass and access policies, pickup and drop, destruction, commands and measured limits (M068).

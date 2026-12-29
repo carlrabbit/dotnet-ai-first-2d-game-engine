@@ -16,6 +16,7 @@ This document indexes structural design documents for the engine.
 - [Needs and motivational state](greenfield/needs.md): authored needs as typed sparse state, calculated from semantic time and satisfied by ordinary operations.
 - [Relationship storage](greenfield/relationships.md): sparse typed associations as one more store of the simulation core.
 - [Knowledge and perception](greenfield/knowledge-perception.md): knowledge as relationships, sensing over the spatial index and static content, evaluation apart from acquisition.
+- [Items, resources and inventory](greenfield/inventory.md): one location relationship, sparse stock and optional policies composed over the core.
 
 ## Current architecture documents
 

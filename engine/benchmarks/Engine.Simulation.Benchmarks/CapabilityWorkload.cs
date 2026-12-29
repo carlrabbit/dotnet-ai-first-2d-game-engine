@@ -1,3 +1,4 @@
+using Engine.Gameplay;
 using Engine.Gameplay.Examples;
 
 namespace Engine.Simulation.Benchmarks;
@@ -41,7 +42,13 @@ public sealed class CapabilityWorkload
                 var torch = context.CreateEntity();
                 context.Write(light.Flashlights).Add(torch, new(torchId, true));
                 context.Write(light.Battery).Add(torch, new(light.Lights[torchId].Battery, Plenty, Capacity));
-                context.Write(light.Equipped).Add(context.CreateEntity(), new(torch));
+                Game.Items.Initialize(context, torch, new(0, SurvivalLight.HandBit));
+                var holder = context.CreateEntity();
+                Game.Items.Initialize(context, holder, container: new(0, SurvivalLight.HandBit));
+                if (!light.EquipLight.Invoke(context, new(holder, torch)).Succeeded())
+                {
+                    throw new InvalidOperationException("A torch was not equipped.");
+                }
             }
 
             return 0;

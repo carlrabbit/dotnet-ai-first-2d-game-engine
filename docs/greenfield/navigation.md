@@ -225,3 +225,5 @@ Changing demand with no scope, routes of about 100 m, all succeeding:
 ## Third party
 
 [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) 2.6.0, BSD-3-Clause, Copyright (c) 2006-2025 NetTopologySuite Team, Diego Guidi, John Diss, Felix Obermaier, Todd Jackson, Joe Amenta. Pinned in `engine/Directory.Packages.props`, referenced only by `Engine.Navigation`. A distribution must reproduce its license; the engine is not distributed by this delivery.
+
+Inventory pickup/drop composes game-authored placement with body and navigation membership claims in one atomic scope. Containment alone does not imply navigation membership; see [inventory](inventory.md).
