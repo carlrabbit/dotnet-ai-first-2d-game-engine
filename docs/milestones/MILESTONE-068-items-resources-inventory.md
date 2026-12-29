@@ -57,3 +57,13 @@ Baseline GPT-5.6 Luna, Windows active platform, direct dotnet Release; documente
 ## Completion note (2026-12-29)
 
 Delivered on the planning branch for review; not declared complete. Contract, commands, evidence and limitations: [inventory](../greenfield/inventory.md). Per obligation outcomes, deviations and open items: `.execution/M068.md`.
+
+## A1 — Authorized correction (2026-12-29)
+
+Review baseline: ed5d13d4f00521211917baf8a69147dab12f1b46. Owner authorized targeted correction; no redesign.
+
+- F01 (AC-03): Default partial splitting must not duplicate arbitrary state. Require explicit authored partition for stateful collections; stateless NoState may retain a safe default. Explicitly author freshness copying. Test refusal without partition and conservation with an extensive-state partition. Check related partial consumption state semantics: require explicit mapping or refusal where unchanged state would be invalid.
+- F02 (AC-03/06): Consistently authorize affected collection entities and ancestor holders for split (including full transfer), merge (both operands), aggregate and consumption. Preserve destination checks. Test protected collections in accessible holders, authorized success, and unchanged state on denial. Audit equivalent paths within these operations; do not introduce a new authorization framework.
+- F03 (AC-03/05/06): Refuse consumption of independently placed collections by default, including full consumption, unless an explicit authored placement authorization is composed. Prefer refusal for this correction; no new in-place consumption feature required. Test partial/full refusal and normal pickup then consumption.
+- Regression evidence: quantities, identities, locations, aggregates and spatial state unchanged on rejection as applicable. Run Release build and Simulation, Gameplay, Navigation suites; rerun affected inventory characterization and report allocations. Update operative inventory documentation and ledger. Existing accepted architecture and M069 exclusion remain unchanged. Leave PR open.
+
