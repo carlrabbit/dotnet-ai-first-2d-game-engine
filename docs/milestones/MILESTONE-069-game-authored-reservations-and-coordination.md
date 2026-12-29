@@ -20,3 +20,9 @@ Investigate individual items and quantities, production inputs and outputs, work
 Roadmap placeholder only. No implementation authorization, acceptance criteria, execution ledger, API or dependency order selected. Complete guide-required investigation, owner decisions, planning and critical review before readiness. Inventory must not depend on M069.
 
 Authority: docs/PROJECT-GUIDANCE.md, Resource competition and reservations (2026-12-29).
+
+## Owner-agreed direction — 2026-12-29
+
+Reservations coordinate cooperating decision-makers; they do not constrain authoritative domain mutations or guarantee feasibility. Game-authored acquisition, release, invalidation, suspension and expiration policies reuse existing typed relationships, atomic operations, activity Holding and semantic scheduling. Current scope: exclusive subjects and currently available quantities/capacity; no future capacity booking or interpersonal participation reservations. Competitive races remain valid. Demonstrate and characterize game-authored coordination, including atomic multi-claim acquisition, lifecycle, ordinary world changes and allocation/storage costs. No dedicated reservation subsystem; justify any missing primitive by concrete evidence. Discuss jointly with objectives and decision-making; formal readiness remains pending.
+
+This supersedes earlier open questions about universal reservation semantics and enforceable domain claims.
