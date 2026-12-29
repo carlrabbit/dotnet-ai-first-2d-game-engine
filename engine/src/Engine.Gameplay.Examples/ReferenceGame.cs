@@ -1,3 +1,4 @@
+using Engine.Gameplay.Items;
 using Engine.Simulation;
 
 namespace Engine.Gameplay.Examples;
@@ -32,7 +33,8 @@ public sealed class ReferenceGame
 
         Clock = new SimulationWorld().Coordinate();
         Synthesis = new FarmSynthesis(Clock, Resources, recipes);
-        Light = new SurvivalLight(Clock, Resources, lights, SimulationDuration.FromSeconds(1));
+        Items = new Inventory(Clock.World);
+        Light = new SurvivalLight(Clock, Resources, lights, SimulationDuration.FromSeconds(1), Items);
         Capabilities = CapabilityCatalog.Create(catalog =>
         {
             Synthesis.Describe(catalog);
@@ -47,6 +49,8 @@ public sealed class ReferenceGame
     public FarmSynthesis Synthesis { get; }
 
     public SurvivalLight Light { get; }
+
+    public Inventory Items { get; }
 
     public CapabilityCatalog Capabilities { get; }
 
@@ -66,7 +70,9 @@ public sealed class ReferenceGame
         DefinitionId<RecipeDefinition>? recipe = null) => Clock.Setup(context =>
     {
         var reference = Synthesis.Recipes.IdOf("fertilizer");
-        var inputs = Synthesis.Recipes[reference];
+
+        // The selected recipe decides the reservoirs; an unknown one is refused by the attachment below.
+        var inputs = Synthesis.Recipes.TryGet(recipe ?? reference, out var selected) ? selected : Synthesis.Recipes[reference];
         var id = context.CreateEntity();
         context.Write(Synthesis.Energy).Add(id, new Reservoir(inputs.Energy, energy, capacity));
         context.Write(Synthesis.Material).Add(id, new Reservoir(inputs.Material, material, capacity));
@@ -89,8 +95,15 @@ public sealed class ReferenceGame
         var id = context.CreateEntity();
         context.Write(Light.Flashlights).Add(id, new Flashlight(lightId, false));
         context.Write(Light.Battery).Add(id, new Reservoir(Light.Lights[lightId].Battery, charge, capacity));
+        Items.Initialize(context, id, new Item(0, SurvivalLight.HandBit));
         return id;
     });
 
-    public EntityId SpawnCharacter() => Clock.Setup(context => context.CreateEntity());
+    /// <summary>A character with a hand and nothing else.</summary>
+    public EntityId SpawnCharacter() => Clock.Setup(context =>
+    {
+        var id = context.CreateEntity();
+        Items.Initialize(context, id, container: new Container(0, SurvivalLight.HandBit));
+        return id;
+    });
 }

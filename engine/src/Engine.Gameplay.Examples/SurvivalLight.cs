@@ -1,3 +1,4 @@
+using Engine.Gameplay.Items;
 using Engine.Simulation;
 
 namespace Engine.Gameplay.Examples;
@@ -28,9 +29,6 @@ public sealed record LightDefinition(string Name, DefinitionId<ResourceDefinitio
 /// <summary>State of one light item. It stays on the item, equipped or not.</summary>
 public readonly record struct Flashlight(DefinitionId<LightDefinition> Definition, bool On);
 
-/// <summary>On a character: the item in its hand. The relation holds no copy of the item's state.</summary>
-public readonly record struct Equipment(EntityId Item);
-
 public readonly record struct Equip(EntityId Character, EntityId Item);
 
 public readonly record struct SwitchLight(EntityId Character, bool On);
@@ -46,50 +44,63 @@ public static class LightRejection
     public const string Nothing = "light.nothing-equipped";
 }
 
+/// <summary>
+/// A held light is an item attached to its holder in the <see cref="Hand"/> role of the inventory: the holder
+/// keeps no copy of it, and it has one holder because it has one location.
+/// </summary>
 public sealed class SurvivalLight
 {
+    /// <summary>The attachment role of a held item, and its bit in <see cref="Item.Fits"/> and <see cref="Container.Roles"/>.</summary>
+    public const int Hand = 1;
+
+    public const uint HandBit = 1u << (Hand - 1);
+
+    private readonly Inventory _inventory;
+
     public SurvivalLight(
         SimulationCoordinator clock,
         DefinitionCatalog<ResourceDefinition> resources,
         DefinitionCatalog<LightDefinition> lights,
-        SimulationDuration drainInterval)
+        SimulationDuration drainInterval,
+        Inventory inventory,
+        IReservoirOperations? reservoirs = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(lights);
+        ArgumentNullException.ThrowIfNull(inventory);
+        _inventory = inventory;
         Lights = lights;
         var world = clock.World;
         Battery = Reservoir.Register(world, "battery");
         Flashlights = world.RegisterComponent<Flashlight>("flashlight");
-        Equipped = world.RegisterComponent<Equipment>("equipment");
+        ConsumeCharge = (reservoirs ?? Quantities.Plain).Consume("battery.consume", Battery);
 
-        Illuminating = Operation.Define<EntityId, bool>(
-            "light.illuminating",
-            AccessSet.Of(Access.Read(Equipped), Access.Read(Flashlights), Access.Read(Battery)),
-            IlluminatingBody);
+        var held = AccessSet.Of(Access.Read(inventory.Attachments), Access.Read(Flashlights), Access.Read(Battery));
+        Illuminating = Operation.Define<EntityId, bool>("light.illuminating", held, IlluminatingBody);
         IlluminationApplicable = Operation.Define<EntityId, bool>(
             "light.illumination-applicable",
-            AccessSet.Of(Access.Read(Equipped), Access.Read(Flashlights), Access.Read(Battery)),
-            (context, character) => context.Read(Equipped).TryGet(character, out var held) && Unfit(context, held.Item) is null);
+            held,
+            (context, character) => TryHeld(context, character, out var item) && Unfit(context, item) is null);
         Equippable = Operation.Define<Equip, bool>(
             "light.equippable",
             AccessSet.Of(Access.Read(Flashlights), Access.Read(Battery)),
             (context, args) => context.IsAlive(args.Character) && Unfit(context, args.Item) is null);
         EquipLight = Composed.Atomic<Equip>(
             "light.equip",
-            AccessSet.Of(Access.Structure(Equipped), Access.Read(Flashlights), Access.Read(Battery)),
+            AccessSet.Union(inventory.ChangeAccess, AccessSet.Of(Access.Read(Flashlights), Access.Read(Battery))),
             EquipBody);
         Unequip = Composed.Atomic<EntityId>(
             "light.unequip",
-            AccessSet.Of(Access.Structure(Equipped), Access.Write(Flashlights)),
+            AccessSet.Union(inventory.ChangeAccess, AccessSet.Of(Access.Write(Flashlights))),
             UnequipBody);
         Switch = Composed.Atomic<SwitchLight>(
             "light.switch",
-            AccessSet.Of(Access.Read(Equipped), Access.Write(Flashlights), Access.Read(Battery)),
+            AccessSet.Of(Access.Read(inventory.Attachments), Access.Write(Flashlights), Access.Read(Battery)),
             SwitchBody);
         Drain = Composed.Atomic<PeriodicTick>(
             "light.drain",
-            AccessSet.Of(Access.Read(Equipped), Access.Write(Flashlights), Access.Write(Battery)),
+            AccessSet.Union(ConsumeCharge.Access, AccessSet.Of(Access.Read(inventory.Attachments), Access.Write(Flashlights))),
             DrainBody);
         clock.AddFixedStep(Drain, drainInterval, clock.Now + drainInterval);
     }
@@ -100,7 +111,8 @@ public sealed class SurvivalLight
 
     public ComponentStore<Flashlight> Flashlights { get; }
 
-    public ComponentStore<Equipment> Equipped { get; }
+    /// <summary>How the drain spends charge; with a mass policy, the policy's operation.</summary>
+    public Operation<QuantityChange, CommitResult> ConsumeCharge { get; }
 
     public Operation<EntityId, bool> Illuminating { get; }
 
@@ -123,8 +135,8 @@ public sealed class SurvivalLight
         catalog.Capability("survival.equipment", "Hold a light item without moving its state.", c => c
             .Applies(Equippable, "The character is alive and the item has a flashlight and a compatible battery. A full hand is infeasibility, not inapplicability.")
             .Guarantees("A character holds at most one item and an item has at most one holder.", "Unequipping switches the item off; its battery stays on it.")
-            .Command(EquipLight, "Relate a character to an item.", LightRejection.NoCharacter, LightRejection.NotALight, LightRejection.MissingBattery, LightRejection.Occupied, LightRejection.HeldElsewhere)
-            .Command(Unequip, "Remove the relation.", LightRejection.Nothing)
+            .Command(EquipLight, "Attach an item to a character's hand.", LightRejection.NoCharacter, LightRejection.NotALight, LightRejection.MissingBattery, LightRejection.Occupied, LightRejection.HeldElsewhere, InventoryRejection.NoRole, InventoryRejection.Placed, InventoryRejection.Denied)
+            .Command(Unequip, "Stow the held item with its holder, or leave it in no holder.", LightRejection.Nothing)
             .Example("clock.Execute(light.EquipLight, new Equip(character, torch))")
             .TestedBy("LightTests.ItemStateStaysOnTheItem"));
         catalog.Capability("survival.illumination", "A character gives light through what it holds.", c => c
@@ -139,11 +151,14 @@ public sealed class SurvivalLight
             .TestedBy("LightTests.ApplicabilityIsStructuralAndIlluminationIsCurrent", "LightTests.OnlyHeldLightsThatAreOnDrain"));
     }
 
+    private bool TryHeld(SimContext context, EntityId character, out EntityId item) =>
+        _inventory.TryGetAttached(context, character, Hand, out item);
+
     private bool IlluminatingBody(SimContext context, EntityId character) =>
         IlluminationApplicable.Invoke(context, character) &&
-        context.Read(Equipped).TryGet(character, out var held) &&
-        context.Read(Flashlights).TryGet(held.Item, out var light) && light.On &&
-        context.Read(Battery).TryGet(held.Item, out var battery) && battery.Amount > 0;
+        TryHeld(context, character, out var item) &&
+        context.Read(Flashlights).TryGet(item, out var light) && light.On &&
+        context.Read(Battery).TryGet(item, out var battery) && battery.Amount > 0;
 
     /// <summary>Why the item cannot serve as a held light; null when it can.</summary>
     private string? Unfit(SimContext context, EntityId item) =>
@@ -165,77 +180,80 @@ public sealed class SurvivalLight
             return Decision.Reject(unfit);
         }
 
-        var equipped = context.Write(Equipped);
-        if (equipped.Has(args.Character))
+        if (TryHeld(context, args.Character, out _))
         {
             return Decision.Reject(LightRejection.Occupied);
         }
 
-        // Equipping is rare; scanning keeps the relation stored once.
-        foreach (var holder in equipped)
+        // From the character's own pockets and bags, or from nowhere; never out of someone else's.
+        var holder = _inventory.ParentOf(context, args.Item);
+        if (!holder.IsNone && !_inventory.IsWithin(context, holder, args.Character))
         {
-            if (equipped.Get(holder).Item == args.Item)
-            {
-                return Decision.Reject(LightRejection.HeldElsewhere);
-            }
+            return Decision.Reject(LightRejection.HeldElsewhere);
         }
 
-        equipped.Add(args.Character, new Equipment(args.Item));
-        return Decision.Commit;
+        var moved = _inventory.Move.Invoke(context, new MoveItem(args.Item, holder, args.Character, Hand, args.Character));
+        return moved.Succeeded() ? Decision.Commit : Decision.Reject(moved.Reason!);
     }
 
     private Decision UnequipBody(SimContext context, EntityId character)
     {
-        var equipped = context.Write(Equipped);
-        if (!equipped.TryGet(character, out var held))
+        if (!TryHeld(context, character, out var item))
         {
             return Decision.Reject(LightRejection.Nothing);
         }
 
         var lights = context.Write(Flashlights);
-        if (lights.TryGet(held.Item, out var light))
+        if (lights.TryGet(item, out var light))
         {
-            lights.Set(held.Item, light with { On = false });
+            lights.Set(item, light with { On = false });
         }
 
-        equipped.Remove(character);
-        return Decision.Commit;
+        // Feasibility first: a refused nested move would doom the whole scope.
+        var stow = new MoveItem(item, character, character, 0, character);
+        var done = _inventory.CanMove.Invoke(context, stow) is null
+            ? _inventory.Move.Invoke(context, stow)
+            : _inventory.Release.Invoke(context, new ReleaseItem(item, character, character));
+        return done.Succeeded() ? Decision.Commit : Decision.Reject(done.Reason!);
     }
 
     private Decision SwitchBody(SimContext context, SwitchLight args)
     {
         var lights = context.Write(Flashlights);
-        if (!context.Read(Equipped).TryGet(args.Character, out var held) || !lights.TryGet(held.Item, out var light))
+        if (!TryHeld(context, args.Character, out var item) || !lights.TryGet(item, out var light))
         {
             return Decision.Reject(LightRejection.Nothing);
         }
 
-        if (args.On && (!context.Read(Battery).TryGet(held.Item, out var battery) || battery.Amount == 0))
+        if (args.On && (!context.Read(Battery).TryGet(item, out var battery) || battery.Amount == 0))
         {
             return Decision.Reject(LightRejection.Empty);
         }
 
-        lights.Set(held.Item, light with { On = args.On });
+        lights.Set(item, light with { On = args.On });
         return Decision.Commit;
     }
 
     private Decision DrainBody(SimContext context, PeriodicTick tick)
     {
-        var equipped = context.Read(Equipped);
         var lights = context.Write(Flashlights);
-        var batteries = context.Write(Battery);
-        foreach (var character in equipped)
+        var batteries = context.Read(Battery);
+        foreach (var attached in context.Read(_inventory.Attachments))
         {
-            // A destroyed item leaves a stale reference, which reads as absent.
-            var item = equipped.Get(character).Item;
-            if (!lights.TryGet(item, out var light) || !light.On || !batteries.TryGet(item, out var battery))
+            var item = attached.Source;
+            if (attached.Value.Role != Hand || !lights.TryGet(item, out var light) || !light.On || !batteries.TryGet(item, out var battery))
             {
                 continue;
             }
 
-            var left = Math.Max(0, battery.Amount - Lights[light.Definition].DrainPerStep);
-            batteries.Set(item, battery with { Amount = left });
-            if (left == 0)
+            var spent = Math.Min(battery.Amount, Lights[light.Definition].DrainPerStep);
+            var drained = ConsumeCharge.Invoke(context, new QuantityChange(item, battery.Resource, spent));
+            if (!drained.Succeeded())
+            {
+                return Decision.Reject(drained.Reason!);
+            }
+
+            if (spent == battery.Amount)
             {
                 lights.Set(item, light with { On = false });
             }

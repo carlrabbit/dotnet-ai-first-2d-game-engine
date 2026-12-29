@@ -52,7 +52,7 @@ public sealed class DiscoveryTests
         var declared = access switch
         {
             "write" => AccessSet.Of(Access.Write(game.Light.Battery)),
-            "structure" => AccessSet.Of(Access.Structure(game.Light.Equipped)),
+            "structure" => AccessSet.Of(Access.Structure(game.Items.Attachments)),
             _ => AccessSet.Exclusive,
         };
         var mutating = Operation.Define<int, bool>("mutating", declared, static (_, _) => true);

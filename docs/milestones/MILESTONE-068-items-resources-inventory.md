@@ -1,7 +1,7 @@
 # Milestone — Items, resources and inventory
 
 **ID:** M068
-**State:** ready
+**State:** implemented, awaiting planner review
 **Type:** feature
 
 ## Implementation responsibility
@@ -53,3 +53,7 @@ Performance: existing BenchmarkDotNet project with MemoryDiagnoser, short Releas
 
 ## Executor feasibility
 Baseline GPT-5.6 Luna, Windows active platform, direct dotnet Release; documented and previously exercised by M067, not independently run by planner. Existing source and contracts checked; no new dependencies, host provisioning, GPU or external asset production required. Initial preflight verify branch reconciliation, actual API and test/benchmark project names. If missing prerequisites prevent meaningful verification report blocker; do not fabricate evidence. Implementation may adapt internal APIs with rationale while preserving accepted semantics.
+
+## Completion note (2026-12-29)
+
+Delivered on the planning branch for review; not declared complete. Contract, commands, evidence and limitations: [inventory](../greenfield/inventory.md). Per obligation outcomes, deviations and open items: `.execution/M068.md`.

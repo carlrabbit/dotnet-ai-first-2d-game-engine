@@ -58,6 +58,8 @@ Delayed work is a typed request. The owner stores the `RequestHandle`; the handl
 
 ## Quantities
 
+`IReservoirOperations` supplies `Consume`, `Produce` and `Transfer` to a capability, so that a game with a mass policy can substitute `MassReservoirs` ([inventory](inventory.md)); `Quantities.Plain` is the default.
+
 `Reservoir` is an amount of one `ResourceDefinition` in whole base units within a capacity. `Reservoir.Register` adds the `quantity.bounds` invariant. `Quantities.Consume`, `Produce` and `Transfer` are defined per store or store pair and refuse with `quantity.missing`, `negative`, `incompatible` (different resource), `insufficient` or `capacity`, without effect. Capacity is compared with remaining room, so sums cannot overflow. A transfer conserves the total; onto itself it changes nothing. Zero is accepted and changes nothing.
 
 ## Discovery
@@ -86,9 +88,9 @@ game.Clock.AdvanceBy(estimate.Duration);                               // comple
 
 **Zombie Survival flashlight** (`SurvivalLight`):
 
-- The torch item holds its `Flashlight` and battery. The character holds only `Equipment(item)`.
+- The torch item holds its `Flashlight` and battery. It is equipped by being attached to the character's hand role in the [inventory](inventory.md).
 - Illumination applies when the character holds a flashlight with a compatible battery (`light.illumination-applicable`), also while it is off or empty. Whether it gives light now is the separate query `light.illuminating`: applicable, on and charged.
-- Equip and unequip attach and remove that relation at runtime. An item has one holder; unequipping switches it off.
+- Equip and unequip move the item at runtime. An item has one location; unequipping switches it off and stows it with the holder if it accepts it, otherwise releases it. A destroyed light leaves the hand free.
 - One fixed-step system drains held lights that are on and switches an empty one off.
 
 ```csharp
@@ -112,10 +114,8 @@ Declared hot paths: definition lookup, unobserved composed commands, synthesis s
 
 ## Limitations
 
-- Examples only: no inventory, crafting, equipment framework, power network, rendering, persistence or streaming.
+- Examples only: items and containment are the separate [inventory](inventory.md) contract; no crafting, equipment framework, power network, rendering, persistence or streaming.
 - No definition reload or runtime definition mutation.
-- Equip scans held items to keep one holder; it is meant for occasional actions, not per tick.
-- A destroyed item leaves its holder's hand occupied until unequipped.
-- The one-holder and busy rules hold for these commands; trusted low-level writes can break them.
+- The one-location and busy rules hold for these commands; trusted low-level writes can break them.
 - Applicability, outcomes and guarantees in metadata are authored claims, verified by tests rather than derived.
 - Windows only; Linux and NativeAOT were not run.

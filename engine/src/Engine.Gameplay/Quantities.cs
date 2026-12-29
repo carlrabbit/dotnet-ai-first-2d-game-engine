@@ -58,11 +58,33 @@ public readonly record struct QuantityChange(EntityId Id, DefinitionId<ResourceD
 public readonly record struct QuantityTransfer(EntityId From, EntityId To, long Amount);
 
 /// <summary>
+/// Who builds the reservoir operations of a composition, so that a game with an aggregate policy routes every
+/// change through compatible ones. <see cref="Quantities.Plain"/> keeps no aggregate.
+/// </summary>
+public interface IReservoirOperations
+{
+    Operation<QuantityChange, CommitResult> Consume(string name, ComponentStore<Reservoir> store);
+
+    Operation<QuantityChange, CommitResult> Produce(string name, ComponentStore<Reservoir> store);
+
+    Operation<QuantityTransfer, CommitResult> Transfer(string name, ComponentStore<Reservoir> from, ComponentStore<Reservoir> to);
+
+    /// <summary>What <see cref="CanProduce"/> reads.</summary>
+    AccessSet FeasibilityAccess(ComponentStore<Reservoir> store);
+
+    /// <summary>Read only: null when producing would be accepted now, otherwise why not.</summary>
+    string? CanProduce(SimContext context, ComponentStore<Reservoir> store, QuantityChange change);
+}
+
+/// <summary>
 /// Reusable operations over reservoir stores. Define each once per store (pair) and compose by <c>Invoke</c>.
 /// Every one checks before it writes; a refusal changes nothing.
 /// </summary>
 public static class Quantities
 {
+    /// <summary>The operations of this class, for compositions without an aggregate policy.</summary>
+    public static IReservoirOperations Plain { get; } = new PlainOperations();
+
     public static Operation<QuantityChange, CommitResult> Consume(string name, ComponentStore<Reservoir> store) =>
         Composed.Atomic<QuantityChange>(name, AccessSet.Of(Access.Write(store)), (context, change) =>
         {
@@ -128,4 +150,19 @@ public static class Quantities
 
             return Decision.Commit;
         });
+
+    private sealed class PlainOperations : IReservoirOperations
+    {
+        public Operation<QuantityChange, CommitResult> Consume(string name, ComponentStore<Reservoir> store) => Quantities.Consume(name, store);
+
+        public Operation<QuantityChange, CommitResult> Produce(string name, ComponentStore<Reservoir> store) => Quantities.Produce(name, store);
+
+        public Operation<QuantityTransfer, CommitResult> Transfer(string name, ComponentStore<Reservoir> from, ComponentStore<Reservoir> to) =>
+            Quantities.Transfer(name, from, to);
+
+        public AccessSet FeasibilityAccess(ComponentStore<Reservoir> store) => AccessSet.Of(Access.Read(store));
+
+        public string? CanProduce(SimContext context, ComponentStore<Reservoir> store, QuantityChange change) =>
+            context.Read(store).TryGet(change.Id, out var held) ? held.CanAccept(change.Resource, change.Amount) : QuantityRejection.Missing;
+    }
 }

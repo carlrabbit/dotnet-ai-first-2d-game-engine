@@ -31,7 +31,7 @@ This document indexes planned and completed implementation milestones.
 | M066 | [Generic sparse relationship storage](milestones/MILESTONE-066-relationship-storage.md) | Complete |
 | M067 | [Knowledge and perception](milestones/MILESTONE-067-knowledge-and-perception.md) | Complete |
 
-| M068 | [Items, resources and inventory](milestones/MILESTONE-068-items-resources-inventory.md) | Ready |
+| M068 | [Items, resources and inventory](milestones/MILESTONE-068-items-resources-inventory.md) | Implemented |
 
 ## Planned open milestones
 
