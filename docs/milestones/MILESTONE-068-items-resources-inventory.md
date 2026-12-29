@@ -1,7 +1,7 @@
 # Milestone — Items, resources and inventory
 
 **ID:** M068
-**State:** implemented, awaiting planner review
+**State:** complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -70,3 +70,6 @@ Review baseline: ed5d13d4f00521211917baf8a69147dab12f1b46. Owner authorized targ
 ## A2 — Authorized correction (2026-12-29)
 
 Baseline f4621bfa1733d0df72f310e98cb919eec3ec6228. A1 accepted. F04 (AC-03): default TryMerge must refuse distinct stateful collections even when states compare equal; only NoState may merge by default. Preserve authorized self-merge no-op and explicit authored merge policies. Regression: two equal extensive states of 100 each refuse by default with identities, quantities, state and location unchanged; explicit conservative merge yields 200 and correct quantity, survivor identity and disposal of other. Verify stateless and existing freshness behavior. Run Release build, Simulation, Gameplay and Navigation suites, affected conversion allocation characterization; update operative docs and ledger. No scope expansion. Leave PR open.
+
+## Closure (2026-12-29)
+Planner accepted all AC-01–09 and DOC-01 at implementation head 0f643efa6a7387553a9c522c27d4c8498756f102; F01–F04 resolved. Owner authorized documentation sync and merge. Reported Windows Release build clean; 667 tests passed; inventory characterization passed, conversion 16 B unchanged. Source review, not independent execution. Linux/NativeAOT not qualified. M069 remains planned and independent.
