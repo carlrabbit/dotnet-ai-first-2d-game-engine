@@ -197,6 +197,8 @@ export class Composer {
       const outside = [...region.placements, ...(region.physical ?? [])]
         .filter((p) => !(p.u >= 0 && p.u <= this.extent.width && p.n >= 0 && p.n <= this.extent.height && Number.isFinite(p.y)));
       staleness.push({ kind: "hard", name: `materialized region '${name}' lies within the site`, check: () => ({ satisfied: outside.length === 0, detail: outside.map((p) => p.id).join(", ") || "all inside" }) });
+      if (region.inputs.atlas !== this.atlasDigest)
+        staleness.push({ kind: "preference", name: `materialized region '${name}' was declared against the current atlas`, check: () => ({ satisfied: false, detail: `declared against ${region.inputs.atlas.slice(0, 16)}, current ${this.atlasDigest.slice(0, 16)}` }) });
       const stale = Object.entries(region.inputs.assets)
         .filter(([id, revision]) => this.catalog.packages.has(id) && this.catalog.packages.get(id)!.revision !== revision &&
           [...region.placements, ...(region.physical ?? [])].some((p) => p.asset === id))

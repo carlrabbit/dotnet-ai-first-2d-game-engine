@@ -31,7 +31,8 @@ does not belong to the region, is refused. A moved placement takes its physics a
 
 Constraints that depend on placements must be given to `require` as functions: they are judged on the
 resolved content, so a manual edit cannot pass on the strength of what was generated. An adopted asset
-revision that the declaration predates is reported as an unmet preference.
+revision that the declaration predates, or an atlas digest other than the current one, is reported as an unmet
+preference; the declaration keeps its provenance and nothing is rematerialized.
 
 `recompose(declaration, generated, { protect, bounds, accept })` updates what nobody edited or protected and
 reports the rest as conflicts. Nothing outside the region changes. An update needs both its current and its

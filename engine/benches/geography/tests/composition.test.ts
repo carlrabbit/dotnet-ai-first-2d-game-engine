@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { confined, hv05, openCatalog, profileProblems, readPackage, StaleRevision } from "../src/catalog.ts";
-import { exportScene, isCompleteExport, manifestOf, recoverExport } from "../src/export.ts";
+import { exportScene, isCompleteExport, manifestOf } from "../src/export.ts";
 import { Shape } from "../src/geometry.ts";
 import { materialize, recompose } from "../src/materialize.ts";
 import { distribute, supportedBy, transitionOf } from "../src/place.ts";
@@ -208,7 +208,7 @@ describe("export", () => {
     const manifest = JSON.parse(readFileSync(join(target, "manifest.json"), "utf8"));
     expect(manifest.schemaVersion).toBe(3);
     expect(manifest.physicalPlacements[0]).toMatchObject({ x: 1500, y: 0, z: -500 });
-    expect(existsSync(`${target}.staging`)).toBe(false);
+    expect(existsSync(`${target}.staging`) || existsSync(`${target}.previous`)).toBe(false);
   });
   test("an unmet hard constraint or a changed source leaves the previous export", () => {
     const { root, catalog } = tileCatalog();
@@ -222,45 +222,24 @@ describe("export", () => {
     expect(() => exportScene(compose(catalog).resolve(), catalog, target)).toThrow();
     expect(tree(target)).toEqual(before);
   });
-  test("an interrupted replacement recovers the last whole export", () => {
+  test("replacement repairs the target and removes only its obsolete files", () => {
     const { catalog } = tileCatalog();
-    const target = join(scratch(), "scene"), previous = `${target}.previous`, staging = `${target}.staging`;
-    const scene = () => compose(catalog).resolve();
-    const unmet = () => {
-      const s = compose(catalog);
-      s.require("hard", "impossible", false, "by construction");
-      return s.resolve();
-    };
-    exportScene(scene(), catalog, target);
+    const out = scratch(), target = join(out, "scene");
+    exportScene(compose(catalog).resolve(), catalog, target);
     const whole = tree(target);
+    // As an interrupted publication and an older layout would leave it, beside another scene's directory.
+    rmSync(join(target, "manifest.json"));
+    mkdirSync(join(target, "maps"));
+    writeFileSync(join(target, "maps", "old.png"), "old");
+    writeFileSync(join(target, "packages", "tile", "old.bin"), "old");
+    mkdirSync(join(out, "other"));
+    writeFileSync(join(out, "other", "keep"), "keep");
+    expect(isCompleteExport(target)).toBe(false);
+
+    exportScene(compose(catalog).resolve(), catalog, target);
+    expect(tree(target)).toEqual(whole);
     expect(isCompleteExport(target)).toBe(true);
-
-    // Previous only: restored even though the next export then fails.
-    renameSync(target, previous);
-    expect(() => exportScene(unmet(), catalog, target)).toThrow("unsatisfied");
-    expect(tree(target)).toEqual(whole);
-    expect(existsSync(previous)).toBe(false);
-
-    // A broken target beside the previous one: the previous one wins.
-    cpSync(target, previous, { recursive: true });
-    rmSync(join(target, "manifest.json"));
-    recoverExport(target);
-    expect(tree(target)).toEqual(whole);
-
-    // A whole target beside a previous one, and an incomplete stage.
-    cpSync(target, previous, { recursive: true });
-    mkdirSync(staging);
-    writeFileSync(join(staging, "manifest.json"), "{");
-    exportScene(scene(), catalog, target);
-    expect(tree(target)).toEqual(whole);
-    expect(existsSync(previous) || existsSync(staging)).toBe(false);
-
-    // Neither whole: nothing is destroyed.
-    cpSync(target, previous, { recursive: true });
-    rmSync(join(target, "manifest.json"));
-    rmSync(join(previous, "manifest.json"));
-    expect(() => recoverExport(target)).toThrow("neither");
-    expect(existsSync(target) && existsSync(previous)).toBe(true);
+    expect(Object.keys(tree(out)).filter((path) => !path.startsWith("scene/"))).toEqual(["other/keep"]);
   });
   test("an asset outside the catalog cannot be exported", () => {
     const { catalog } = tileCatalog();

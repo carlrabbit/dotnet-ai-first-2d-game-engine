@@ -3,7 +3,8 @@
  * checks the engine's consumers are expected to pass, and provenance. Metres become integer
  * centimetres here, on the engine ground plane (+X east, +Z south).
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { confined, packageOf, verifyReceipt, type Catalog } from "./catalog.ts";
 import { centimetres, toEngine } from "./frame.ts";
@@ -80,32 +81,29 @@ export function isCompleteExport(directory: string): boolean {
 }
 
 /**
- * Restores the last whole export after a replacement was interrupted. A directory is only ever removed
- * while a whole one remains. A staging directory is never promoted: it was not accepted.
- */
-export function recoverExport(target: string) {
-  const previous = `${target}.previous`;
-  if (!existsSync(previous)) return;
-  if (!existsSync(target)) renameSync(previous, target);
-  else if (isCompleteExport(target)) rmSync(previous, { recursive: true, force: true });
-  else if (isCompleteExport(previous)) {
-    rmSync(target, { recursive: true, force: true });
-    renameSync(previous, target);
-  } else throw new Error(`neither '${target}' nor '${previous}' is a whole export; inspect them before exporting`);
-}
-
-/**
- * Writes beside the target and replaces it only once every copied package verifies against its adopted
- * revision, so that a failed export leaves the previous one in place. Replacement is two renames, not
- * atomic: an interruption between them is repaired by the next export. Only the target is replaced.
+ * Stages the complete output in a local temporary directory, validates it and only then replaces the target,
+ * so that any failure before publication leaves the target untouched. Publication is not atomic and keeps no
+ * history: an interrupted one is repaired by exporting again, and consumers validate before they consume.
+ * Nothing outside the target is changed.
  */
 export function exportScene(scene: Scene, catalog: Catalog, target: string): ExportReport {
-  recoverExport(target);
   const hard = unsatisfied(scene).filter((c) => c.kind !== "preference");
   if (hard.length) throw new Error(`unsatisfied intent: ${hard.map((c) => `${c.name}: ${c.detail}`).join("; ")}`);
-  const stage = `${target}.staging`;
-  rmSync(stage, { recursive: true, force: true });
-  mkdirSync(stage, { recursive: true });
+  const stage = mkdtempSync(join(tmpdir(), "geography-export-"));
+  try {
+    const report = stageScene(scene, catalog, stage);
+    if (!isCompleteExport(stage)) throw new Error("the staged export does not validate; nothing was published");
+    rmSync(target, { recursive: true, force: true });
+    cpSync(stage, target, { recursive: true });
+    // Read back what was published, through whatever holds the target.
+    if (!isCompleteExport(target)) throw new Error(`'${target}' does not validate after publication; export again`);
+    return { directory: target, ...report };
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+function stageScene(scene: Scene, catalog: Catalog, stage: string): Omit<ExportReport, "directory"> {
   let bytes = 0, files = 0;
   const write = (name: string, value: unknown) => {
     const text = JSON.stringify(value, null, 1) + "\n";
@@ -135,15 +133,5 @@ export function exportScene(scene: Scene, catalog: Catalog, target: string): Exp
     constraints: scene.constraints, lowering: { resolutionMetres: 0.5, areaDifference: scene.loweringError },
     manifestSha256: sha256(readFileSync(join(stage, "manifest.json"))),
   });
-  // Recovery above left no previous directory beside the target.
-  const previous = `${target}.previous`;
-  if (existsSync(target)) renameSync(target, previous);
-  try {
-    renameSync(stage, target);
-  } catch (error) {
-    if (existsSync(previous)) renameSync(previous, target);
-    throw error;
-  }
-  rmSync(previous, { recursive: true, force: true });
-  return { directory: target, files, bytes, packages: assets.length, digest };
+  return { files, bytes, packages: assets.length, digest };
 }

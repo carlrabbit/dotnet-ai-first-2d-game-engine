@@ -50,8 +50,11 @@ and discards its edits.
 
 Each export holds `manifest.json`, `packages/<id>` (byte identical, receipt verified), `checks.json`,
 `provenance.json`, and nothing else. Review maps go to `<games>/Review/GeographyBench/M063/<scene>` (with
-`--out`, to `<out>/review/<scene>`). Replacement is not atomic: the next export first restores a whole
-`<scene>.previous` if an interruption left one, and refuses if neither directory is whole. From `engine/`:
+`--out`, to `<out>/review/<scene>`). The export is staged in a local temporary directory, validated,
+and only then replaces the scene directory, removing what is no longer part of it; a failure before that
+leaves the published one untouched. Publication is not atomic and no previous version is kept: repair an
+interrupted one by exporting again. Consumers validate the manifest digest and package receipts before use,
+as `isCompleteExport` does. From `engine/`:
 
 ```powershell
 dotnet run -c Release --project src/Engine.Viewer -- verify --manifest $export/manifest.json --checks $export/checks.json

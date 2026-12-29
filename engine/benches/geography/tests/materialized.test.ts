@@ -72,6 +72,29 @@ describe("materialized authority", () => {
     expect(next.declaration.inputs.assets.wall).toBe(held.inputs.assets.wall!);
     expect(next.report.conflicts.map((c) => c.id)).toEqual(["yard/wall-0"]);
   });
+  test("a changed atlas is reported and provenance stays while content is unresolved", () => {
+    const held = declared();
+    const at = (atlas: string, materialized?: MaterializedRegion[]) => {
+      const s = compose({ materialized });
+      s.basedOn(atlas);
+      return s.resolve();
+    };
+    const made = materialize(at("first"), "yard");
+    const unmet = (atlas: string, declaration: MaterializedRegion) => at(atlas, [declaration]).constraints.filter((c) => !c.satisfied);
+    expect(unmet("first", made)).toEqual([]);
+    expect(unmet("second", made)).toMatchObject([{ kind: "preference", name: expect.stringContaining("atlas") }]);
+    expect(at("second", [made]).placements).toEqual(at("first").placements);
+    expect(made.inputs.atlas).toBe("first");
+
+    made.placements[0]!.n += 1;
+    const generated = compose({ margin: 0.3 });
+    generated.basedOn("second");
+    const kept = recompose(made, generated.resolve(), {});
+    expect(kept.report.conflicts.map((c) => c.id)).toEqual(["yard/wall-0"]);
+    expect(kept.declaration.inputs.atlas).toBe("first");
+    expect(unmet("second", kept.declaration)).toHaveLength(1);
+    expect(held.inputs.atlas).toBe("none");
+  });
   test("generator changes and deletions are reported and unaffected content is preserved", () => {
     const held = declared();
     const changed = recompose(held, compose({ margin: 0.3 }).resolve(), {});
