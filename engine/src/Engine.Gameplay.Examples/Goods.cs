@@ -122,6 +122,21 @@ public sealed class GoodsRules(DefinitionCatalog<GoodsDefinition> catalog) : Ite
 
     public override Condition Materialized(GoodsDefinition definition) => new(definition.Freshness);
 
+    // Freshness describes every unit alike, so both parts of a split and what remains keep it.
+    public override bool TrySplit(
+        GoodsDefinition definition, in Condition source, long separated, long total, out Condition remaining, out Condition part)
+    {
+        remaining = part = source;
+        return true;
+    }
+
+    public override bool TryConsume(
+        GoodsDefinition definition, in Condition source, long consumed, long total, out Condition remaining)
+    {
+        remaining = source;
+        return true;
+    }
+
     public override bool TryMerge(
         GoodsDefinition definition, in Condition survivor, long survivorQuantity, in Condition other, long otherQuantity, out Condition merged)
     {

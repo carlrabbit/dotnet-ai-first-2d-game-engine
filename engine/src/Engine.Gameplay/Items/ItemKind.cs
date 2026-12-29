@@ -39,11 +39,24 @@ public abstract class ItemRules<TDefinition, TState>
     /// <summary>Whether this state may be given up when a collection becomes stock.</summary>
     public virtual bool Representable(TDefinition definition, in TState state) => state.Equals(Materialized(definition));
 
-    /// <summary>The states of the remaining and the separated part of a split. False refuses it.</summary>
+    /// <summary>
+    /// The states of the remaining and the separated part of a partial split. False refuses it. Only a kind
+    /// without state (<see cref="NoState"/>) splits by default: copying arbitrary state could duplicate it.
+    /// </summary>
     public virtual bool TrySplit(TDefinition definition, in TState source, long separated, long total, out TState remaining, out TState part)
     {
         remaining = part = source;
-        return true;
+        return typeof(TState) == typeof(NoState);
+    }
+
+    /// <summary>
+    /// The state of what remains after using up part of a collection. False refuses it. Only a kind without
+    /// state consumes partially by default, since unchanged state may no longer fit the smaller quantity.
+    /// </summary>
+    public virtual bool TryConsume(TDefinition definition, in TState source, long consumed, long total, out TState remaining)
+    {
+        remaining = source;
+        return typeof(TState) == typeof(NoState);
     }
 
     /// <summary>The state of two collections made one. False refuses; by default only equal states combine.</summary>
@@ -502,6 +515,12 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
         var parent = _inventory.ParentOf(context, split.Source, out var role);
         if (split.Amount == source.Quantity)
         {
+            // The move authorizes the holders; the collection's own protection applies too.
+            if (_inventory.Authorize(context, split.Actor, split.Source) is { } guarded)
+            {
+                return Decision.Reject(guarded);
+            }
+
             var move = new MoveItem(split.Source, parent, split.Destination, 0, split.Actor);
             if (_inventory.CheckMove(context, in move, placed: false, out var plan) is { } refused)
             {
@@ -653,6 +672,13 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
             return Decision.Reject(unfit);
         }
 
+        // Each walk covers the collection itself and every holder around it.
+        if ((_inventory.Authorize(context, merge.Actor, merge.Survivor) ??
+            _inventory.Authorize(context, merge.Actor, merge.Other)) is { } denied)
+        {
+            return Decision.Reject(denied);
+        }
+
         if (merge.Survivor == merge.Other)
         {
             return Decision.Commit;
@@ -680,11 +706,6 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
         if (other.Quantity > long.MaxValue - survivor.Quantity)
         {
             return Decision.Reject(InventoryRejection.Overflow);
-        }
-
-        if ((_inventory.Authorize(context, merge.Actor, from) ?? _inventory.Authorize(context, merge.Actor, to)) is { } denied)
-        {
-            return Decision.Reject(denied);
         }
 
         long mass = 0;
@@ -745,7 +766,7 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
         }
 
         if ((CheckRoom(context, args.Holder, data) ??
-            _inventory.Authorize(context, args.Actor, parent) ??
+            _inventory.Authorize(context, args.Actor, args.Stack) ??
             _inventory.Authorize(context, args.Actor, args.Holder)) is { } reason)
         {
             return Decision.Reject(reason);
@@ -798,7 +819,13 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
             return Decision.Reject(args.Amount < 0 ? InventoryRejection.Amount : InventoryRejection.Insufficient);
         }
 
+        // Using up what lies in the world would take it without the pickup rules.
         var parent = _inventory.ParentOf(context, args.Stack, out var role);
+        if (IsPlaced(context, args.Stack, parent))
+        {
+            return Decision.Reject(InventoryRejection.Placed);
+        }
+
         if (_inventory.Authorize(context, args.Actor, args.Stack) is { } denied)
         {
             return Decision.Reject(denied);
@@ -810,6 +837,13 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
         }
 
         var data = Catalog[stack.Definition];
+        var remaining = stack.State;
+        if (args.Amount != stack.Quantity &&
+            !_rules.TryConsume(data, stack.State, args.Amount, stack.Quantity, out remaining))
+        {
+            return Decision.Reject(InventoryRejection.UnmatchedState);
+        }
+
         long mass = 0;
         if (_inventory.Mass is { } policy)
         {
@@ -834,7 +868,7 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
         }
         else
         {
-            context.Write(Stacks).Set(args.Stack, stack with { Quantity = stack.Quantity - args.Amount });
+            context.Write(Stacks).Set(args.Stack, stack with { Quantity = stack.Quantity - args.Amount, State = remaining });
         }
 
         return Decision.Commit;

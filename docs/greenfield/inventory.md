@@ -85,11 +85,15 @@ Conversions need exclusive access:
 |---|---|---|
 | `Materialize` | stock becomes a new collection | `Materialized(definition)` |
 | `Aggregate` | the collection is destroyed | refused unless `Representable(state)` |
-| `Split` | the source keeps its identity with the remainder; splitting all moves the source | `TrySplit` |
+| `Split` | the source keeps its identity with the remainder; splitting all moves the source | partial: `TrySplit`, refused by default for a stateful kind; all: unchanged |
 | `Merge` | the named survivor stays, the other is destroyed | `TryMerge`, equal states only by default |
-| `ConsumeFromStack` | using all destroys it | unchanged |
+| `ConsumeFromStack` | using all destroys it | partial: `TryConsume`, refused by default for a stateful kind |
 
-`Aggregate`, `Merge` and partial `Split` refuse a collection with contents or stock of its own, a placed one, and whatever `Unmatched` reports (the reference rules report batteries and containers). Nothing converts automatically, and a definition may allow only some representations.
+`TrySplit` and `TryConsume` author how state is divided or what remains. Only a `NoState` kind copies by default; a stateful kind without them is refused `inventory.unmatched-state`, with nothing changed. The reference rules copy freshness, which holds for every unit alike. State that is an amount for the whole collection must be partitioned by these methods, and its kind must also author `TryMerge`: the default keeps one of two equal states, which would lose the other amount.
+
+`Split`, `Merge`, `Aggregate` and `ConsumeFromStack` refuse a collection with contents or stock of its own, and whatever `Unmatched` reports (the reference rules report batteries and containers). A collection lying in the world is refused `inventory.placed` by all of them, including a full split and full consumption: it is picked up first. There is no in-place consumption.
+
+With an access policy, these four authorize every affected collection and each holder around it (both operands of a merge, and the source of a split even when all of it moves), and also the destination holder. A refusal is `inventory.access-denied` with nothing changed. Nothing converts automatically, and a definition may allow only some representations.
 
 ## Mass and access
 
@@ -154,6 +158,8 @@ BenchmarkDotNet short job, 1,000 and 10,000 stock entries, depth 1 and 8. Means 
 - 3 rounds of 26,000 mixed operations each, including 8,000 conversions: 128,000–129,680 B allocated per round (64 B per conversion group of four), no collections, and unchanged entity slots, pair counts and reserved capacities. Retained managed memory after a forced full collection rose by 112 B per round, the size of the measurement's own result records.
 - Base shape storage: 1,003 stock pairs in capacity 1,024; with 10,000 entries, 10,003 in 16,384. Retained memory of a populated world: about 0.29 MB (base), 2.1 MB (10,000 definitions or entries), 0.76 MB (1,000 descendants).
 - Observed entry churn allocated 96 B per churn pair (48 B per command) with the subscription drained. Undrained evidence is retained until drained: 100 churns held 800 records, about 75 KB.
+
+After the A1 correction of conversions, `inventory` was rerun with the same result: unchanged records per command, unchanged storage and retention, 0 B for the unobserved operations except 24 B in total over 10,000 containment moves of the base shape, and 320,000 B over 20,000 conversion commands (16 B each). The `*InventoryConversion*` short job gave 4.9 µs and 16 B per command; the mean differs from the earlier 2.3 µs on this shared machine and is diagnostic only.
 
 `InventoryAllocationTests` keeps the same workload and fails at one allocated byte per step or more, and requires unchanged storage over repeated conversions.
 
