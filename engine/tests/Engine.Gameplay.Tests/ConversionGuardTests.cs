@@ -13,7 +13,7 @@ public sealed class ConversionGuardTests
         public override Item Traits(GoodsDefinition definition) => new(definition.Categories);
     }
 
-    private sealed class Partitioned : Unpartitioned
+    private class Partitioned : Unpartitioned
     {
         public override bool TrySplit(
             GoodsDefinition definition, in Load source, long separated, long total, out Load remaining, out Load part)
@@ -27,6 +27,21 @@ public sealed class ConversionGuardTests
             TrySplit(definition, source, consumed, total, out remaining, out _);
     }
 
+    private sealed class Conserving : Partitioned
+    {
+        public override bool TryMerge(
+            GoodsDefinition definition, in Load survivor, long survivorQuantity, in Load other, long otherQuantity, out Load merged)
+        {
+            merged = new(checked(survivor.Total + other.Total));
+            return true;
+        }
+    }
+
+    private sealed class Stateless : ItemRules<GoodsDefinition, NoState>
+    {
+        public override Item Traits(GoodsDefinition definition) => new(definition.Categories);
+    }
+
     private sealed class Batches
     {
         public Batches(ItemRules<GoodsDefinition, Load> rules)
@@ -34,7 +49,7 @@ public sealed class ConversionGuardTests
             var catalog = new DefinitionCatalog<GoodsDefinition>([new("batch", GoodsCategory.Material, 1)]);
             var world = new SimulationWorld();
             Clock = world.Coordinate();
-            var inventory = new Inventory(world);
+            var inventory = _inventory = new Inventory(world);
             Kind = new ItemKind<GoodsDefinition, Load>(inventory, "batch", catalog, rules);
             (Shelf, Pile) = Clock.Setup(context =>
             {
@@ -47,6 +62,8 @@ public sealed class ConversionGuardTests
             });
         }
 
+        private readonly Inventory _inventory;
+
         public SimulationCoordinator Clock { get; }
 
         public ItemKind<GoodsDefinition, Load> Kind { get; }
@@ -54,6 +71,26 @@ public sealed class ConversionGuardTests
         public EntityId Shelf { get; }
 
         public EntityId Pile { get; }
+
+        /// <summary>Another collection on the shelf, and everything observable of it and the first.</summary>
+        public EntityId Add(long quantity, long load) => Clock.Setup(context =>
+        {
+            var id = context.CreateEntity();
+            _ = Kind.InitializeStack(context, id, Kind.Catalog.IdOf("batch"), quantity, new Load(load));
+            _ = _inventory.Move.Invoke(context, new(id, default, Shelf));
+            return id;
+        });
+
+        public (bool Alive, long Quantity, long Load, EntityId Holder) Observe(EntityId id) => Clock.Setup(context =>
+        {
+            if (!context.IsAlive(id))
+            {
+                return default;
+            }
+
+            var stack = context.Read(Kind.Stacks).Get(id);
+            return (true, stack.Quantity, stack.State.Total, _inventory.ParentOf(context, id));
+        });
 
         public (long Quantity, long Load) Of(EntityId id) => Clock.Setup(context =>
         {
@@ -91,6 +128,58 @@ public sealed class ConversionGuardTests
         await Assert.That((part.Result.IsCommitted, consumed.IsCommitted)).IsEqualTo((true, true));
         await Assert.That(parts).IsEqualTo(((7L, 700L), (3L, 300L)));
         await Assert.That(batches.Of(batches.Pile)).IsEqualTo((5L, 500L));
+    }
+
+    [Test]
+    public async Task EqualStatesDoNotMergeWithoutAnAuthoredPolicy()
+    {
+        var batches = new Batches(new Unpartitioned());
+        var first = batches.Add(4, 100);
+        var second = batches.Add(6, 100);
+        var before = (batches.Observe(first), batches.Observe(second));
+
+        var refused = batches.Clock.Execute(batches.Kind.Merge, new(first, second)).Reason;
+        var self = batches.Clock.Execute(batches.Kind.Merge, new(first, first));
+
+        await Assert.That((refused, self.Status)).IsEqualTo((InventoryRejection.UnmatchedState, CommitStatus.NoChange));
+        await Assert.That((batches.Observe(first), batches.Observe(second))).IsEqualTo(before);
+        await Assert.That(before).IsEqualTo(((true, 4L, 100L, batches.Shelf), (true, 6L, 100L, batches.Shelf)));
+    }
+
+    [Test]
+    public async Task AnAuthoredConservativeMergeAddsBothAmounts()
+    {
+        var batches = new Batches(new Conserving());
+        var survivor = batches.Add(4, 100);
+        var other = batches.Add(6, 100);
+
+        var merged = batches.Clock.Execute(batches.Kind.Merge, new(survivor, other));
+
+        await Assert.That(merged.IsCommitted).IsTrue();
+        await Assert.That(batches.Observe(survivor)).IsEqualTo((true, 10L, 200L, batches.Shelf));
+        await Assert.That(batches.Observe(other).Alive).IsFalse();
+    }
+
+    [Test]
+    public async Task AKindWithoutStateMergesByDefault()
+    {
+        var catalog = new DefinitionCatalog<GoodsDefinition>([new("batch", GoodsCategory.Material, 1)]);
+        var world = new SimulationWorld();
+        var clock = world.Coordinate();
+        var kind = new ItemKind<GoodsDefinition, NoState>(new Inventory(world), "batch", catalog, new Stateless());
+        var (survivor, other) = clock.Setup(context =>
+        {
+            var (first, second) = (context.CreateEntity(), context.CreateEntity());
+            _ = kind.InitializeStack(context, first, catalog.IdOf("batch"), 4, default);
+            _ = kind.InitializeStack(context, second, catalog.IdOf("batch"), 6, default);
+            return (first, second);
+        });
+
+        var merged = clock.Execute(kind.Merge, new(survivor, other));
+        var after = clock.Setup(context => (context.Read(kind.Stacks).Get(survivor).Quantity, context.IsAlive(other)));
+
+        await Assert.That(merged.IsCommitted).IsTrue();
+        await Assert.That(after).IsEqualTo((10L, false));
     }
 
     [Test]

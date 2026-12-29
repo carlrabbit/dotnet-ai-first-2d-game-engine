@@ -59,12 +59,15 @@ public abstract class ItemRules<TDefinition, TState>
         return typeof(TState) == typeof(NoState);
     }
 
-    /// <summary>The state of two collections made one. False refuses; by default only equal states combine.</summary>
+    /// <summary>
+    /// The state of two collections made one. False refuses. Only a kind without state (<see cref="NoState"/>)
+    /// merges by default: keeping one of two equal states could lose what the other holds.
+    /// </summary>
     public virtual bool TryMerge(
         TDefinition definition, in TState survivor, long survivorQuantity, in TState other, long otherQuantity, out TState merged)
     {
         merged = survivor;
-        return survivor.Equals(other);
+        return typeof(TState) == typeof(NoState);
     }
 
     /// <summary>

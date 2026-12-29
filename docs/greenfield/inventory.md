@@ -86,10 +86,10 @@ Conversions need exclusive access:
 | `Materialize` | stock becomes a new collection | `Materialized(definition)` |
 | `Aggregate` | the collection is destroyed | refused unless `Representable(state)` |
 | `Split` | the source keeps its identity with the remainder; splitting all moves the source | partial: `TrySplit`, refused by default for a stateful kind; all: unchanged |
-| `Merge` | the named survivor stays, the other is destroyed | `TryMerge`, equal states only by default |
+| `Merge` | the named survivor stays, the other is destroyed | `TryMerge`, refused by default for a stateful kind, also between equal states |
 | `ConsumeFromStack` | using all destroys it | partial: `TryConsume`, refused by default for a stateful kind |
 
-`TrySplit` and `TryConsume` author how state is divided or what remains. Only a `NoState` kind copies by default; a stateful kind without them is refused `inventory.unmatched-state`, with nothing changed. The reference rules copy freshness, which holds for every unit alike. State that is an amount for the whole collection must be partitioned by these methods, and its kind must also author `TryMerge`: the default keeps one of two equal states, which would lose the other amount.
+`TrySplit`, `TryConsume` and `TryMerge` author how state is divided, what remains and how two states combine. Only a `NoState` kind does any of these by default; a stateful kind without the method is refused `inventory.unmatched-state`, with nothing changed, even when two states are equal. Merging a collection with itself stays an authorized no-op. The reference rules copy freshness, which holds for every unit alike, merge equal freshness and blend it to the lower value where a definition says so. State that is an amount for the whole collection is partitioned by the first two and added by `TryMerge`.
 
 `Split`, `Merge`, `Aggregate` and `ConsumeFromStack` refuse a collection with contents or stock of its own, and whatever `Unmatched` reports (the reference rules report batteries and containers). A collection lying in the world is refused `inventory.placed` by all of them, including a full split and full consumption: it is picked up first. There is no in-place consumption.
 
@@ -160,6 +160,8 @@ BenchmarkDotNet short job, 1,000 and 10,000 stock entries, depth 1 and 8. Means 
 - Observed entry churn allocated 96 B per churn pair (48 B per command) with the subscription drained. Undrained evidence is retained until drained: 100 churns held 800 records, about 75 KB.
 
 After the A1 correction of conversions, `inventory` was rerun with the same result: unchanged records per command, unchanged storage and retention, 0 B for the unobserved operations except 24 B in total over 10,000 containment moves of the base shape, and 320,000 B over 20,000 conversion commands (16 B each). The `*InventoryConversion*` short job gave 4.9 µs and 16 B per command; the mean differs from the earlier 2.3 µs on this shared machine and is diagnostic only.
+
+After the A2 merge default, `inventory` gave the same allocations and records per command, and the conversion short job 1.6 µs and 16 B per command; its three conversion means so far (2.3, 4.9 and 1.6 µs) show the timing noise of this machine.
 
 `InventoryAllocationTests` keeps the same workload and fails at one allocated byte per step or more, and requires unchanged storage over repeated conversions.
 
