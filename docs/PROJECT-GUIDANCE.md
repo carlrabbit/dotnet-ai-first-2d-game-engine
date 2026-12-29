@@ -1,6 +1,6 @@
 # Project planning guidance
 
-Last updated: 2026-12-26. Owner-approved planning direction from the guide migration and validation timing discussion. This is planning context; transfer implementation-affecting decisions into the ready milestone or ordinary operative authority.
+Last updated: 2026-12-29. Owner-approved planning direction from the guide migration and validation timing discussion. This is planning context; transfer implementation-affecting decisions into the ready milestone or ordinary operative authority.
 
 ## Validation timing: incremental replacement alongside architecture
 
@@ -15,6 +15,21 @@ If existing infrastructure materially obstructs current delivery, address that s
 ## Planning workflow
 
 Use the pinned guide's agent-scale milestone, executor-oriented context, lightweight obligation accounting and autonomous implementation. Distinguish requirements from recommendations and bring consequential product decisions to the owner. Internal documentation supports actual games and agents; external documentation/distribution requirements and profile scope remain subject to separate discussion. No new profiles, planning extensions or tooling are adopted by this update.
+
+## Engine capability sufficiency — planning and critical review
+
+Apply the [engine support and game-authored semantics policy](greenfield/engineering.md#engine-support-and-game-authored-semantics) to greenfield milestone preparation and review. A scenario that can be implemented with arbitrary C# and simulation primitives does not establish that the engine provides the intended domain capability. Equally, a new generic service is not justified merely by imagining future consumers.
+
+During planning, inspect actual source, contracts and representative consumers; for each material capability identify:
+
+1. What the engine already provides (concrete types/operations and their limits), what game authors must decide or supply, and what reusable mechanism is missing for the current intended workload. Distinguish shared domain mechanism, pure computational primitive, and illustrative game code.
+2. Where the missing support is implemented and how a game consumes it. Provide a technical recommendation at the useful contract/algorithm level: inputs/outputs, state and ownership, composition and failure/unknown semantics, interaction with existing authority and lifetime, and alternatives or bounded experiments where material. Do not prescribe an API spelling absent a reason. Do not leave quality-critical gaps as wishes like "support planning", "be reusable" or "make it efficient".
+3. For reasoning-relevant capabilities, examine actual applicability/discovery, observation/knowledge, feasibility, execution, estimation and prospective composition against the requested scenarios. Identify deliberate limits and their consumer consequences, not a compulsory checklist of interfaces. Prefer shared domain calculations for equivalent execution and prediction; avoid invented capability metadata, omniscient planning or speculative world mutation.
+4. Establish discriminating evidence: representative real consumption of the reusable facility; an additive authored variation reusing unchanged mechanics (where applicable); meaningful failure/unknown and isolation boundaries; workload/retention evidence where relevant. Identify durable checks; do not require a separate integration test for each row or every definition.
+
+**Planner-owned readiness challenge:** imagine an implementer delivering green tests using mostly hardcoded game logic, or conversely delivering an unused overly general framework. Would the acceptance contract and evidence distinguish either from the desired engine capability? If not, revise the plan before readiness. Inspect affected prior subsystem contracts rather than assuming a read/execute pair is sufficient for a new composing consumer. Map each material missing mechanism to a concrete delivery/acceptance obligation and seed it in the ledger at readiness; do not create a new form, registry, separate review gate or universal interface. The technical recommendation is guidance except for genuine constraints and required observable semantics. Leave reversible implementation choices with the executor.
+
+During implementation review, inspect actual call sites and domain code, not just class names, tests or reports; confirm the reusable mechanism owns the common semantics, is demonstrably consumed, and new content does not need duplicate plumbing. Distinguish a real unmet obligation from an intentional scope limit or a newly discovered requirement. Use focused corrections within the accepted contract; amend explicit new scope under the guide. Do not reopen completed milestones by default; extend them when a concrete consumer requires support.
 
 ## Greenfield profile reconciliation — 2026-12-25
 
