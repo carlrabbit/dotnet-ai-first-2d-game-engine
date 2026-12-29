@@ -1,6 +1,6 @@
 # M063 — Geography Bench
 
-**State:** ready
+**State:** complete
 **ID:** M063
 **Type:** feature
 **Goal:** Deliver an AI-first, inspectable TypeScript/Bun geography authoring bench, three runnable local landscape examples, and engine-ready resolved content. Share the Lānaʻi reference atlas, not game worlds or mandatory production profiles.
@@ -97,3 +97,7 @@ Planner reviewed A01 at 37ee16e70b989912005cc3590ecb05e705a056bd. A01-01/03/05 a
 - A02-03: Navigation source review accepts selective finer-arc retry in MeshBuilder (4 to 12 quadrant segments, unchanged MeshRadius/Halo, repeated clearance check, unknown on failure). OffsetClearanceTests uses actual quantized obstacle ring, 30/40 cm profiles, route success, no unknown leaves and independent oracle checking triangle edges. Demonstrate regression sensitivity by running the focused 40 cm case with original offset behavior in an isolated temporary working copy or reversible local change, then restored corrected implementation; record exact commands and observed failure/pass. Do not commit reverted code. Retain durable navigation regression and existing operative navigation documentation; reconcile any inaccurate description. No further navigation changes unless evidence identifies a defect. No separate milestone needed.
 
 Run focused Bun tests/typecheck and affected navigation regression; verify stable export replacement with generated test packages. No native renderer rerun or full archive restoration required for these changes. Record outcomes and limitations in ledger; planner closure separate.
+
+## Planner closure — 2026-12-29
+
+Accepted implementation at 296270e69d0757d4dc6d9c428c3bf215ba4c65cc. All acceptance obligations and A01/A02 resolved; A01 publication recovery superseded by A02 overwrite policy. Operative geography, terrain, multimedia, navigation, engineering and shared-artifact contracts synchronized. Navigation regression sensitivity demonstrated (original 40 cm case fails; corrected passes). Remaining limitations recorded in ledger; no further renderer or producer work required. Planner reviewed source and reported execution evidence, not independent native execution. Complete; merge into greenfield integration.
