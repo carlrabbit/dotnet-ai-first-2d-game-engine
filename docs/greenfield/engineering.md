@@ -4,7 +4,7 @@ Applies to new implementation under engine/ and its explicitly assigned mileston
 
 Use engine/Engine.slnx, src/, tests/, benchmarks/; scoped Directory.Build.props and Directory.Packages.props, net10.0, nullable, implicit usings, deterministic builds, warnings as errors; root SDK and MTP runner initially retained. Direct dotnet restore/build/test from engine/ and dotnet run -c Release --project for host/benchmarks; document exact working commands. Central compatible package pins; no Raylib or legacy references. No speculative empty projects. Core must not depend on SDL; multimedia must not depend on simulation. Coordinate shared files across milestones; do not overwrite concurrent work.
 
-TUnit integration-first, focused unit tests where useful, direct C# APIs, native checks where consequential, BenchmarkDotNet and workload-specific measurement. No predecessor receipts or custom universal validation runner. Native evidence cannot be replaced by structural checks. Windows active, Linux qualification deferred; no persistent host changes. Generated outputs under artifacts/greenfield/ or ignored local outputs; compact explicitly declared fixtures may be committed under engine/tests/. Ordinary review images/audio/reports are evidence, not mandatory workflow gates. Preserve truthful ledger and completion notes. Update operative subsystem contracts with delivery.
+TUnit integration-first, focused unit tests where useful, direct C# APIs, native checks where consequential, BenchmarkDotNet and workload-specific measurement. No predecessor receipts or custom universal validation runner. Native evidence cannot be replaced by structural checks. Windows active, Linux qualification deferred; no persistent host changes. Generated outputs use ignored local staging or the [shared artifact workspace](shared-artifacts.md). New generated binary fixtures are not committed; existing fixtures remain pending verified migration. Ordinary review images/audio/reports are evidence, not mandatory workflow gates. Preserve truthful ledger and completion notes. Update operative subsystem contracts with delivery.
 
 ## Validation and test lifecycle
 
@@ -22,13 +22,13 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 
 ## Subsystem contracts
 
-- [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054, M055, M057).
+- [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054, M055, M057, M063).
 - [Simulation core](simulation.md): state authority, access, atomicity, observation and execution contracts, commands, measured limits (M056).
 - [Temporal execution](temporal-execution.md): semantic time, clock authority, periodic and scheduled execution, ordering, faults and measured limits (M058).
 - [Physical scene](spatial.md): metric pose, physical definitions, producer import, spatial queries, placement and measured limits (M059).
 - [Activity execution](activity-execution.md): activity authoring, continuation, waits, lifecycle, recovery, inspection, commands and measured limits (M061).
-- [Resolved terrain content](terrain-content.md): exchange v1, runtime consumption, static selection and measured limits (M062).
-- [Navigation and movement](navigation.md): exchange v2 domains, mesh queries, committed updates, movement, activity integration, commands and measured limits (M064).
+- [Resolved terrain content](terrain-content.md): exchange v1–v3, runtime consumption, static selection and measured limits (M062, M064, M067, M063).
+- [Navigation and movement](navigation.md): exchange v2 domains, mesh queries, committed updates, movement, activity integration, commands and measured limits (M064; M063 clearance correction).
 - [Needs and motivational state](needs.md): need authoring, progression, satisfaction, estimates, commands and measured limits (M065).
 - [Relationship storage](relationships.md): directed pair storage, endpoint policies, access, evidence, commands and measured limits (M066).
 - [Geography Bench](../../engine/benches/geography/GEOGRAPHY.md): offline geographic authoring over the reference atlas and produced asset catalog, export v3, commands and limits (M063). Developer tooling under `engine/benches/geography`; not a runtime dependency.
