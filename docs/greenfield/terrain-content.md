@@ -72,6 +72,8 @@ tests/fixtures/production/regenerate-terrain.ps1
 
 [Geography Bench](../../engine/benches/geography/GEOGRAPHY.md) authors exchange version 3 content and its package closure. `Engine.Viewer verify --manifest FILE --checks FILE` loads such a manifest with the terrain, scene and physical loaders and runs its declared route and segment expectations; `capture --scene manifest` renders it natively.
 
+The Geography Bench consumes already produced packages and their physical metadata, not producer source or execution. Geographic elevation and slope are authoring inputs only; runtime content remains explicit placements, semantic regions, navigation domains and physical contributions. The hv05 landscape profile uses approximately 31.1126983722 px/m, 39.5211963586° elevation and 315° azimuth; it is an adopted asset profile, not a global game camera requirement.
+
 ### Selection
 
 `StaticSpriteField` is built once for one azimuth, elevation and pixel scale; target and zoom are free. It indexes the rectangle each sprite can draw on the camera's view plane (produced crop offsets and sizes, scale, yaw), so height and oblique projection are covered without a ground-plane assumption. Each sprite is filed once by rectangle centre; a query reaches out by the largest half extent, then tests each candidate's rectangle.
@@ -101,7 +103,7 @@ Re-run after the review corrections, on Direct3D 12 and Vulkan: examined and sub
 - Zoomed out, submissions grow with what is visible; there is no level of detail, aggregation or streaming. 100,000 visible sprites are 8 MB of instance data per frame.
 - The field is immutable and fixed to its view; changing azimuth builds another.
 - Static placements show frame 0; there is no terrain animation.
-- Oblique yaw shows the nearest of eight produced directions. Fractional projected placement can differ by one pixel at silhouettes; in the oblique fixtures the slab's front face covers the seam between ground rows.
+- Oblique yaw selects the nearest available produced direction (eight in the original fixtures). Interface-critical terrain uses matching produced directions and explicitly authored turned configurations. Eligible static unrotated, unscaled placements on the production lattice use common production-space registration (M063; see [multimedia](multimedia.md)); free placements remain legal and may differ by a pixel at silhouettes.
 - A moved ordinary object is submitted as before, through a `SpriteInstance` record that the host creates, which allocates; the zero budget covers static selection, preparation and submission, with ordinary instances the host keeps.
 - Symbolic links inside the content directory are not rejected.
 - Selection over-includes far from the camera target, by the numerical allowance above.
