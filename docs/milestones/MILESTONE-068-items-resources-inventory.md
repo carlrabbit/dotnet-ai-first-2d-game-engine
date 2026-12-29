@@ -1,11 +1,11 @@
 # Milestone — Items, resources and inventory
 
 **ID:** M068
-**State:** draft
+**State:** ready
 **Type:** feature
 
 ## Implementation responsibility
-Own coherent delivery after readiness. Investigate actual code, adapt reversible technical choices with evidence and report consequential deviations. Draft does not authorize implementation; ready contract and synchronized ledger do.
+Own coherent delivery after readiness. Investigate actual code, adapt reversible technical choices with evidence and report consequential deviations. Owner authorized readiness on 2026-12-29 after critical review P01–P07. This ready contract and synchronized ledger authorize implementation.
 
 ## Goal
 Add reusable gameplay capabilities for additive static C# item authoring, individual and collection identity, sparse stock, containment, transfers and optional capacity/access, integrated with existing activities, physical scene, knowledge and production. Adding a definition using existing mechanics changes only authored configuration, registration, assets and deliberate gameplay relationships, not existing algorithms.
