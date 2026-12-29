@@ -63,10 +63,16 @@ tests/fixtures/production/regenerate-terrain.ps1
 ### Loading and semantics
 
 - `TerrainContent.Load(manifestPath)` returns the whole content or throws `terrain.invalid`. It checks every declared package path for confinement, in every profile, without opening packages.
-- `TerrainScene.Load(manifestPath, profile)` then loads the requested profile of **every** definition, used or not, one copy per directory, and requires `top` at 90 degrees or `iso` at 35 and one pixel scale. A failure yields no scene. Package and compatibility failures keep their `asset.*` and `scene.*` codes.
+- `TerrainScene.Load(manifestPath, profile)` then loads the requested profile of **every** definition, used or not, one copy per directory. Elevation and pixel scale are read from the packages and must agree (M063). `top` and `iso` additionally require 90 and 35 degrees and default to azimuth 0; any other profile name (such as `hv05`) takes its camera from the packages, with the azimuth of the first package's first produced direction, which every package of an oblique view must have. Content without definitions states no view: `top` and `iso` then use 40 pixels per unit, other profiles need an explicit view (`scene.view.required`). A failure yields no scene. Package and compatibility failures keep their `asset.*` and `scene.*` codes.
 - Readings of the contract that an exporter should match: the required `ground` is a context of that name; every property shown in the example is required, including `bidirectional`; unknown properties are ignored; a repeated JSON property is refused; package paths use forward slashes without `.` or `..` segments.
 - `TryGetMaterial` and `IsRestricted` take a context id and a point in centimetres. Each context has its own bounding-box trees, so identical X/Z in two contexts never mix. A `TerrainContextId` belongs to the content instance that issued it: any other content, including a second load of the same manifest, refuses it with `terrain.invalid`. Keep context names, not ids, across loads. Warmed queries allocate nothing.
 - Placements are content, not entities. There is no terrain body, height, slope, support, path or walkability.
+
+### Authoring and export conformance (M063)
+
+[Geography Bench](../../engine/benches/geography/GEOGRAPHY.md) authors exchange version 3 content and its package closure. `Engine.Viewer verify --manifest FILE --checks FILE` loads such a manifest with the terrain, scene and physical loaders and runs its declared route and segment expectations; `capture --scene manifest` renders it natively.
+
+The Geography Bench consumes already produced packages and their physical metadata, not producer source or execution. Geographic elevation and slope are authoring inputs only; runtime content remains explicit placements, semantic regions, navigation domains and physical contributions. The hv05 landscape profile uses approximately 31.1126983722 px/m, 39.5211963586° elevation and 315° azimuth; it is an adopted asset profile, not a global game camera requirement.
 
 ### Selection
 
@@ -97,7 +103,7 @@ Re-run after the review corrections, on Direct3D 12 and Vulkan: examined and sub
 - Zoomed out, submissions grow with what is visible; there is no level of detail, aggregation or streaming. 100,000 visible sprites are 8 MB of instance data per frame.
 - The field is immutable and fixed to its view; changing azimuth builds another.
 - Static placements show frame 0; there is no terrain animation.
-- Oblique yaw shows the nearest of eight produced directions. Fractional projected placement can differ by one pixel at silhouettes; in the oblique fixtures the slab's front face covers the seam between ground rows.
+- Oblique yaw selects the nearest available produced direction (eight in the original fixtures). Interface-critical terrain uses matching produced directions and explicitly authored turned configurations. Eligible static unrotated, unscaled placements on the production lattice use common production-space registration (M063; see [multimedia](multimedia.md)); free placements remain legal and may differ by a pixel at silhouettes.
 - A moved ordinary object is submitted as before, through a `SpriteInstance` record that the host creates, which allocates; the zero budget covers static selection, preparation and submission, with ordinary instances the host keeps.
 - Symbolic links inside the content directory are not rejected.
 - Selection over-includes far from the camera target, by the numerical allowance above.

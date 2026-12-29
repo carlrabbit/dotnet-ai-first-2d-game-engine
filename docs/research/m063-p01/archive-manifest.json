@@ -1,0 +1,1327 @@
+{
+ "edition": "2026-12-27",
+ "atlas": "Lānaʻi reference atlas (M063 P01)",
+ "totals": {
+  "files": 79,
+  "bytes": 154123416
+ },
+ "groups": {
+  "docs": {
+   "files": 30,
+   "bytes": 21369598
+  },
+  "raster": {
+   "files": 2,
+   "bytes": 17175194
+  },
+  "soil": {
+   "files": 1,
+   "bytes": 45226569
+  },
+  "vector": {
+   "files": 45,
+   "bytes": 70278400
+  },
+  "lock": {
+   "files": 1,
+   "bytes": 73655
+  }
+ },
+ "excluded": {
+  "extracted text": {
+   "files": 10,
+   "bytes": 461809
+  },
+  "extracted plan page images": {
+   "files": 135,
+   "bytes": 139804777
+  },
+  "extracted soil database and derived table": {
+   "files": 9,
+   "bytes": 184542466
+  },
+  "generated maps": {
+   "files": 12,
+   "bytes": 32927727
+  },
+  "investigation scratch and probes": {
+   "files": 33,
+   "bytes": 1979943
+  }
+ },
+ "files": [
+  {
+   "path": "data/docs/community-plan/LanaiCP_Bill4Ordinance_202508191929081650.pdf",
+   "bytes": 17787393,
+   "sha256": "6626c5fae723958fda38c4e3dd70178ab6506d65c4ed985d31a9bf34db2d334e",
+   "kind": "original (owner-supplied)",
+   "sourceUrl": null,
+   "retrieved": "2026-12-27",
+   "edition": "Lānaʻi Community Plan 2016 with Ordinance 4343, Bill 67 (2016) front matter and map book",
+   "attribution": "County of Maui",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute.",
+   "suppliedAs": "owner's Drive Transfer folder, LanaiCP_Bill4Ordinance_202508191929081650.pdf"
+  },
+  {
+   "path": "data/docs/economy/Lanai-annual-visitor-arrivals.png",
+   "bytes": 32855,
+   "sha256": "74d364c6c3b60cb5cc60a75ca0e96c47059ab2f5db6bae7903777408d227577e",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-annual-visitor-arrivals.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-annual-visitor-arrivals.png.meta.json",
+   "bytes": 203,
+   "sha256": "c6e59479e3cc965efbbf6c9117a4585deb0ab9a9edbb99b9528f4b35d95c9cab",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-annual-visitor-arrivals.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-average-civilian-workforce.png",
+   "bytes": 49056,
+   "sha256": "89286962e62ff6af1ad5bcf97af95cbe93a4ed3ea2323586fa0ecea3dd6f5c5a",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-average-civilian-workforce.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-average-civilian-workforce.png.meta.json",
+   "bytes": 206,
+   "sha256": "6f71ac15a4055ec0482be40b0c15b0d47dc81ac4ef177fb04657af306671b6cd",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-average-civilian-workforce.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-employment-by-industry.png",
+   "bytes": 76763,
+   "sha256": "56d8a7bcadecb4bb5f6e9f1e7508c95dcd5bda4e3e9770ea8d1bd0ab76fdc90c",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-employment-by-industry.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-employment-by-industry.png.meta.json",
+   "bytes": 202,
+   "sha256": "79977713ac9bb121c61cc13615bfb533253624ff882f5b211a4b618cc45920c3",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-employment-by-industry.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-home-sales.png",
+   "bytes": 52035,
+   "sha256": "78dc9ef08fb6db1f41a1e81df54254a5ae074398e4a94203f56535968704ea5b",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-home-sales.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-home-sales.png.meta.json",
+   "bytes": 190,
+   "sha256": "7c999097c3dc081295cefa255211b653962d26f0aa3c6f6e3cc571de6c587925",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-home-sales.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-map.jpg",
+   "bytes": 51921,
+   "sha256": "803dbdc393422039bc12b5b0cc1d949a014229e065f89f123f560523910f9739",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-map.jpg",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute.",
+   "note": "Not in the acquisition lock and has no retrieval sidecar; URL taken from the saved MEDB page that references it."
+  },
+  {
+   "path": "data/docs/economy/Lanai-population.png",
+   "bytes": 29949,
+   "sha256": "77dc60040479bbc1683c6777b23cdc5e9ff7fe2ec3b491146eb1283e4f8a93e5",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-population.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/Lanai-population.png.meta.json",
+   "bytes": 190,
+   "sha256": "0b3b0e204a250f6b947e038156bda204a1a96a059e63a401101f835acec6b03f",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-population.png",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/ceds_2022.pdf",
+   "bytes": 1986074,
+   "sha256": "e12b05b35843737d37e3574c7e47ebbfabaee4a184b984a665b17b6a9ec3a870",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/Documents/CEDS_Report_2022_Maui_County_Final.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "Maui County CEDS report 2022",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/ceds_2022.pdf.meta.json",
+   "bytes": 216,
+   "sha256": "82f02da810163f378f93afd215f0fca003fad2d43a9be8d029be7f6223147749",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/wp-content/uploads/Documents/CEDS_Report_2022_Maui_County_Final.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "Maui County CEDS report 2022",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/medb_lanai.html",
+   "bytes": 165392,
+   "sha256": "ef318d59cbe3119910bcad944cb174578e8eb450a74350d4d934be2af73127ce",
+   "kind": "original",
+   "sourceUrl": "https://www.medb.org/maui-sectors/lanai/",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/economy/medb_lanai.html.meta.json",
+   "bytes": 150,
+   "sha256": "d835796f6507f203c7d42f3fb8410cdd5a49736cc8c6350953c7611c5d661c1a",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://www.medb.org/maui-sectors/lanai/",
+   "retrieved": "2026-12-27",
+   "edition": "MEDB Lānaʻi sector page as retrieved",
+   "attribution": "Maui Economic Development Board",
+   "restriction": "No redistribution terms reviewed or granted. Private archival copy only; do not redistribute."
+  },
+  {
+   "path": "data/docs/metadata/aglanduse_2020.pdf",
+   "bytes": 520120,
+   "sha256": "73ecbddb0dd0997d0c0cffcf161394702feeee037287f0f90a6cab74a1948a87",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/aglanduse_2020.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/aglanduse_2020.pdf.meta.json",
+   "bytes": 189,
+   "sha256": "4cbfdbd5e7e8fc3b34860cd848db66a8a87c5a70f7ab261d930760b63c9d22e9",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/aglanduse_2020.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/alum.pdf",
+   "bytes": 44839,
+   "sha256": "820fcaa675cc73b9dacdb4fbf14232f1bb334e92f982ccc0fa06f29229849b87",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/alum.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/alum.pdf.meta.json",
+   "bytes": 179,
+   "sha256": "9605e3b73a947e581796eada344951427379507ea5a62827043571836ab66762",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/alum.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/cntrs100.pdf",
+   "bytes": 110765,
+   "sha256": "44ac15baa25856f0d11b8e67a5d829455af23d36e3646d14c7eb73d06cdd341e",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/cntrs100.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/cntrs100.pdf.meta.json",
+   "bytes": 183,
+   "sha256": "df165d771e11c297806e91d8a66389a06430ac368bbd679a08a77594f4f52a9b",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/cntrs100.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/coastline.pdf",
+   "bytes": 107192,
+   "sha256": "193d984d8f9ac468b4eafbd7ed3cf29c9c6750e89edd5130fbdc1e26e3b92f76",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/coastline.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/coastline.pdf.meta.json",
+   "bytes": 184,
+   "sha256": "a7fbc5eebad57d18f3fc73ec4add9319a07a489dcc0235433d9703a0b68c2852",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/coastline.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/pineapple_historical.pdf",
+   "bytes": 114122,
+   "sha256": "3fe17355180dcfb3152cb519648ceb39772afe886e4f2355a70157dd57f9ffb6",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/pineapple_historical.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/pineapple_historical.pdf.meta.json",
+   "bytes": 195,
+   "sha256": "920a8554c7ab3301cee06a31f9883c6932ab3cf78ddd8fd5e2af200532d0bd7c",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/pineapple_historical.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/soils.pdf",
+   "bytes": 138655,
+   "sha256": "bf138eadcb951efeeaf72c8c76537ec829062ec34029c9e5a48c9afaefd45873",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/soils.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/soils.pdf.meta.json",
+   "bytes": 180,
+   "sha256": "17a362676e7cbe491e92044b12d5b143047dcb624bc17c50c1d753e75a94b95d",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/soils.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/veg.pdf",
+   "bytes": 99822,
+   "sha256": "8ffbe8a73c8ecc9141c36f303b923081496dccc6580dc3d360140369b660a67e",
+   "kind": "original",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/veg.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/docs/metadata/veg.pdf.meta.json",
+   "bytes": 178,
+   "sha256": "4e2c00b4344f09edba59f08c2b99dcb87173d8b418cff6a1647ee78013185810",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://files.hawaii.gov/dbedt/op/gis/data/veg.pdf",
+   "retrieved": "2026-12-27",
+   "edition": "as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/raster/usgs10m_lanai.tif",
+   "bytes": 17174797,
+   "sha256": "e8b95edeed96350ed8f953f3db71104d6bcea3022b1298daf654b594d4ab34ea",
+   "kind": "original",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/SoH_Imagery/USGS_10m_DEM_Elevation/ImageServer/exportImage?bbox=701361.2263253774%2C2293589.0350888176%2C728611.2263253774%2C2315849.0350888176&bboxSR=3750&imageSR=3750&size=2725%2C2226&format=tiff&pixelType=F32&interpolation=RSP_NearestNeighbor&f=image",
+   "retrieved": "2026-12-27",
+   "edition": "USGS 10 m DEM, state image service export as retrieved",
+   "attribution": "U.S. Geological Survey, via Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/raster/usgs10m_lanai.tif.meta.json",
+   "bytes": 397,
+   "sha256": "32937f755154820a35fed3eeb987b6a70ddc5a0d6fd5932a602c969d4671ddc7",
+   "kind": "provenance (retrieval sidecar; the tools need it to reuse the file without refetching)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/SoH_Imagery/USGS_10m_DEM_Elevation/ImageServer/exportImage?bbox=701361.2263253774%2C2293589.0350888176%2C728611.2263253774%2C2315849.0350888176&bboxSR=3750&imageSR=3750&size=2725%2C2226&format=tiff&pixelType=F32&interpolation=RSP_NearestNeighbor&f=image",
+   "retrieved": "2026-12-27",
+   "edition": "USGS 10 m DEM, state image service export as retrieved",
+   "attribution": "U.S. Geological Survey, via Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/soil/ssurgo_hi/archive/SQLite_SSURGO_HI.7z",
+   "bytes": 45226569,
+   "sha256": "304568799f0149e675d809e6a091a5c031ee952957e4fbe1189819fb874948d1",
+   "kind": "original",
+   "sourceUrl": "https://nrcs.app.box.com/index.php?rm=box_download_shared_file&vanity_name=soils&file_id=f_2517014764730",
+   "retrieved": "2026-12-27",
+   "edition": "NRCS SSURGO, Hawaii SQLite GeoPackage; published 2026-10-01 (archive _ReadMe.txt); HI970 version 21, established 09/11/2026 17:06:14",
+   "attribution": "Soil Survey Staff, USDA Natural Resources Conservation Service",
+   "restriction": "U.S. federal work; credit NRCS."
+  },
+  {
+   "path": "data/vector/ag2015.geojson",
+   "bytes": 1490,
+   "sha256": "1245748af8d47d911c060fd8c66be1a921a639761c1e0838cce8d5cc1d258554",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/4",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "2015 Agricultural Baseline; data dated imagery 2011-2013; service as retrieved",
+   "attribution": "Sponsor of the 2015 Hawai’i Crop Layer. Funding for the 2015 Hawaii Statewide Agricultural Land Use Baseline was provided by the Hawai’i State Department of Agriculture. Authors of the 2015 Hawai’i Crop Layer. The University of Hawai’i at Hilo Spatial Data Analysis and Visualization (SDAV) Laboratory carried out the work under the direction of Dr. R.L. Perroy, Project Manager Jeffrey Melrose, and Cartographer and Geospatial Analyst Sylvana Cares. UH Hilo Undergraduate student interns Leilani Yamasaki and Ian Seely also contributed many hours to this work. Please acknowledge the Spatial Data Analysis and Visualization Lab at the University of Hawaii at Hilo as a source when this data is used in the preparation of reports, papers, publications, maps, and other products.",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/ag2020.geojson",
+   "bytes": 1841,
+   "sha256": "93bb232e09dba8c51979a3c072befbf5b883ba9ccdf77afc0d5b440aafdd89da",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/19",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "2020 Agricultural Land Use; data dated imagery 2018-2020; service as retrieved",
+   "attribution": "Please acknowledge Perroy, R., & Collier, E. (2021). 2020 Update to the Hawaiʻi Statewide Agricultural Land Use Baseline. Hawaii State Department of Agriculture, as a source when this data is used in the preparation of reports, papers, publications, maps, and other products.",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/ahupuaa.geojson",
+   "bytes": 162973,
+   "sha256": "74687ed10afc552d499940f5b7b17205a5960a37635865f5b57ba489fbd14910",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/HistoricCultural/MapServer/1",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Ahupuaa; service as retrieved",
+   "attribution": "Office of Hawaiian Affairs; Department of Land & Natural Resources, State Historic Preservation Division; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/airports.geojson",
+   "bytes": 2400,
+   "sha256": "9b843345e5428d49d05218f03218507e2dd49b01db66106f198471359041b241",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/13",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Airports; service as retrieved",
+   "attribution": "Hawaii State Department of Transportation, Airports Division; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/alish.geojson",
+   "bytes": 478854,
+   "sha256": "16f9ef410205ff62351be97e41ce36b9eed3de4637b15b2ff25476b8a7b2c2d1",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/2",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "ALISH; data dated 1977; service as retrieved",
+   "attribution": "Hawaii State Department of Agriculture; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/alum1980.geojson",
+   "bytes": 372044,
+   "sha256": "9c7efaafcda3fbc5356ef3a87a613f522d3ee22c3f80d3e9a1ace60b35aef530",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/5",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "ALUM-Commodity; data dated 1978-1980; service as retrieved",
+   "attribution": "Hawaii State Department of Agriculture; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/aquifers.geojson",
+   "bytes": 201562,
+   "sha256": "b2414d8f1b6478293ec2d60f99e17ac3873dac1a7c7652404e5ce62be1b49b1e",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/3",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Aquifers (DLNR); service as retrieved",
+   "attribution": "DLNR Commission on Water Resource Management; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/cah_habitat.geojson",
+   "bytes": 5690037,
+   "sha256": "4e1ad91a253e282518f022d06b8dcdc67cda1bc3880d17a76f0fcf34f108cd08",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/17",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Carbon Assessment of Hawaii - Habitat Status (Zoom in to draw; Layer may draw slowly); data dated v3.4, September 2014; service as retrieved",
+   "attribution": "Zhiliang Zhu (U.S. Geological Survey Land Carbon Program); U.S. Geological Survey's Pacific Island Ecosystems Research Center; U.S. Forest Service's Institute of Pacific Islands Forestry; University of Hawaii at Manoa, Department of Natural Resources & Environmental Management (NREM), College of Tropical Agriculture and Human Resources (CTAHR)",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/cah_landcover.geojson",
+   "bytes": 21060710,
+   "sha256": "ba3fef14c54814660581112f7529904d0ee56f33f84eb58c2ca62839ad22b925",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/16",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Carbon Assessment of Hawaii Land Cover - Biome Unit (Zoom in to draw; Layer May Draw Slowly); data dated v3 era, latest edits 2014; service as retrieved",
+   "attribution": "Zhiliang Zhu (U.S. Geological Survey Land Carbon Program); U.S. Geological Survey's Pacific Island Ecosystems Research Center; U.S. Forest Service's Institute of Pacific Islands Forestry; University of Hawaii at Manoa, Department of Natural Resources & Environmental Management (NREM), College of Tropical Agriculture and Human Resources (CTAHR)",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/cdp.geojson",
+   "bytes": 37390,
+   "sha256": "2ccd5ca8ef8708986ee45535cd538402383a467399254484c2bac2979c99590b",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Census/MapServer/28",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "2020 Census Designated Places; service as retrieved",
+   "attribution": "U.S. Census Bureau; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/coastline.geojson",
+   "bytes": 129400,
+   "sha256": "24397b4c3ba2a0028b2e82fc1251f9e2f1bdebed7f9fe2f60bcc54c881313bbf",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/3",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "isle='Lanai'",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Coastline; service as retrieved",
+   "attribution": "United States Geological Survey (USGS); Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/contours100ft.geojson",
+   "bytes": 24370050,
+   "sha256": "211c6ce1b676a9e138df6461642eda2ba191ea24e48d5c7362fe4ae9ae5be812",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Elevation/MapServer/4",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Lanai 100 Foot Contours; service as retrieved",
+   "attribution": "USGS; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/doh_buildings.geojson",
+   "bytes": 1507,
+   "sha256": "d0a5d6c70c910f640e22c382798611bbd0da106553fc1c4dd2472fb988fe90ed",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/3",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "DOH Buildings; service as retrieved",
+   "attribution": "Hawaii State Department of Health Environmental Planning Office; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/fire.geojson",
+   "bytes": 257,
+   "sha256": "b5be0e3139518f99137318dba0d9f977f532644b0c1a0f1c46a83362a6136df0",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/EmergMgmtPubSafety/MapServer/7",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Statewide Fire Stations - All Types; service as retrieved",
+   "attribution": "Hawaii State Department of Health, Emergency Medical Services and Injury Prevention Systems Branch; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/geology.geojson",
+   "bytes": 483302,
+   "sha256": "9fbeb644c6dc25f3e2f8b2f9869acb39e9ac31f878b6d05945152ead9c6f698c",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/28",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Geologic  Units; data dated USGS 2007 (after Stearns 1940); service as retrieved",
+   "attribution": "Sherrod, David R., Sinton, John M., Watkins, Sarah E., and and Brunt, Kelly M., 2007, USGS",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/golf.geojson",
+   "bytes": 883,
+   "sha256": "aa65ed8df08604024ec94cb3f435669735bb34cbecebd5cd4705702e9df72431",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/14",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Golf Courses; service as retrieved",
+   "attribution": "Hawaii State Golf Association; Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/harbors_commercial.geojson",
+   "bytes": 1087,
+   "sha256": "3539e91692a823d013f153e78c0e647924d721a96e5b1972e697003e21cb25c7",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/1",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Commercial Harbors; service as retrieved",
+   "attribution": "Hawaii State Department of Transportation, Harbors Division; Hawaii Statewide GIS Program.",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/harbors_small.geojson",
+   "bytes": 637,
+   "sha256": "0e46afc48e39c3d8a372b301c7b68f0b55313bbe643c39379beb93e9146c3232",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/2",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Small Boat Harbors; service as retrieved",
+   "attribution": "Hawaii State Dept. of Land and Natural Resources (DLNR), Division of Boating and Ocean Recreation (DOBOR); Hawaii State Office of Planning and Sustainable Development, Coastal Zone Management Program (CZM); Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/hospitals.geojson",
+   "bytes": 1265,
+   "sha256": "3a2f1f51035253f32c24448c57ab86552d0814dee361661ae5b390aa397ac530",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/5",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Hospitals; service as retrieved",
+   "attribution": "State of Hawaii Department of Health Office of Health Care Assurance; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/hotels.geojson",
+   "bytes": 3245,
+   "sha256": "c463f2c5caba83c8101a0991f4d38a89bcd39eede417f1c373ca4bc8de77bb6d",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/BusinessEconomy/MapServer/2",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Hotels; service as retrieved",
+   "attribution": "Hawaii Tourism Authority; DBEDT Research & Economic Analysis Division; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/lesa.geojson",
+   "bytes": 95243,
+   "sha256": "43008d5a273c6db07dd4533bb3bcb7a192dd61a671b9413215926bc8529cf3c5",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/1",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "LESA; service as retrieved",
+   "attribution": "Hawaii Statewide GIS Program; LESA Commission",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/lsb.geojson",
+   "bytes": 1307870,
+   "sha256": "def32c990d3f1fd0eec2b31c06a73fcecba7d6c226d27a26e1bc2f34ea59ff96",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/3",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Land Study Bureau (LSB); data dated 1965-1972; service as retrieved",
+   "attribution": "Land Study Bureau; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/lulc1976.geojson",
+   "bytes": 357017,
+   "sha256": "f228a0aff1904b1f9e1f054aaec650eb334b56de37a1c1e03c22a6cf8fcf1a51",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/11",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Land Use / Land Cover (1976); data dated 1976; service as retrieved",
+   "attribution": "Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/moisture.geojson",
+   "bytes": 158012,
+   "sha256": "ca5fbddd3bbc61599815fd7c43369006839761d8961e2d786a7b0fb36a5b4b30",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/6",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Moisture Zones; data dated Price et al. 2012; service as retrieved",
+   "attribution": "Hawaii Cooperative Studies Unit, University of Hawaii at Hilo Smithsonian Institution, Washington D.C. U.S. Fish and Wildlife Service U.S. Geological Survey",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/nhd_flowlines.geojson",
+   "bytes": 1253687,
+   "sha256": "c7ee287801d89e0c2ec1f96de0718cd650be3f9fed26e90d5d939317526a762a",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/10",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "NHD Flowlines; service as retrieved",
+   "attribution": "USGS; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/nhd_points.geojson",
+   "bytes": 36369,
+   "sha256": "4ff02cbd3234998ef5af614c58d975626b2ff4270517bab9bfb16fbd029924a5",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/9",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "NHD Points; service as retrieved",
+   "attribution": "USGS; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/nhd_waterbodies.geojson",
+   "bytes": 19874,
+   "sha256": "687eb386d1d181f0855b768a74b917486197f482da17539da9554bec6aae4a8b",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/19",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "NHD Waterbodies; service as retrieved",
+   "attribution": "USGS; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/pineapple1937.geojson",
+   "bytes": 3823,
+   "sha256": "45185308a9365cf74171678bef91dffc58c798405d65f12aafe466fb963c4054",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/22",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Historical Pineapple Lands - 1937; data dated 1937; service as retrieved",
+   "attribution": "Hawaii State Department of Health, Hazard Evaluation and Emergency Response Branch; Tetra Tech EM, Inc",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/place_names.geojson",
+   "bytes": 149436,
+   "sha256": "97c7bfcf5720e88185fba247507e9f9881355248d90c8115cf92d17cb02d7005",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/HistoricCultural/MapServer/2",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Place Names; service as retrieved",
+   "attribution": "U.S. Geological Survey; U.S. Board on Geographic Names; Hawaii Board on Geographic Names; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/police.geojson",
+   "bytes": 518,
+   "sha256": "829d701889432e07a0598caa593fec9eef1ee8a445f66fb5eb2c088ba5676e67",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/EmergMgmtPubSafety/MapServer/5",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Police Stations - Statewide; service as retrieved",
+   "attribution": "County of Hawaii, County of Kauai, County of Maui, City and County of Honolulu, Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/rain_gauges.geojson",
+   "bytes": 83808,
+   "sha256": "842ca125d8db4ba1c12308ecc383917f6f480389ffc9eef242370593c7d1a16b",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Climate/MapServer/27",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Rain Gauges; service as retrieved",
+   "attribution": "Rainfall Atlas of Hawai‘i University of Hawai‘i at Mānoa, Department of Geography rainfall@hawaii.edu http://rainfall.geography.hawaii.edu/",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/rain_isohyets.geojson",
+   "bytes": 22244,
+   "sha256": "bb8536ba0d84a68165ec00ce46a527951aed1272b877fe6758973b6930f5eea5",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Climate/MapServer/13",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Annual Rainfall (inches); service as retrieved",
+   "attribution": "Giambelluca, T.W., Q. Chen, A.G. Frazier, J.P. Price, Y.-L. Chen, P.-S. Chu, J.K. Eischeid, and D.M. Delparte, 2013: Online Rainfall Atlas of Hawai‘i. Bull. Amer. Meteor. Soc. 94, 313-316, doi: 10.1175/BAMS-D-11-00228.1.",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/reserves.geojson",
+   "bytes": 134656,
+   "sha256": "3753ad08cb68084b8cf12487a1a15f19abff0a3f68be8aec100d399f080476c0",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/1",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Reserves; data dated March 2026; service as retrieved",
+   "attribution": "Compiled in 2002 by SOH, DLNR, DOFAW from various sources including the data provided by U.S. Fish and Wildllife Refuges, U.S. National Park Service, Division of State Parks, County parcel boundaries and The Nature Conservancy with input from State foresters and others familiar with the reserve boundaries. The boundaries in this layer are not final; they are updated frequently. This dataset was compiled from various data sources and is updated frequently. No warranty is made that the GIS data or any subsequent update will be error free, and no waranty is made regarding the positional or thematic accuracy of the GIS data. The features are graphic representation of managed areas for planning purposes and do not represent or confer any legal rights, privileges, benefits, boundaries, or claims of any kind. DOFAW encourages GIS data users to verify the suitability of the data before use. Please report any discrepancies or errors to the point of contact.",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/roads.geojson",
+   "bytes": 872378,
+   "sha256": "8dc258a9c51c5f364021ac27a792e163f5859d591c41577c4de8f63b8e8788dc",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Transportation/MapServer/5",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Maui Roads; service as retrieved",
+   "attribution": "County of Maui, Enterprise GIS Department",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/schools.geojson",
+   "bytes": 636,
+   "sha256": "97a47225b8d5d139c72e104e9aea9ae25fd90747e75fbd80d6707716421cfa41",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/7",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Public Schools; service as retrieved",
+   "attribution": "Hawaii State Department of Education; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/slud.geojson",
+   "bytes": 252035,
+   "sha256": "25d581e2107dcbfc1ea9ffe1e202c8d3b794dec0ef5fdbc091eb25230c3202c2",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/20",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "State Land Use Districts; data dated December 2020; service as retrieved",
+   "attribution": "Hawaii State Land Use Commission; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/soils.geojson",
+   "bytes": 5147054,
+   "sha256": "1afa3036564b1aaf6048a5cfad6448eed27f2b7cb57af481527a2dc133b7d44f",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/42",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Soils (Areas) - NRCS; data dated SSURGO published 2026-10-01; service as retrieved",
+   "attribution": "Soil Survey Staff. Gridded Soil Survey Geographic (gSSURGO) Database for Hawaii. United States Department of Agriculture, Natural Resources Conservation Service. Available online at http://datagateway.nrcs.usda.gov/. 20230908 (202310 official release).",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/streams.geojson",
+   "bytes": 979715,
+   "sha256": "a0568102d189062ba9a278417b5146477928e18770b502f9df800228122b1939",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/1",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Streams (DAR); service as retrieved",
+   "attribution": "DLNR Division of Aquatic Resources; DLNR Commission on Water Resources Management; USGS; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/trails.geojson",
+   "bytes": 5517,
+   "sha256": "4a4f48440eb746155485c42c79c73a3bb4e05e69a9ed251813bf07909dd080ac",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/34",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Na Ala Hele Trails; service as retrieved",
+   "attribution": "State Department of Land and Natural Resources, DOFAW, Na Ala Hele Staff.",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/vegetation_general.geojson",
+   "bytes": 316214,
+   "sha256": "53f2d1966dd367d6e092086b1e7ee7520118b9389b0d27df3188d69ec9e8c9c5",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/9",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Vegetation (General); data dated survey 1976-1981, published 1989; service as retrieved",
+   "attribution": "U.S. Fish and Wildlife Service; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/vegetation_medium.geojson",
+   "bytes": 346042,
+   "sha256": "a530a7f6fe48a4d2be3bdab48358d231353d9cf9f1c4a8e89e43d49658b11596",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/10",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Vegetation (Medium); service as retrieved",
+   "attribution": "U.S. Fish and Wildlife Service; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/wastewater.geojson",
+   "bytes": 1089,
+   "sha256": "c06dd75512cc70670336eeaa210837b83505d4725a4c7842e18fb7169cabb302",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/29",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Wastewater Treatment Plants; service as retrieved",
+   "attribution": "Hawaii State Department of Health, Environmental Management Division, Wastewater Branch; 2827 Waimano Home Road, Room 207 Pearl City, Hawaii 96782; (808) 586-4294; Contact: Michael Cummings",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/watersheds.geojson",
+   "bytes": 394848,
+   "sha256": "ce058bda7aed84d2661ae9787f97ba91cd2367402ab0b2f13ce9f9ae9a26df7a",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/8",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Watersheds; service as retrieved",
+   "attribution": "DLNR Commission on Water Resource Management; Natural Resources Conservation Service; Hawaii Statewide GIS Progam",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/wetlands.geojson",
+   "bytes": 3864100,
+   "sha256": "e4e5175ebf104c1602e1535ebb81ef5db932073c6fb364994d8ed438f83560ff",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/39",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "Wetlands; service as retrieved",
+   "attribution": "United States Fish and Wildlife Service",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "data/vector/zoning.geojson",
+   "bytes": 1475281,
+   "sha256": "a0621ad96a1cd0b3c6d5789624085e82df9459942a5fbd959e81705eda5b2e55",
+   "kind": "normalized (merged GeoJSON from paged service queries; raw responses not retained)",
+   "sourceUrl": "https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/33",
+   "retrieved": "2026-12-27",
+   "query": {
+    "where": "1=1",
+    "envelope3750": [
+     701363,
+     2293595,
+     728610,
+     2315848
+    ]
+   },
+   "edition": "County Zoning - County of Maui; service as retrieved",
+   "attribution": "County of Maui Department of Planning; Hawaii Statewide GIS Program",
+   "restriction": "State GIS download page declares its contents public domain, without warranty; the layer states no separate redistribution terms. Kept as a private archive."
+  },
+  {
+   "path": "sources.lock.json",
+   "bytes": 73655,
+   "sha256": "71cb87a66530dec69c86ebab6398fc27bb1c757ef1f0173bddb697830079094a",
+   "kind": "provenance (acquisition lock, as committed)",
+   "sourceUrl": null,
+   "edition": "commit 29049c6ffcd0fed862ed33f8460eea91d88aeaa0"
+  }
+ ]
+}

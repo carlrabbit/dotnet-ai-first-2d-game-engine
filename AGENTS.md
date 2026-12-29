@@ -26,3 +26,5 @@ Own the assigned delivery. Preserve genuine requirements, reason independently a
 Use documented engineering commands and the milestone's validation contract; focused feedback first. Do not substitute structural evidence for required native graphics behavior or claim aggregate success from partial execution. Existing accepted milestone gates remain effective until expressly revised.
 
 Preserve unrelated work. Do not add non-root README files, TBPs, issue templates, public documentation, publishing or workflows by default. Keep generated outputs under `artifacts/` or `game/assets/generated/` unless explicitly declared committed baselines. Do not treat engineering wrappers as product APIs or fabricate successful validation. Persistent host provisioning and shared infrastructure changes need separate authority.
+
+Greenfield generated outputs follow [shared artifact policy](docs/greenfield/shared-artifacts.md), superseding local output defaults where applicable.

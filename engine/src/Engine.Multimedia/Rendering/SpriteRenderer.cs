@@ -252,11 +252,11 @@ public sealed partial class SpriteRenderer : IDisposable
         // A frame without visible effects takes the opaque path unchanged, straight into the target.
         if (effects.Length == 0)
         {
-            Draw(command, target, target.Color, data.Length, clearColor, keepDepth: false);
+            Draw(command, target, target.Color, data.Length, frame.Registration, clearColor, keepDepth: false);
         }
         else
         {
-            Draw(command, target, target.Opaque, data.Length, clearColor, keepDepth: true);
+            Draw(command, target, target.Opaque, data.Length, frame.Registration, clearColor, keepDepth: true);
             DrawEffects(command, target, effects.Length);
             Composite(command, target);
         }
@@ -367,7 +367,8 @@ public sealed partial class SpriteRenderer : IDisposable
         }
     }
 
-    private void Draw(IntPtr command, RenderTarget target, IntPtr into, int quads, Vector4 clear, bool keepDepth)
+    private void Draw(
+        IntPtr command, RenderTarget target, IntPtr into, int quads, Vector4 registration, Vector4 clear, bool keepDepth)
     {
         var color = new SDL.GPUColorTargetInfo
         {
@@ -404,12 +405,15 @@ public sealed partial class SpriteRenderer : IDisposable
             var material = 1f / Math.Max(1, Atlas.RecolorPageSize);
             Vector4 atlas = new(1f / Atlas.PageSize, 1f / Atlas.PageSize, material, material);
             SDL.PushGPUVertexUniformData(command, 0, MemoryMarshal.AsBytes(new ReadOnlySpan<Vector4>(in viewport)), 16);
-            PushFragmentUniform(command, ref atlas);
+            var fragment = new SpriteFragmentFrame(atlas, registration, new Vector4(target.Width * 0.5f, target.Height * 0.5f, 0, 0));
+            SDL.PushGPUFragmentUniformData(command, 0, MemoryMarshal.AsBytes(new ReadOnlySpan<SpriteFragmentFrame>(in fragment)), 48);
             SDL.DrawGPUPrimitives(pass, 6, (uint)quads, 0, 0);
         }
 
         SDL.EndGPURenderPass(pass);
     }
+
+    private readonly record struct SpriteFragmentFrame(Vector4 Atlas, Vector4 Registration, Vector4 HalfViewport);
 
     private static unsafe void PushFragmentUniform(IntPtr command, ref Vector4 value)
     {

@@ -31,6 +31,9 @@ public sealed partial class FramePreparer
     private bool _rejected;
     private bool _fieldAdded;
     private int _staticInstances;
+    private int _anchorX;
+    private int _anchorY;
+    private Vector2 _anchorScreen;
 
     /// <param name="effects">The resident effect visuals; null when no effect will be submitted.</param>
     public FramePreparer(AtlasLayout atlas, EffectAtlas? effects = null)
@@ -58,6 +61,12 @@ public sealed partial class FramePreparer
     public ReadOnlySpan<GpuSprite> Quads => Completed()._quads.AsSpan(0, _count);
 
     public DepthInterval Interval { get; private set; }
+
+    /// <summary>
+    /// The shared sample rule of registered sprites: xy the camera target's phase in lattice pixels, z the
+    /// lattice pixels per target pixel.
+    /// </summary>
+    internal Vector4 Registration { get; private set; }
 
     public PreparedSprite this[int index]
     {
@@ -95,6 +104,17 @@ public sealed partial class FramePreparer
         _rejected = false;
         _fieldAdded = false;
         _staticInstances = 0;
+        var (targetX, targetY) = new ProductionLattice(camera).Project(camera.Target);
+        var (floorX, floorY) = (Math.Floor(targetX), Math.Floor(targetY));
+        (_anchorX, _anchorY) = ((int)floorX, (int)floorY);
+        _anchorScreen = new Vector2(
+            (float)((viewportWidth * 0.5) - ((targetX - floorX) * camera.Zoom)),
+            (float)((viewportHeight * 0.5) - ((targetY - floorY) * camera.Zoom)));
+        Registration = new Vector4(
+            (float)(targetX - floorX + ProductionLattice.TieBias),
+            (float)(targetY - floorY + ProductionLattice.TieBias),
+            1 / camera.Zoom,
+            0);
         BeginEffects();
     }
 
@@ -249,11 +269,20 @@ public sealed partial class FramePreparer
 
                 var slot = resident.Slots[index];
                 var recolor = resident.RecolorSlots[index];
+                // A registered sprite states its crop in whole lattice pixels from the frame's anchor; every
+                // one of them then shares one screen point and one sample phase.
+                var placement = submission.Registered
+                    ? new Vector4(
+                        _anchorScreen.X,
+                        _anchorScreen.Y,
+                        submission.LatticeX - _anchorX + sprite.OffsetX,
+                        submission.LatticeY - _anchorY + sprite.OffsetY)
+                    : new Vector4(screen.X, screen.Y, sprite.OffsetX, sprite.OffsetY);
                 _unordered[_count] = new GpuSprite(
-                    new Vector4(screen.X, screen.Y, sprite.OffsetX, sprite.OffsetY),
+                    placement,
                     basis,
                     new Vector4(sprite.Color.Width, sprite.Color.Height, slot.X, slot.Y),
-                    new Vector4(slot.Page, depthBase, depthStep, 0),
+                    new Vector4(slot.Page, depthBase, depthStep, submission.Registered ? 1 : 0),
                     new Vector4(recolor.X, recolor.Y, recolor.Page, paletteOffset));
                 _keys[_count] = new SortKey(layers[layer].Priority, resident.LayerRanks[layer], submission.Id, submission.Part, s, layer, _count);
                 _count++;
@@ -404,6 +433,11 @@ public sealed partial class FramePreparer
         public float Scale;
         public IReadOnlyCollection<string>? Layers;
         public int Palette;
+
+        /// <summary>Set only for static sprites on the production lattice.</summary>
+        public bool Registered;
+        public int LatticeX;
+        public int LatticeY;
     }
 
     private readonly struct SortKey(int priority, int layerRank, string id, int part, int submission, int layer, int source)

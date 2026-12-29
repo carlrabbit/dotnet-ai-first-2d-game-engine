@@ -21,6 +21,13 @@ internal static class MeshBuilder
 
     private const int QuadrantSegments = 4;
 
+    /// <summary>
+    /// Arcs for a leaf whose offset did not keep its clearance. The buffer rounds the chords of a turn to a
+    /// whole number, so one chord can span one and a half quadrant steps, more than <see cref="MeshRadius"/>
+    /// covers; steps a third as long keep that within it.
+    /// </summary>
+    private const int FineQuadrantSegments = 3 * QuadrantSegments;
+
     /// <summary>Vertices one triangulated piece aims for: triangulation grows quadratically with them.</summary>
     private const int PieceVertices = 200;
 
@@ -161,10 +168,17 @@ internal static class MeshBuilder
         var sides = new List<SideInterval>[] { [], [], [], [] };
         if (!space.IsEmpty)
         {
-            var parameters = new BufferParameters { SimplifyFactor = 0, QuadrantSegments = QuadrantSegments };
-            var shrunk = BufferOp.Buffer(space, -MeshRadius(radius), parameters);
-            var free = Overlay(shrunk, Rectangle(0, 0, width, depth), SpatialFunction.Intersection);
-            Verify(free, walls, radius + (Slack / 2));
+            var free = Shrink(space, radius, width, depth, QuadrantSegments);
+            if (!KeepsClearance(free, walls, radius + (Slack / 2)))
+            {
+                // Only a failing leaf pays for finer arcs; every other mesh is unchanged.
+                free = Shrink(space, radius, width, depth, FineQuadrantSegments);
+                if (!KeepsClearance(free, walls, radius + (Slack / 2)))
+                {
+                    throw new InvalidOperationException("the offset lost its clearance");
+                }
+            }
+
             for (var i = 0; i < free.NumGeometries; i++)
             {
                 if (free.GetGeometryN(i) is not Polygon { IsEmpty: false } polygon || polygon.Area < 1e-3)
@@ -357,7 +371,14 @@ internal static class MeshBuilder
     }
 
     /// <summary>The offset result is checked against its own input, so a degraded fallback cannot pass.</summary>
-    private static void Verify(Geometry free, List<Segment> walls, double clearance)
+    private static Geometry Shrink(Geometry space, int radius, double width, double depth, int segments)
+    {
+        var parameters = new BufferParameters { SimplifyFactor = 0, QuadrantSegments = segments };
+        var shrunk = BufferOp.Buffer(space, -MeshRadius(radius), parameters);
+        return Overlay(shrunk, Rectangle(0, 0, width, depth), SpatialFunction.Intersection);
+    }
+
+    private static bool KeepsClearance(Geometry free, List<Segment> walls, double clearance)
     {
         foreach (var coordinate in free.Coordinates)
         {
@@ -367,10 +388,12 @@ internal static class MeshBuilder
                     Math.Min(w.Az, w.Bz) - coordinate.Y < clearance && coordinate.Y - Math.Max(w.Az, w.Bz) < clearance &&
                     Geometry2.PointSegment(coordinate.X, coordinate.Y, w.Ax, w.Az, w.Bx, w.Bz) < clearance)
                 {
-                    throw new InvalidOperationException("the offset lost its clearance");
+                    return false;
                 }
             }
         }
+
+        return true;
     }
 
     private static void Triangulate(Geometry area, int material, List<double> vx, List<double> vz, List<int> materials)

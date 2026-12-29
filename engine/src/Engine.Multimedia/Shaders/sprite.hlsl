@@ -6,7 +6,7 @@ struct Sprite
     float4 Placement; // xy: projected origin in target pixels, zw: signed crop offset in sprite pixels
     float4 Basis;     // xy: target pixels per sprite +x, zw: target pixels per sprite +y
     float4 Atlas;     // xy: crop size, zw: atlas texel of the crop's top-left
-    float4 Depth;     // x: atlas layer, y: depth at q = 0, z: depth per q step
+    float4 Depth;     // x: atlas layer, y: depth at q = 0, z: depth per q step, w: 1 when registered
     float4 Recolor;   // xy: material atlas texel of the crop, z: its layer or -1, w: palette offset
 };
 
@@ -25,6 +25,7 @@ struct VertexOutput
     nointerpolation float4 Atlas : TEXCOORD1;
     nointerpolation float4 Depth : TEXCOORD2;
     nointerpolation float4 Recolor : TEXCOORD3;
+    nointerpolation float2 Crop : TEXCOORD4;
 };
 
 VertexOutput VSMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -35,7 +36,9 @@ VertexOutput VSMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
         float2(0, 1), float2(1, 0), float2(1, 1),
     };
     Sprite sprite = Sprites[instanceId];
-    float2 local = Corners[vertexId] * sprite.Atlas.xy;
+    // A registered quad is widened by one target pixel: the fragment stage alone decides its coverage.
+    float margin = sprite.Depth.w > 0.5 ? 1.0 / sprite.Basis.x : 0.0;
+    float2 local = Corners[vertexId] * (sprite.Atlas.xy + 2.0 * margin) - margin;
     float2 relative = sprite.Placement.zw + local;
     float2 pixel = sprite.Placement.xy + relative.x * sprite.Basis.xy + relative.y * sprite.Basis.zw;
 
@@ -45,6 +48,7 @@ VertexOutput VSMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     output.Atlas = sprite.Atlas;
     output.Depth = sprite.Depth;
     output.Recolor = sprite.Recolor;
+    output.Crop = sprite.Placement.zw;
     return output;
 }
 
@@ -69,6 +73,11 @@ cbuffer FragmentFrame : register(b0, space3)
 {
     float2 InverseAtlasSize;
     float2 InverseMaterialSize;
+    float2 Phase;       // Registered sprites: the frame's sample phase in produced pixels,
+    float InverseZoom;  // and produced pixels per target pixel.
+    float FragmentPadding;
+    float2 HalfViewport;
+    float2 ViewportPadding;
 };
 
 struct FragmentOutput
@@ -90,7 +99,21 @@ float3 ToSrgb(float3 c)
 FragmentOutput PSMain(VertexOutput input)
 {
     // Explicit texel selection plus a nearest sampler: packed bytes are never filtered.
-    float2 texel = clamp(floor(input.Local), float2(0, 0), input.Atlas.xy - 1.0);
+    float2 texel;
+    if (input.Depth.w > 0.5)
+    {
+        // One sample position per target pixel, the same for every registered sprite, minus its whole
+        // crop origin: neighbours cannot disagree about which of them owns a boundary.
+        texel = floor((input.Position.xy - HalfViewport) * InverseZoom + Phase) - input.Crop;
+        if (any(texel < 0.0) || any(texel >= input.Atlas.xy))
+        {
+            discard;
+        }
+    }
+    else
+    {
+        texel = clamp(floor(input.Local), float2(0, 0), input.Atlas.xy - 1.0);
+    }
     float3 uv = float3((input.Atlas.zw + texel + 0.5) * InverseAtlasSize, input.Depth.x);
     float4 color = ColorAtlas.SampleLevel(ColorSampler, uv, 0);
     if (color.a < 0.5)

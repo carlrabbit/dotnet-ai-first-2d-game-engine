@@ -127,7 +127,11 @@ Precision: each frame maps the conservative depth extent of its instances, plus 
 
 Interactive and offscreen use the same `Render` into a `RenderTarget`; a window only adds a nearest-filtered blit of that target to the swapchain. `ReadPixels` and `FrameCapture` produce PNG images and numbered sequences. Offscreen still needs a GPU.
 
-Fractional placement samples each sprite independently and need not match a voxel rerasterization. Coincident surfaces in different partitions resolve by the tie rank, which can differ from the color a producer's single combined raster chose at the same depth.
+### Production lattice registration (M063)
+
+A producer composes modules of one production profile on a common raster: each origin rounds to a whole pixel (`floor(p + 0.5)`) from one double precision projection. A `StaticSpriteField` reproduces this for its own placements that are unrotated, unscaled and lie on that lattice (their projection is within 1/64 pixel of a whole pixel relative to the world origin). Their pixel positions are kept as integers, one shared sub pixel phase follows the camera, and the fragment shader selects the source texel from the screen pixel, so joins neither open nor overlap under pan, odd or even viewports and fractional zoom. Depth is still the physical placement depth plus the decoded local depth; no geometry is snapped. Everything else (ordinary `SpriteInstance` submissions, moving sprites, yawed, scaled or off lattice placements) is drawn as before and has no such guarantee. Registered and unregistered sprites can therefore differ by up to a pixel where they touch.
+
+Fractional placement samples each sprite independently and need not match a voxel rerasterization. Coincident surfaces in different partitions resolve by the tie rank, or by the last bits of their computed depths (see Precision above), which can differ from the color a producer's single combined raster chose at the same depth. The registration check accepts such a pixel only when it shows another candidate's own sample within twice that precision of the winner; every other difference is reported as unexplained.
 
 ## Transparent effects
 

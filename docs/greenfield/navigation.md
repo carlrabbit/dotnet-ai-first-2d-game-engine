@@ -52,7 +52,7 @@ Geometry is derived in two layers, lazily, per shared profile geometry and conte
 
 **Detail mesh.** The components, split at material boundaries and triangulated in leaf local coordinates on a 0.001 cm grid. It is derived only where a segment between two points of a component cannot be walked straight, or crosses material of another cost.
 
-**Tolerances.** For a profile radius `r` the free space keeps `(r + 1) / cos(pi/16)` from every obstruction: 1 cm covers rounding poses to whole centimetres, the factor covers offset arcs drawn as chords. A passage must therefore be wider than about `2.04 r + 2.04` cm (63.2 cm for `r` = 30) to appear in routes, although a circle of radius `r` would fit from `2r`. Poses and movement are validated exactly against the unshrunk boundaries with radius `r` (slack 1e-6 cm), and endpoints within the mesh margin are accepted.
+**Tolerances.** For a profile radius `r` the free space keeps `(r + 1) / cos(pi/16)` from every obstruction: 1 cm covers rounding poses to whole centimetres, the factor covers offset arcs drawn as chords. Arcs take four chords a quadrant; a single chord can span a turn of up to one and a half such steps, so a leaf whose offset then fails its clearance verification is offset again with arcs three times finer before it is declared unknown. A passage must therefore be wider than about `2.04 r + 2.04` cm (63.2 cm for `r` = 30) to appear in routes, although a circle of radius `r` would fit from `2r`. Poses and movement are validated exactly against the unshrunk boundaries with radius `r` (slack 1e-6 cm), and endpoints within the mesh margin are accepted.
 
 ## Queries
 
