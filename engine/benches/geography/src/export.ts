@@ -63,11 +63,44 @@ export function checksOf(scene: Scene) {
 
 export type ExportReport = { directory: string; files: number; bytes: number; packages: number; digest: string };
 
+/** Whether a directory holds a whole export: its manifest as recorded and every package intact. */
+export function isCompleteExport(directory: string): boolean {
+  try {
+    const manifest = readFileSync(join(directory, "manifest.json"));
+    const provenance = JSON.parse(readFileSync(join(directory, "provenance.json"), "utf8"));
+    if (provenance.manifestSha256 !== sha256(manifest)) return false;
+    JSON.parse(readFileSync(join(directory, "checks.json"), "utf8"));
+    const parsed = JSON.parse(manifest.toString("utf8"));
+    for (const path of [...parsed.definitions.flatMap((d: any) => Object.values(d.packages)), ...parsed.physicalDefinitions.map((d: any) => d.package)] as string[])
+      verifyReceipt(join(directory, confined(path)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Restores the last whole export after a replacement was interrupted. A directory is only ever removed
+ * while a whole one remains. A staging directory is never promoted: it was not accepted.
+ */
+export function recoverExport(target: string) {
+  const previous = `${target}.previous`;
+  if (!existsSync(previous)) return;
+  if (!existsSync(target)) renameSync(previous, target);
+  else if (isCompleteExport(target)) rmSync(previous, { recursive: true, force: true });
+  else if (isCompleteExport(previous)) {
+    rmSync(target, { recursive: true, force: true });
+    renameSync(previous, target);
+  } else throw new Error(`neither '${target}' nor '${previous}' is a whole export; inspect them before exporting`);
+}
+
 /**
  * Writes beside the target and replaces it only once every copied package verifies against its adopted
- * revision, so that a failed export leaves the previous one in place. Only the target is replaced.
+ * revision, so that a failed export leaves the previous one in place. Replacement is two renames, not
+ * atomic: an interruption between them is repaired by the next export. Only the target is replaced.
  */
 export function exportScene(scene: Scene, catalog: Catalog, target: string): ExportReport {
+  recoverExport(target);
   const hard = unsatisfied(scene).filter((c) => c.kind !== "preference");
   if (hard.length) throw new Error(`unsatisfied intent: ${hard.map((c) => `${c.name}: ${c.detail}`).join("; ")}`);
   const stage = `${target}.staging`;
@@ -102,8 +135,8 @@ export function exportScene(scene: Scene, catalog: Catalog, target: string): Exp
     constraints: scene.constraints, lowering: { resolutionMetres: 0.5, areaDifference: scene.loweringError },
     manifestSha256: sha256(readFileSync(join(stage, "manifest.json"))),
   });
+  // Recovery above left no previous directory beside the target.
   const previous = `${target}.previous`;
-  rmSync(previous, { recursive: true, force: true });
   if (existsSync(target)) renameSync(target, previous);
   try {
     renameSync(stage, target);

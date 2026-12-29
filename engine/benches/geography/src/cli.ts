@@ -3,7 +3,8 @@
  *
  *   verify-atlas                       restored copy against the committed archive manifest
  *   catalog                            discover and validate the produced packages
- *   export      [--scene name]         Artifacts/Geography/<name> (or --out/<name>) with maps
+ *   export      [--scene name]         Artifacts/Geography/<name> (or --out/<name>); review maps in
+ *                                      Review/GeographyBench/M063/<name> (or --out/review/<name>)
  *   recompose                          materialize, edit and recompose the settlement gardens
  *   characterize                       sizes, counts, memory and timings
  */
@@ -65,11 +66,14 @@ if (command === "verify-atlas") {
 } else if (command === "export") {
   const a = await atlas(), c = catalog();
   const root = values.out ?? join(games(), "Artifacts/Geography");
+  // Review evidence is kept apart from the game ready export, which holds only its package closure.
+  const review = values.out ? join(values.out, "review") : join(games(), "Review/GeographyBench/M063");
   for (const example of chosen()) {
     const scene = example.compose({ atlas: a, catalog: c, atlasDigest: atlasDigest(), materialized: declarations() });
     const report = exportScene(scene, c, join(root, example.name));
-    mkdirSync(join(root, example.name, "maps"), { recursive: true });
-    for (const [name, png] of Object.entries(mapsOf(scene, a, c))) writeFileSync(join(root, example.name, "maps", `${name}.png`), png);
+    const maps = join(review, example.name);
+    mkdirSync(maps, { recursive: true });
+    for (const [name, png] of Object.entries(mapsOf(scene, a, c))) writeFileSync(join(maps, `${name}.png`), png);
     console.log(json({ ...report, placements: scene.placements.length, physical: scene.physical.length, unmet: scene.constraints.filter((x) => !x.satisfied).map((x) => x.name) }));
   }
 } else if (command === "materialize" || command === "recompose") {

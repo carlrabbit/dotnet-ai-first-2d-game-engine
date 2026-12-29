@@ -49,7 +49,9 @@ then replace only that scene's directory there ([shared artifacts](../../../docs
 and discards its edits.
 
 Each export holds `manifest.json`, `packages/<id>` (byte identical, receipt verified), `checks.json`,
-`provenance.json` and `maps/*.png`. From `engine/`:
+`provenance.json`, and nothing else. Review maps go to `<games>/Review/GeographyBench/M063/<scene>` (with
+`--out`, to `<out>/review/<scene>`). Replacement is not atomic: the next export first restores a whole
+`<scene>.previous` if an interruption left one, and refuses if neither directory is whole. From `engine/`:
 
 ```powershell
 dotnet run -c Release --project src/Engine.Viewer -- verify --manifest $export/manifest.json --checks $export/checks.json
@@ -58,7 +60,9 @@ dotnet run -c Release --project src/Engine.Viewer -- register --manifest $export
 ```
 
 `register` compares 120 pan, viewport and zoom views with a CPU composition by the producer's rule; large
-sites take several minutes.
+sites take several minutes. It reports `Color` differences and, of those, `Unexplained`: anything but
+another candidate's own sample at a depth the renderer cannot separate from the winner. Pixels beside freely
+placed objects are `Ineligible`, because the producer's integer rule does not describe them.
 
 ## Limits
 

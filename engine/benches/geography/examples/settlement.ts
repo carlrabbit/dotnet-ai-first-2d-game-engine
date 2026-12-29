@@ -8,8 +8,8 @@
  */
 import { packageOf } from "../src/catalog.ts";
 import { Shape } from "../src/geometry.ts";
-import { distribute, footprint, meets, regionAt } from "../src/place.ts";
-import { Composer, type Placement } from "../src/scene.ts";
+import { distribute, footprint, meets, regionAt, supportedBy } from "../src/place.ts";
+import { Composer, type Placement, type Resolved } from "../src/scene.ts";
 import { elevationGrid, siteFacts } from "../src/site.ts";
 import { variant, type Example } from "./common.ts";
 
@@ -78,36 +78,46 @@ export const settlement: Example = {
       s.physical("terrace", `joint-fill-${u}`, "terrace_400", { vision: "fill", movement: "fill" }, { u, n: 58, y: 0 });
     }
     const stair = s.place("terrace", "stair", "stair_paved_100", { u: 65, n: 55, y: 0 });
-    const top = regionAt(pack("stair_paved_100"), stair, "upper"), edge = regionAt(pack("terrace_400"), modules[1]!, "upper_front");
-    s.require("hard", "the stair meets the terrace edge", meets({ ...top, u: edge.u }, edge) && Math.abs(top.u - edge.u) <= 1.6, `stair top ${top.n} m ${top.y} m, edge ${edge.n} m ${edge.y} m`);
+    s.require("hard", "the stair meets a produced support of the terrace edge", ({ placements }) => {
+      const flight = placements.get(stair.id), module = placements.get(modules[1]!.id);
+      if (!flight || !module) return { satisfied: false, detail: "the stair or the module is missing" };
+      const top = regionAt(pack(flight.asset), flight, "upper"), edge = regionAt(pack(module.asset), module, "upper_front");
+      return { satisfied: meets({ ...top, u: edge.u }, edge) && !!supportedBy(top, [module], pack), detail: `stair top ${top.n} m ${top.y} m, edge ${edge.n} m ${edge.y} m` };
+    });
 
     // Walled yard: 2 m wall modules with one left out.
-    const walls: Placement[] = [0, 1, 2, 4, 5].map((k) => s.place("yard", `wall-${k}`, "wall_straight", { u: 45 + k * 2, n: 30, y: 0 }));
+    const present = [0, 1, 2, 3, 4, 5].filter((k) => k !== (options.yardOpening ?? 3));
+    const walls: Placement[] = present.map((k) => s.place("yard", `wall-${k}`, "wall_straight", { u: 45 + k * 2, n: 30, y: 0 }));
     for (const w of walls) {
       s.solid(w, "wall", { vision: "wall", movement: "wall" });
       s.solid(w, "fill", { vision: "fill", movement: "fill" });
+      s.obstacle(w, "floor", 0.1);
     }
-    for (const u of [46, 48, 54]) {
+    for (const u of present.filter((k) => present.includes(k + 1)).map((k) => 46 + k * 2)) {
       s.physical("yard", `joint-wall-${u}`, "wall_straight", { vision: "wall", movement: "wall" }, { u, n: 30, y: 0 });
       s.physical("yard", `joint-fill-${u}`, "wall_straight", { vision: "fill", movement: "fill" }, { u, n: 30, y: 0 });
     }
     const hedge: Placement[] = Array.from({ length: 13 }, (_, k) => s.place("hedge", `shrub-${k}`, "shrub_dry_b", { u: 44 + k, n: 46, y: 0 }));
-    for (const h of hedge) s.solid(h, "stem", { vision: null, movement: "wood" });
+    for (const h of hedge) {
+      s.solid(h, "stem", { vision: null, movement: "wood" });
+      s.obstacle(h, "floor", 0.1, { half: [0.5, 0.5] });
+    }
 
-    const trunks: Shape[] = [];
     ([[78, 78], [86, 84], [78, 87]] as const).forEach(([u, n], i) => {
       const tree = s.place("grove", `tree-${i}`, "tree_shade", { u, n, y: 0 });
       s.solid(tree, "trunk", { vision: "wood", movement: "wood" });
-      trunks.push(Shape.circle(u, n, 0.8));
+      s.obstacle(tree, "floor", 0.1, { radius: 0.8 });
     });
-    const built = Shape.union(s.current().filter((p) => ["road", "lots", "yard", "terrace"].includes(p.region) && !p.asset.startsWith("ground_"))
-      .map((p) => footprint(pack(p.asset), p)));
-    s.require("protection", "nothing is built in the protected grove", built.intersection(grove).isEmpty, `${built.intersection(grove).area.toFixed(1)} m² of construction inside`);
-
     const pads = Shape.union(lots.map(([c, r]) => Shape.rect(c * 4, r * 4, c * 4 + 8, r * 4 + 8)));
-    const planted = s.current().filter((p) => ["yard", "hedge", "terrace"].includes(p.region) && !p.asset.startsWith("ground_"));
-    const clashes = planted.filter((p) => !footprint(pack(p.asset), p).intersection(pads).isEmpty).map((p) => p.id);
-    s.require("hard", "building lots are clear of the yard, hedge and terrace", clashes.length === 0, clashes.join(", ") || "no overlap");
+    const among = ({ placements }: Resolved, regions: string[]) => [...placements.values()].filter((p) => regions.includes(p.region) && !p.asset.startsWith("ground_"));
+    s.require("protection", "nothing is built in the protected grove", (resolved) => {
+      const built = Shape.union(among(resolved, ["road", "lots", "yard", "terrace"]).map((p) => footprint(pack(p.asset), p)));
+      return { satisfied: built.intersection(grove).isEmpty, detail: `${built.intersection(grove).area.toFixed(1)} m² of construction inside` };
+    });
+    s.require("hard", "building lots are clear of the yard, hedge and terrace", (resolved) => {
+      const clashes = among(resolved, ["yard", "hedge", "terrace"]).filter((p) => !footprint(pack(p.asset), p).intersection(pads).isEmpty).map((p) => p.id);
+      return { satisfied: clashes.length === 0, detail: clashes.join(", ") || "no overlap" };
+    });
 
     const garden = Shape.rect(62, 18, 90, 38);
     const shrubs = distribute(garden, options.gardenShrubs ?? 8, 5, `settlement/garden-shrubs${options.gardenSeed ?? ""}`);
@@ -123,17 +133,11 @@ export const settlement: Example = {
       .difference(Shape.rect(60, 56, 72, 60)));
     s.material("deck", "paving", Shape.rect(60.5, 56.5, 71.5, 60));
 
-    const solids = Shape.union([
-      ...walls.map((w) => footprint(pack(w.asset), w)),
-      Shape.rect(43.5, 45.5, 56.5, 46.5),
-      Shape.rect(60, 56, 72, 60),
-      ...trunks,
-    ]);
-    s.domain("floor", "ground", all.difference(solids.buffer(0.1)));
+    s.domain("floor", "ground", all.difference(Shape.rect(60, 56, 72, 60).buffer(0.1)));
     s.domain("top", "deck", Shape.rect(60.5, 56.5, 71.5, 59.5));
     s.connect("stair", { context: "ground", u: 65, n: 53, y: 0 }, { context: "deck", u: 65, n: 58, y: 1 });
     s.walker({ name: "resident", domains: ["floor", "top"], connections: ["stair"], radius: 30 });
-    s.walker({ name: "cart", domains: ["floor", "top"], connections: [], radius: 30 });
+    s.walker({ name: "cart", domains: ["floor", "top"], connections: [], radius: 40 });
     const yard = { context: "ground", u: 50, n: 24 }, deck = { context: "deck", u: 68, n: 58 };
     s.route({ name: "resident reaches the terrace by the stair", walker: "resident", from: yard, to: deck, expect: "Success" });
     s.route({ name: "a walker without the stair connection cannot", walker: "cart", from: yard, to: deck, expect: "Unreachable" });

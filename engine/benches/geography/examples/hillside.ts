@@ -80,7 +80,13 @@ export const hillside: Example = {
     s.domain("bench", "upper", Shape.rect(4, cliffN + 0.4, 56, 60));
     const path = run[7]!;
     const foot = regionAt(pack("cliff_path"), path, "path_lower"), head = regionAt(pack("cliff_path"), path, "path_upper");
-    s.require("hard", "the path spans both levels", Math.abs(foot.y) < 0.01 && Math.abs(head.y - 2) < 0.01, `path frames at ${foot.y} and ${head.y} m`);
+    s.require("hard", "the path spans both levels where the connection is", ({ placements }) => {
+      const p = placements.get(path.id);
+      if (!p) return { satisfied: false, detail: "the path module is missing" };
+      const low = regionAt(pack(p.asset), p, "path_lower"), high = regionAt(pack(p.asset), p, "path_upper");
+      return { satisfied: Math.abs(low.y) < 0.01 && Math.abs(high.y - 2) < 0.01 && Math.abs(low.u - foot.u) < 0.01 && Math.abs(high.u - head.u) < 0.01,
+        detail: `path frames at u ${low.u} height ${low.y} and u ${high.u} height ${high.y}` };
+    });
     s.connect("stair", { context: "ground", u: foot.u, n: cliffN - 3, y: 0 }, { context: "upper", u: head.u, n: cliffN + 3, y: 2 });
 
     // Rocks and shrubs. Named features carry the sight demonstrations; the rest is seeded scatter.
@@ -114,7 +120,11 @@ export const hillside: Example = {
     distribute(scrubland.difference(Shape.circle(40, 10, 5)), 24, 2.5, "hillside/tufts").forEach(([u, n], i) =>
       s.place("slope", `tuft-${i}`, i % 2 ? "grass_dry_a" : "grass_dry_b", { u, n, y: 0 }));
     const crown = s.place("bench", "lookout-tree", "tree_dryland", { u: 30, n: 52, y: 2 });
-    s.require("hard", "the lookout tree stands on a produced support", !!supportedBy(crown, benchTiles, pack), "support face of a plateau block");
+    s.require("hard", "the lookout tree stands on a produced support", ({ placements }) => {
+      const tree = placements.get(crown.id);
+      const below = benchTiles.flatMap((t) => placements.get(t.id) ?? []);
+      return { satisfied: !!tree && !!supportedBy(tree, below, pack), detail: "support face of a plateau block" };
+    });
 
     s.walker({ name: "hiker", domains: ["slope", "bench"], connections: ["stair"], radius: 30 });
     s.walker({ name: "grazer", domains: ["slope", "bench"], connections: [], radius: 30 });

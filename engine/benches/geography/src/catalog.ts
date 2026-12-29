@@ -9,7 +9,15 @@ import { decodePng } from "./png.ts";
 
 export type Vec3 = readonly [number, number, number];
 export type Bounds = { readonly min: Vec3; readonly max: Vec3 };
-export type Region = { readonly ref: string; readonly role: string; readonly position: Vec3; readonly bounds: Bounds };
+export type Quaternion = readonly [number, number, number, number];
+/** An evaluated region: a frame's orientation, or a face's polygon, in package local metres. */
+export type Region = { readonly ref: string; readonly role: string; readonly position: Vec3; readonly orientation: Quaternion; readonly vertices: readonly Vec3[]; readonly bounds: Bounds };
+
+export const identity: Quaternion = [0, 0, 0, 1];
+
+/** Whether two quaternions are the same rotation; q and -q are. */
+export const sameOrientation = (a: Quaternion, b: Quaternion) =>
+  Math.abs(Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) - 1) < 1e-6;
 export type GroundMap = { readonly name: string; readonly cell: number; readonly offset: readonly [number, number]; readonly width: number; readonly height: number; readonly path: string | null; readonly minY: number; readonly maxY: number };
 
 export type Profile = { readonly name: string; readonly pixelsPerUnit: number; readonly elevationDegrees: number; readonly azimuthDegrees: number; readonly depthMin: number; readonly depthMax: number };
@@ -85,7 +93,8 @@ export function readPackage(directory: string, id: string): Package {
   const regions = new Map<string, Region>();
   for (const r of sample.regions ?? []) {
     const ref = String(r.regionId).slice(String(r.regionId).indexOf(":") + 1);
-    regions.set(ref, { ref, role: roles.get(r.regionId) ?? "", position: r.position, bounds: r.bounds ?? { min: r.position, max: r.position } });
+    if (!Array.isArray(r.orientation) || r.orientation.length !== 4) throw new Error(`${id}: region '${ref}' states no orientation`);
+    regions.set(ref, { ref, role: roles.get(r.regionId) ?? "", position: r.position, orientation: r.orientation, vertices: r.vertices ?? [], bounds: r.bounds ?? { min: r.position, max: r.position } });
   }
   const maps = new Map<string, GroundMap>();
   for (const map of m.spatial.maps) {
@@ -135,7 +144,7 @@ export type Entry = {
   readonly revision: string;
   readonly tags: readonly string[];
   /** Qualified region refs of this package that neighbours of the same family must meet. A claim, checked per placement. */
-  readonly joins?: { readonly family: string; readonly west?: string; readonly east?: string };
+  readonly joins?: { readonly family: string; readonly west?: string; readonly east?: string; /** Required orientation of both frames; identity when omitted. */ readonly facing?: Quaternion };
 };
 
 export type Catalog = { readonly profile: Profile; readonly entries: ReadonlyMap<string, Entry>; readonly packages: ReadonlyMap<string, Package> };
@@ -159,7 +168,14 @@ export function openCatalog(root: string, profile: Profile, entries: readonly En
     const problems = profileProblems(pack, profile);
     if (problems.length) throw new Error(`'${entry.id}' is not a ${profile.name} package: ${problems.join("; ")}`);
     for (const ref of [entry.joins?.west, entry.joins?.east])
-      if (ref && !pack.regions.has(ref)) throw new Error(`'${entry.id}': no region '${ref}'`);
+    {
+      if (!ref) continue;
+      const region = pack.regions.get(ref);
+      if (!region) throw new Error(`'${entry.id}': no region '${ref}'`);
+      if (region.role !== "attachment_frame") throw new Error(`'${entry.id}': '${ref}' is a ${region.role}, not an attachment frame`);
+      if (!sameOrientation(region.orientation, entry.joins!.facing ?? identity))
+        throw new Error(`'${entry.id}': frame '${ref}' is not oriented as the '${entry.joins!.family}' interface requires`);
+    }
     byId.set(entry.id, entry);
     packages.set(entry.id, pack);
   }

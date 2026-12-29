@@ -13,7 +13,8 @@ public sealed record RegistrationReport(
     long Holes,
     long Excess,
     long Color,
-    long Depth,
+    long Unexplained,
+    long Ineligible,
     int CullingDifferences,
     IReadOnlyList<object> Results);
 
@@ -115,7 +116,8 @@ public static class RegistrationRun
             results.Sum(r => (long)r.Holes),
             results.Sum(r => (long)r.Excess),
             results.Sum(r => (long)r.Color),
-            results.Sum(r => (long)r.Depth),
+            results.Sum(r => (long)r.Unexplained),
+            results.Sum(r => (long)r.Ineligible),
             culling,
             [.. results.Select((r, i) => (object)new
             {
@@ -129,7 +131,8 @@ public static class RegistrationRun
                 r.Holes,
                 r.Excess,
                 r.Color,
-                r.Depth,
+                r.Unexplained,
+                r.Ineligible,
             })]);
     }
 }

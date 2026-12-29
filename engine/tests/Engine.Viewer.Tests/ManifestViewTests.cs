@@ -210,7 +210,8 @@ public sealed class RegistrationTests
         await Assert.That(report.CullingDifferences).IsEqualTo(0);
         await Assert.That(report.Holes).IsEqualTo(0);
         await Assert.That(report.Excess).IsEqualTo(0);
-        await Assert.That(report.Depth).IsEqualTo(0);
+        await Assert.That(report.Unexplained).IsEqualTo(0);
+        await Assert.That(report.Ineligible).IsEqualTo(0);
         await Assert.That(report.Color).IsEqualTo(0);
 
         // An object off the lattice is left where it is: not snapped, so only its own pixels may differ
@@ -223,6 +224,61 @@ public sealed class RegistrationTests
             null);
         await Assert.That(free.OffLattice).IsEqualTo(1);
         await Assert.That(free.CullingDifferences).IsEqualTo(0);
+        await Assert.That(free.Ineligible).IsGreaterThan(0);
+        await Assert.That(free.Holes + free.Excess + free.Color).IsEqualTo(0);
+    }
+}
+
+/// <summary>What the registration check accepts as a tie, on distinct colors at controlled depths. No GPU.</summary>
+public sealed class RegistrationClassificationTests
+{
+    private static readonly RegistrationView View = new(200, 200, 1, Vector3.Zero);
+
+    /// <summary>The frame a renderer would produce if it showed one package's sample wherever the two overlap.</summary>
+    private static RegistrationResult Show(float nearDepth, float farDepth, byte shown)
+    {
+        using var root = new TemporaryDirectory();
+        ControlledPackage.Write(Path.Combine(root.Path, "a"), 44, 56, -28, nearDepth, 40);
+        ControlledPackage.Write(Path.Combine(root.Path, "b"), 44, 56, -28, farDepth, 150);
+        var scene = TerrainScene.Load(
+            ControlledPackage.Scene(root.Path, ["a", "b"], [("a", 0, 0, 0), ("b", 0, 0, 0)]), "hv05");
+        var pixels = new byte[View.Width * View.Height * 4];
+        for (var y = 0; y < 56; y++)
+        {
+            for (var x = 0; x < 88; x++)
+            {
+                var dx = MathF.Abs(x + 0.5f - 44) / 44;
+                var dy = MathF.Abs(y + 0.5f - 28) / 28;
+                if (dx + dy > 1)
+                {
+                    continue;
+                }
+
+                var at = ((((y - 28) + 100) * View.Width) + (x - 44) + 100) * 4;
+                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = ((byte)(shown + x), (byte)(shown + y), shown, 255);
+            }
+        }
+
+        return new RegistrationReference(scene).Compare(new RgbaImage(View.Width, View.Height, pixels), View);
+    }
+
+    [Test]
+    public async Task OnlyAnotherSampleAtTheSameDepthIsATie()
+    {
+        var right = Show(0, -0.5f, 40);
+        await Assert.That(right.Color).IsEqualTo(0);
+
+        var tie = Show(0, 0, 150);
+        await Assert.That(tie.Color).IsGreaterThan(0);
+        await Assert.That(tie.Unexplained).IsEqualTo(0);
+
+        // Two millimetres behind, and a color nothing has.
+        var behind = Show(0, -0.002f, 150);
+        await Assert.That(behind.Color).IsGreaterThan(0);
+        await Assert.That(behind.Unexplained).IsEqualTo(behind.Color);
+        var foreign = Show(0, 0, 90);
+        await Assert.That(foreign.Unexplained).IsEqualTo(foreign.Color);
+        await Assert.That(foreign.Color).IsGreaterThan(0);
     }
 }
 

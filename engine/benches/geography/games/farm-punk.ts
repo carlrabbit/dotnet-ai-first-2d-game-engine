@@ -32,10 +32,11 @@ export const farmPunk: Example = {
     for (let k = 0; k < 5; k++) {
       const tree = s.place("commons", `windbreak-${k}`, "tree_dryland", { u: 4 + k * 6, n: 28, y: 0 });
       s.solid(tree, "trunk", { vision: "wood", movement: "wood" });
+      s.obstacle(tree, "floor", 0, { radius: 0.8 });
     }
     distribute(plots.buffer(-1), 36, 1.5, "farm/crop").forEach(([u, n], i) =>
       s.place("plots", `crop-${i}`, i % 2 ? "grass_dry_a" : "grass_dry_b", { u, n, y: 0 }));
-    s.domain("floor", "ground", Shape.rect(0, 0, 32, 32).difference(Shape.union([0, 1, 2, 3, 4].map((k) => Shape.circle(4 + k * 6, 28, 0.8)))));
+    s.domain("floor", "ground", Shape.rect(0, 0, 32, 32));
     s.walker({ name: "farmer", domains: ["floor"], connections: [], radius: 30 });
     s.route({ name: "from plot to windbreak", walker: "farmer", from: { context: "ground", u: 8, n: 8 }, to: { context: "ground", u: 20, n: 31 }, expect: "Success" });
     return s.resolve();

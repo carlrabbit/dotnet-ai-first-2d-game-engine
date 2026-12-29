@@ -10,8 +10,19 @@ export const scratch = () => mkdtempSync(join(tmpdir(), "geography-"));
 
 export type Box = { min: [number, number, number]; max: [number, number, number] };
 
+/** ref, role, position, then optionally an orientation and a face polygon. */
+export type RegionSpec = [string, string, [number, number, number], ([number, number, number, number])?, [number, number, number][]?];
+
+/** A support face covers the box in plan unless vertices are given; a frame is a point. */
+const facts = (box: Box, [, role, position, orientation = [0, 0, 0, 1], vertices]: RegionSpec) => ({
+  position, orientation,
+  vertices: vertices ?? (role === "support_face"
+    ? [[box.min[0], position[1], box.max[2]], [box.max[0], position[1], box.max[2]], [box.max[0], position[1], box.min[2]], [box.min[0], position[1], box.min[2]]]
+    : []),
+});
+
 /** Writes a package of one component with a full ground map "solid", and returns its revision. */
-export function writePackage(root: string, id: string, box: Box, options: { profile?: Partial<Profile>; regions?: [string, string, [number, number, number]][]; note?: string } = {}): string {
+export function writePackage(root: string, id: string, box: Box, options: { profile?: Partial<Profile>; regions?: RegionSpec[]; note?: string } = {}): string {
   const directory = join(root, id), profile = { ...hv05, ...options.profile }, cell = 0.5;
   const width = Math.round((box.max[0] - box.min[0]) / cell), height = Math.round((box.max[2] - box.min[2]) / cell);
   const manifest = {
@@ -20,7 +31,7 @@ export function writePackage(root: string, id: string, box: Box, options: { prof
     directions: [{ azimuthDegrees: profile.azimuthDegrees }],
     regions: (options.regions ?? []).map(([ref, role]) => ({ id: `r:${ref}`, role })),
     spatial: {
-      samples: [{ timeIndex: 0, orientationIndex: 0, components: [{ componentId: "c", bounds: box }], regions: (options.regions ?? []).map(([ref, , position]) => ({ regionId: `r:${ref}`, position })) }],
+      samples: [{ timeIndex: 0, orientationIndex: 0, components: [{ componentId: "c", bounds: box }], regions: (options.regions ?? []).map((r) => ({ regionId: `r:${r[0]}`, ...facts(box, r) })) }],
       maps: [{ name: "solid", componentIds: ["c"], cellSizeMeters: cell, entries: [{ timeIndex: 0, orientationIndex: 0, offset: [Math.round(box.min[0] / cell), Math.round(box.min[2] / cell)], width, height, path: "solid.png" }] }],
     },
   };

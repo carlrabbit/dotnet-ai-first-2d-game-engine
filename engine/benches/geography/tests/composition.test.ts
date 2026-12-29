@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { confined, hv05, openCatalog, profileProblems, readPackage, StaleRevision } from "../src/catalog.ts";
-import { exportScene, manifestOf } from "../src/export.ts";
+import { exportScene, isCompleteExport, manifestOf, recoverExport } from "../src/export.ts";
 import { Shape } from "../src/geometry.ts";
 import { materialize, recompose } from "../src/materialize.ts";
-import { distribute, transitionOf } from "../src/place.ts";
+import { distribute, supportedBy, transitionOf } from "../src/place.ts";
 import { Composer, digestOf } from "../src/scene.ts";
 import { checkRun } from "../examples/common.ts";
 import { scratch, tileCatalog, tree, writePackage } from "./fixtures.ts";
@@ -42,6 +42,49 @@ describe("catalog", () => {
   });
   test("paths cannot leave their root", () => {
     for (const path of ["../x", "a/../b", "/x", "c:/x", "a\\b", ""]) expect(() => confined(path)).toThrow("unsafe");
+  });
+});
+
+describe("physical interfaces", () => {
+  const turned: [number, number, number, number] = [0, 1, 0, 0];
+  const wall = (end: [number, number, number, number], note: string) => {
+    const root = tileCatalog().root;
+    const revision = writePackage(root, "bent", { min: [-1, 0, -0.5], max: [1, 1, 0.5] },
+      { regions: [["start", "attachment_frame", [-1, 0, 0]], ["end", "attachment_frame", [1, 0, 0], end]], note });
+    return { root, entry: { id: "bent", revision, tags: [], joins: { family: "wall", west: "start", east: "end" } } };
+  };
+
+  test("a revised package whose interface turned is refused when adopted", () => {
+    const good = wall([0, 0, 0, -1], "same rotation, other sign");
+    expect(() => openCatalog(good.root, hv05, [good.entry])).not.toThrow();
+    const bad = wall(turned, "revised");
+    expect(() => openCatalog(bad.root, hv05, [bad.entry])).toThrow("not oriented");
+  });
+  test("coincident frames that are turned against each other do not join", () => {
+    const { catalog } = tileCatalog();
+    const s = compose(catalog);
+    const run = [s.place("keep", "a", "wall", { u: 11, n: 2, y: 0 }), s.place("keep", "b", "wall", { u: 13, n: 2, y: 0 })];
+    // Past catalog adoption, which would refuse it: the placed evidence alone has to catch it.
+    const regions = catalog.packages.get("wall")!.regions as Map<string, any>;
+    regions.set("start", { ...regions.get("start"), orientation: turned });
+    checkRun(s, catalog, "run", run);
+    const [result] = s.resolve().constraints;
+    expect(result!.satisfied).toBe(false);
+    expect(result!.detail).toContain("turned");
+  });
+  test("support is the face polygon, not its bounds, and other geometry is refused", () => {
+    const root = scratch();
+    const box = { min: [-1, 0, -1] as [number, number, number], max: [1, 1, 1] as [number, number, number] };
+    const face = (vertices: [number, number, number][]) => {
+      const revision = writePackage(root, "top", box, { regions: [["top", "support_face", [0, 1, 0], undefined, vertices]], note: JSON.stringify(vertices) });
+      return openCatalog(root, hv05, [{ id: "top", revision, tags: [] }]).packages.get("top")!;
+    };
+    const ground = [{ id: "r/a", region: "r", asset: "top", u: 5, n: 5, y: 0 }];
+    const triangle = face([[-1, 1, 1], [1, 1, 1], [-1, 1, -1]]);
+    expect(supportedBy({ u: 4.5, n: 4.5, y: 1 }, ground, () => triangle)).toBeDefined();
+    expect(supportedBy({ u: 5.8, n: 5.8, y: 1 }, ground, () => triangle)).toBeUndefined();
+    const sloped = face([[-1, 0.5, 1], [1, 0.5, 1], [1, 1, -1], [-1, 1, -1]]);
+    expect(() => supportedBy({ u: 5, n: 5, y: 1 }, ground, () => sloped)).toThrow("not a horizontal polygon");
   });
 });
 
@@ -104,6 +147,54 @@ describe("materialization", () => {
   });
 });
 
+describe("bounded recomposition", () => {
+  const { catalog } = tileCatalog();
+  const scene = () => compose(catalog).resolve();
+  const west = (u: number) => u < 10;
+  const moved = (id: string, u: number | undefined) => {
+    const generated = scene();
+    if (u === undefined) generated.placements = generated.placements.filter((p) => p.id !== id);
+    else generated.placements.find((p) => p.id === id)!.u = u;
+    return generated;
+  };
+  const held = materialize(scene(), "yard");
+  const first = held.placements[0]!;
+  const after = (result: ReturnType<typeof recompose>) => result.declaration.placements.find((p) => p.id === first.id);
+
+  test("an update needs both ends inside the bounds, in either direction", () => {
+    const out = recompose(held, moved(first.id, 12), { bounds: west });
+    expect(after(out)).toEqual(first);
+    expect(out.report.conflicts).toEqual([{ id: first.id, reason: expect.stringContaining("out of") }]);
+    const outside = { ...held, placements: held.placements.map((p) => (p.id === first.id ? materialize(moved(first.id, 12), "yard").placements.find((q) => q.id === p.id)! : p)) };
+    const into = recompose(outside, scene(), { bounds: west });
+    expect(after(into)!.u).toBe(12);
+    expect(into.report.conflicts).toEqual([{ id: first.id, reason: expect.stringContaining("into") }]);
+    // Explicit acceptance overwrites an edit, never the bounds.
+    const accepted = recompose(held, moved(first.id, 12), { bounds: west, accept: new Set([first.id]) });
+    expect(after(accepted)).toEqual(first);
+  });
+  test("unchanged, removal, addition and accepted edits", () => {
+    expect(recompose(held, scene(), { bounds: west }).report.unchanged).toBe(held.placements.length);
+    expect(recompose(held, moved(first.id, undefined), { bounds: west }).report.removed).toEqual([first.id]);
+    expect(recompose(held, moved(first.id, undefined), { bounds: () => false }).report.removed).toEqual([]);
+    const without = { ...held, placements: held.placements.slice(1) };
+    expect(recompose(without, scene(), { bounds: west }).report.added).toEqual([first.id]);
+    expect(recompose(without, moved(first.id, 12), { bounds: west }).report.added).toEqual([]);
+    const edit = { ...held, placements: held.placements.map((p) => (p.id === first.id ? { ...p, n: p.n + 0.5 } : p)) };
+    // An edit the generator did not touch simply stands; accepting it gives it up.
+    expect(after(recompose(edit, scene(), { bounds: west }))!.n).toBe(first.n + 0.5);
+    expect(after(recompose(edit, scene(), { bounds: west, accept: new Set([first.id]) }))).toEqual(first);
+  });
+  test("retained content keeps the provenance it was declared with", () => {
+    const generated = scene();
+    generated.inputs = { atlas: "new", assets: { ...generated.inputs.assets, tile: "new" } };
+    const stale = { ...held, placements: held.placements.map((p) => (p.id === first.id ? { ...p, n: p.n + 0.5 } : p)) };
+    const kept = recompose(stale, generated, {});
+    expect(kept.declaration.inputs).toEqual({ atlas: held.inputs.atlas, assets: { ...generated.inputs.assets, tile: held.inputs.assets.tile! } });
+    expect(recompose(held, generated, {}).declaration.inputs).toEqual(generated.inputs);
+  });
+});
+
 describe("export", () => {
   test("writes a self contained manifest with byte identical packages, deterministically", () => {
     const { root, catalog } = tileCatalog();
@@ -130,6 +221,46 @@ describe("export", () => {
     writeFileSync(join(root, "tile", "manifest.json"), "{}");
     expect(() => exportScene(compose(catalog).resolve(), catalog, target)).toThrow();
     expect(tree(target)).toEqual(before);
+  });
+  test("an interrupted replacement recovers the last whole export", () => {
+    const { catalog } = tileCatalog();
+    const target = join(scratch(), "scene"), previous = `${target}.previous`, staging = `${target}.staging`;
+    const scene = () => compose(catalog).resolve();
+    const unmet = () => {
+      const s = compose(catalog);
+      s.require("hard", "impossible", false, "by construction");
+      return s.resolve();
+    };
+    exportScene(scene(), catalog, target);
+    const whole = tree(target);
+    expect(isCompleteExport(target)).toBe(true);
+
+    // Previous only: restored even though the next export then fails.
+    renameSync(target, previous);
+    expect(() => exportScene(unmet(), catalog, target)).toThrow("unsatisfied");
+    expect(tree(target)).toEqual(whole);
+    expect(existsSync(previous)).toBe(false);
+
+    // A broken target beside the previous one: the previous one wins.
+    cpSync(target, previous, { recursive: true });
+    rmSync(join(target, "manifest.json"));
+    recoverExport(target);
+    expect(tree(target)).toEqual(whole);
+
+    // A whole target beside a previous one, and an incomplete stage.
+    cpSync(target, previous, { recursive: true });
+    mkdirSync(staging);
+    writeFileSync(join(staging, "manifest.json"), "{");
+    exportScene(scene(), catalog, target);
+    expect(tree(target)).toEqual(whole);
+    expect(existsSync(previous) || existsSync(staging)).toBe(false);
+
+    // Neither whole: nothing is destroyed.
+    cpSync(target, previous, { recursive: true });
+    rmSync(join(target, "manifest.json"));
+    rmSync(join(previous, "manifest.json"));
+    expect(() => recoverExport(target)).toThrow("neither");
+    expect(existsSync(target) && existsSync(previous)).toBe(true);
   });
   test("an asset outside the catalog cannot be exported", () => {
     const { catalog } = tileCatalog();

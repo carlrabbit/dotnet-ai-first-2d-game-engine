@@ -14,7 +14,13 @@ import type { MaterializedRegion } from "./materialize.ts";
 export type At = SitePoint & { readonly y: number };
 export type Placement = { id: string; region: string; asset: string; u: number; n: number; y: number };
 export type Roles = Readonly<Record<string, string | null>>;
-export type Contribution = { id: string; region: string; asset: string; roles: Roles; u: number; n: number; y: number };
+export type Contribution = { id: string; region: string; asset: string; roles: Roles; u: number; n: number; y: number; /** The placement it follows. */ of?: string; part?: string };
+/** What a placement cuts out of a domain: its conservative bounds, a disc or a box of half extents. */
+export type ObstacleShape = "bounds" | { radius: number } | { half: [number, number] };
+export type Obstacle = { placement: string; domain: string; shape: ObstacleShape; margin: number };
+export type Check = { satisfied: boolean; detail: string };
+/** The content a constraint judges: what will be exported, materialized declarations included. */
+export type Resolved = { placements: ReadonlyMap<string, Placement>; physical: readonly Contribution[] };
 export type Level = "hard" | "preference" | "protection";
 export type Constraint = { kind: Level; name: string; satisfied: boolean; detail: string };
 export type Location = { context: string; u: number; n: number; y?: number };
@@ -31,6 +37,7 @@ export type Scene = {
   contexts: string[];
   placements: Placement[];
   physical: Contribution[];
+  obstacles: Obstacle[];
   materials: Rect[];
   restrictions: Rect[];
   loweringError: { material: string; context: string; square_metres: number }[];
@@ -46,21 +53,19 @@ export type Scene = {
   requiredRoles: string[];
 };
 
-type Obstacle = { placement: string; domain: string; margin: number };
-
 export class Composer {
   private readonly placements = new Map<string, Placement>();
-  private readonly contributions: (Contribution | { id: string; region: string; roles: Roles; of: string })[] = [];
+  private readonly contributions: Contribution[] = [];
   private readonly regions = new Map<string, Region>();
   private readonly materialShapes: { context: string; material: string; shape: Shape }[] = [];
   private readonly restrictionShapes: { context: string; shape: Shape }[] = [];
-  private readonly domainShapes: { id: string; context: string; shape: Shape }[] = [];
+  private readonly domainShapes: { id: string; context: string; shape: Shape; merge?: { grow: number; shrink: number } }[] = [];
   private readonly obstacles: Obstacle[] = [];
   private readonly connections: Scene["connections"] = [];
   private readonly walkers: Walker[] = [];
   private readonly routes: Route[] = [];
   private readonly segments: Sight[] = [];
-  private readonly constraints: Constraint[] = [];
+  private readonly constraints: { kind: Level; name: string; check: (r: Resolved) => Check }[] = [];
   private readonly facts: string[] = [];
   private readonly contexts = ["ground"];
   private atlasDigest = "none";
@@ -93,12 +98,18 @@ export class Composer {
 
   /** Physical geometry that follows a placement: role names to produced ground map names, or null. */
   solid(placement: Placement, part: string, roles: Roles) {
-    this.contributions.push({ id: `${placement.id}#${part}`, region: placement.region, roles, of: placement.id });
+    this.contribution({ id: `${placement.id}#${part}`, region: placement.region, asset: placement.asset, roles, u: placement.u, n: placement.n, y: placement.y, of: placement.id, part });
   }
 
   /** Physical geometry with no visual of its own, such as the overlap that closes a seam. */
   physical(region: string, slot: string, asset: string, roles: Roles, at: At) {
-    this.contributions.push({ id: `${region}/${slot}`, region, asset, roles, u: at.u, n: at.n, y: at.y });
+    if (!this.regions.has(region)) throw new Error(`unknown region '${region}'`);
+    this.contribution({ id: `${region}/${slot}`, region, asset, roles, u: at.u, n: at.n, y: at.y });
+  }
+
+  private contribution(c: Contribution) {
+    if (this.contributions.some((held) => held.id === c.id)) throw new Error(`physical contribution '${c.id}' is declared twice`);
+    this.contributions.push(c);
   }
 
   material(context: string, material: string, shape: Shape) { this.materialShapes.push({ context, material, shape }); }
@@ -108,20 +119,36 @@ export class Composer {
     if (!this.contexts.includes(name)) this.contexts.push(name);
   }
 
-  /** Authored walkable extent. Nothing else makes ground walkable. */
-  domain(id: string, context: string, shape: Shape) {
+  /**
+   * Authored walkable extent. Nothing else makes ground walkable. `merge` grows and then shrinks the union
+   * of the domain's obstacles, so that obstacles nearer than that are one obstruction.
+   */
+  domain(id: string, context: string, shape: Shape, merge?: { grow: number; shrink: number }) {
     this.context(context);
-    this.domainShapes.push({ id, context, shape });
+    this.domainShapes.push({ id, context, shape, ...(merge ? { merge } : {}) });
   }
 
-  /** Cuts the evaluated footprint of a placement out of a domain: authored, not inferred by the runtime. */
-  obstacle(placement: Placement, domain: string, margin = 0) { this.obstacles.push({ placement: placement.id, domain, margin }); }
+  /**
+   * Cuts what a placement occupies out of a domain: authored, not inferred by the runtime. It belongs to
+   * the placement's region, so it moves and disappears with the placement.
+   */
+  obstacle(placement: Placement, domain: string, margin = 0, shape: ObstacleShape = "bounds") {
+    this.obstacles.push({ placement: placement.id, domain, shape, margin });
+  }
 
   connect(id: string, from: Location, to: Location, bidirectional = true) { this.connections.push({ id, from, to, bidirectional }); }
   walker(walker: Walker) { this.walkers.push(walker); }
   route(route: Route) { this.routes.push(route); }
   sight(sight: Sight) { this.segments.push(sight); }
-  require(kind: Level, name: string, satisfied: boolean, detail: string) { this.constraints.push({ kind, name, satisfied, detail }); }
+  /**
+   * A constraint. One that depends on placements must be a function: it is evaluated on the resolved
+   * content, after materialized declarations replaced what was generated.
+   */
+  require(kind: Level, name: string, check: (resolved: Resolved) => Check): void;
+  require(kind: Level, name: string, satisfied: boolean, detail: string): void;
+  require(kind: Level, name: string, check: boolean | ((resolved: Resolved) => Check), detail = "") {
+    this.constraints.push({ kind, name, check: typeof check === "function" ? check : () => ({ satisfied: check, detail }) });
+  }
   fact(text: string) { this.facts.push(text); }
   basedOn(atlasDigest: string) { this.atlasDigest = atlasDigest; }
 
@@ -129,22 +156,60 @@ export class Composer {
   current(): Placement[] { return [...this.placements.values()]; }
 
   resolve(requiredRoles = ["vision", "movement"]): Scene {
-    // Materialized regions are authoritative: what was generated for them is replaced, not merged.
+    // A materialized region is authoritative for its placements, the physics and obstacles that follow them
+    // and its independent physical contributions. Nothing generated for it survives; domains, materials,
+    // connections and constraints stay shared declarations.
     const placements = new Map(this.placements);
-    for (const region of this.materialized) {
-      if (region.scene !== this.name) continue;
-      if (!this.regions.has(region.region)) throw new Error(`materialized region '${region.region}' no longer exists`);
-      for (const [id, p] of placements) if (p.region === region.region) placements.delete(id);
+    let physical = [...this.contributions];
+    let obstacles = [...this.obstacles];
+    const owned = this.materialized.filter((m) => m.scene === this.name);
+    const staleness: typeof this.constraints = [];
+    for (const [index, region] of owned.entries()) {
+      const name = region.region;
+      if (!this.regions.has(name)) throw new Error(`materialized region '${name}' no longer exists`);
+      if (owned.findIndex((m) => m.region === name) !== index) throw new Error(`region '${name}' is materialized twice: ownership is ambiguous`);
+      for (const [id, p] of placements) if (p.region === name) placements.delete(id);
+      physical = physical.filter((c) => c.region !== name);
+      obstacles = obstacles.filter((o) => this.placements.get(o.placement)?.region !== name);
+      const claim = (id: string, taken: boolean) => {
+        if (!id.startsWith(`${name}/`)) throw new Error(`'${id}' does not belong to the materialized region '${name}'`);
+        if (taken) throw new Error(`materialized region '${name}': '${id}' is declared twice`);
+      };
       for (const p of region.placements) {
+        claim(p.id, placements.has(p.id));
         packageOf(this.catalog, p.asset);
-        placements.set(p.id, { id: p.id, region: region.region, asset: p.asset, u: p.u, n: p.n, y: p.y });
+        placements.set(p.id, { id: p.id, region: name, asset: p.asset, u: p.u, n: p.n, y: p.y });
+        for (const solid of p.solids ?? []) {
+          const id = `${p.id}#${solid.part}`;
+          claim(id, physical.some((c) => c.id === id));
+          physical.push({ id, region: name, asset: p.asset, roles: solid.roles, u: p.u, n: p.n, y: p.y, of: p.id, part: solid.part });
+        }
+        for (const o of p.obstacles ?? []) {
+          if (!this.domainShapes.some((d) => d.id === o.domain)) throw new Error(`'${p.id}': unknown domain '${o.domain}'`);
+          obstacles.push({ placement: p.id, ...o });
+        }
       }
+      for (const c of region.physical ?? []) {
+        claim(c.id, physical.some((held) => held.id === c.id));
+        physical.push({ id: c.id, region: name, asset: c.asset, roles: c.roles, u: c.u, n: c.n, y: c.y });
+      }
+
+      const outside = [...region.placements, ...(region.physical ?? [])]
+        .filter((p) => !(p.u >= 0 && p.u <= this.extent.width && p.n >= 0 && p.n <= this.extent.height && Number.isFinite(p.y)));
+      staleness.push({ kind: "hard", name: `materialized region '${name}' lies within the site`, check: () => ({ satisfied: outside.length === 0, detail: outside.map((p) => p.id).join(", ") || "all inside" }) });
+      const stale = Object.entries(region.inputs.assets)
+        .filter(([id, revision]) => this.catalog.packages.has(id) && this.catalog.packages.get(id)!.revision !== revision &&
+          [...region.placements, ...(region.physical ?? [])].some((p) => p.asset === id))
+        .map(([id]) => id);
+      if (stale.length)
+        staleness.push({ kind: "preference", name: `materialized region '${name}' was declared against the current asset revisions`, check: () => ({ satisfied: false, detail: stale.join(", ") }) });
     }
 
-    const physical: Contribution[] = this.contributions.flatMap((c) => {
-      if (!("of" in c)) return [c];
+    // What follows a placement follows where it ended up.
+    physical = physical.flatMap((c) => {
+      if (!c.of) return [c];
       const p = placements.get(c.of);
-      return p ? [{ id: c.id, region: c.region, asset: p.asset, roles: c.roles, u: p.u, n: p.n, y: p.y }] : [];
+      return p ? [{ ...c, asset: p.asset, u: p.u, n: p.n, y: p.y }] : [];
     });
     for (const c of physical) {
       const pack = packageOf(this.catalog, c.asset);
@@ -158,13 +223,19 @@ export class Composer {
         return Shape.polygon(flip(p.outer), p.holes.map(flip));
       }));
 
-    const domains = this.domainShapes.map(({ id, context, shape }) => {
-      let free = shape;
-      for (const o of this.obstacles.filter((o) => o.domain === id)) {
-        const p = placements.get(o.placement);
-        if (p) free = free.difference(footprint(packageOf(this.catalog, p.asset), p).buffer(o.margin));
-      }
-      return { id, context, polygons: quantize(engine(free), `domain '${id}'`) };
+    const occupied = (o: Obstacle) => {
+      const p = placements.get(o.placement);
+      if (!p) return Shape.empty;
+      const area = o.shape === "bounds" ? footprint(packageOf(this.catalog, p.asset), p)
+        : "radius" in o.shape ? Shape.circle(p.u, p.n, o.shape.radius)
+        : Shape.rect(p.u - o.shape.half[0], p.n - o.shape.half[1], p.u + o.shape.half[0], p.n + o.shape.half[1]);
+      return area.buffer(o.margin);
+    };
+    const domains = this.domainShapes.map(({ id, context, shape, merge }) => {
+      // Placement order: the same content gives the same rings whether generated or declared.
+      let cut = Shape.union(obstacles.filter((o) => o.domain === id).sort((a, b) => (a.placement < b.placement ? -1 : a.placement > b.placement ? 1 : 0)).map(occupied));
+      if (merge) cut = cut.buffer(merge.grow).buffer(-merge.shrink);
+      return { id, context, polygons: quantize(engine(shape.difference(cut)), `domain '${id}'`) };
     });
 
     const lowered = lower(this.materialShapes.map((m) => ({ context: m.context, material: m.material, shape: engine(m.shape) })), 0.5);
@@ -175,10 +246,11 @@ export class Composer {
     const byId = <T extends { id: string }>(a: T, b: T) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     return {
       name: this.name, profile: this.catalog.profile.name, origin: this.origin, extent: this.extent, contexts: this.contexts,
-      placements: [...placements.values()].sort(byId), physical: physical.sort(byId),
+      placements: [...placements.values()].sort(byId), physical: physical.sort(byId), obstacles,
       materials: lowered.rects, restrictions: restricted.rects,
       loweringError: lowered.error, domains, connections: this.connections, walkers: this.walkers, routes: this.routes,
-      sight: this.segments, regions: [...this.regions.values()], constraints: this.constraints, facts: this.facts,
+      sight: this.segments, regions: [...this.regions.values()], facts: this.facts,
+      constraints: [...this.constraints, ...staleness].map((c) => ({ kind: c.kind, name: c.name, ...c.check({ placements, physical }) })),
       inputs: { atlas: this.atlasDigest, assets }, requiredRoles,
     };
   }

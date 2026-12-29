@@ -99,11 +99,12 @@ export const coast: Example = {
       const [i, j] = key.split(",").map(Number) as [number, number];
       return Shape.rect(i * 2, j * 2, i * 2 + 2, j * 2 + 2);
     })).buffer(-0.5);
-    const obstacles: Shape[] = [];
+    const obstacles: Shape[] = []; // where later scattering keeps away; the domain cuts follow the placements
     const region = (n: number) => (n < 20 ? "shore" : "back");
     const rock = (slot: string, asset: string, u: number, n: number) => {
       const p = s.place(region(n), slot, asset, { u, n, y: 0 });
       s.solid(p, "rock", { vision: asset.startsWith("shelf") ? "mass" : "rock", movement: asset.startsWith("shelf") ? "mass" : "rock" });
+      s.obstacle(p, "land", 0.1);
       obstacles.push(Shape.rect(u + packageOf(catalog, asset).bounds.min[0], n - packageOf(catalog, asset).bounds.max[2],
         u + packageOf(catalog, asset).bounds.max[0], n - packageOf(catalog, asset).bounds.min[2]).buffer(0.1));
     };
@@ -115,21 +116,23 @@ export const coast: Example = {
     palms.forEach(([u, n], i) => {
       const p = s.place(region(n), `palm-${i}`, i % 2 ? "palm_coast_b" : "palm_coast_a", { u, n, y: 0 });
       s.solid(p, "trunk", { vision: "wood", movement: "wood" });
+      s.obstacle(p, "land", 0, { radius: 0.5 });
       obstacles.push(Shape.circle(u, n, 0.5));
     });
     const scrub = distribute(open(Shape.union([only("sand"), only("earth")])), options.scrub ?? 9, 4, "coast/scrub");
     scrub.forEach(([u, n], i) => {
       const p = s.place(region(n), `scrub-${i}`, i % 2 ? "scrub_coast_a" : "scrub_coast_b", { u, n, y: 0 });
       s.solid(p, "stem", { vision: null, movement: "wood" });
+      s.obstacle(p, "land", 0, { radius: 0.4 });
       obstacles.push(Shape.circle(u, n, 0.4));
     });
     distribute(open(only("earth")), 18, 2, "coast/tufts").forEach(([u, n], i) =>
       s.place(region(n), `tuft-${i}`, i % 2 ? "grass_dry_a" : "grass_dry_b", { u, n, y: 0 }));
 
-    // Accessibility is authored: all land tiles less the rocks and stems.
-    // Obstacles closer than 0.4 m are one authored obstruction: rings of a domain may not touch.
+    // Accessibility is authored: all land tiles less the rocks and stems. Obstacles closer than 0.4 m are
+    // one obstruction: rings of a domain may not touch.
+    s.domain("land", "ground", landShape, { grow: 0.2, shrink: 0.15 });
     const free = landShape.difference(Shape.union(obstacles).buffer(0.2).buffer(-0.15));
-    s.domain("land", "ground", free);
     const walkable = free.buffer(-0.5);
     const find = (u: number, from: number, step: number) => {
       for (let n = from; n > 0 && n < 40; n += step) if (walkable.contains(u, n)) return { context: "ground", u, n };

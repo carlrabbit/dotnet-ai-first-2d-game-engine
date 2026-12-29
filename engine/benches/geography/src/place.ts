@@ -26,13 +26,13 @@ export function align(pack: Package, ref: string, onto: Frame): At {
 export const meets = (a: Frame, b: Frame, tolerance = 0.01) =>
   Math.abs(a.u - b.u) <= tolerance && Math.abs(a.n - b.n) <= tolerance && Math.abs(a.y - b.y) <= tolerance;
 
-/** The plan view of the evaluated bounds of a placement. */
+/** The plan view of the evaluated bounds of a placement: conservative, not the exact outline. */
 export function footprint(pack: Package, at: At): Shape {
   const { min, max } = pack.bounds;
   return Shape.rect(at.u + min[0], at.n - max[2], at.u + max[0], at.n - min[2]);
 }
 
-/** Whether two placements' evaluated bounds share volume. */
+/** Whether two placements' evaluated bounds share volume: a conservative box test, not exact geometry. */
 export function overlaps(a: Package, at: At, b: Package, bt: At): boolean {
   const box = (p: Package, o: At) => [
     [o.u + p.bounds.min[0], o.u + p.bounds.max[0]],
@@ -43,13 +43,27 @@ export function overlaps(a: Package, at: At, b: Package, bt: At): boolean {
   return first.every(([lo, hi], i) => Math.min(hi!, second[i]![1]!) - Math.max(lo!, second[i]![0]!) > 1e-3);
 }
 
-/** A region of role support_face under a point at a height, among placed packages. */
+/**
+ * The placement whose produced support face holds a point, among unrotated placements. The face is its
+ * evaluated polygon, boundary included. Only horizontal polygons are supported: any other support geometry
+ * under the point is refused rather than answered from its bounds.
+ */
 export function supportedBy(point: At, ground: readonly Placement[], packOf: (asset: string) => Package): Placement | undefined {
   return ground.find((p) =>
-    [...packOf(p.asset).regions.values()].some((r) =>
-      r.role === "support_face" && Math.abs(p.y + r.bounds.max[1] - point.y) <= 0.01 &&
-      point.u >= p.u + r.bounds.min[0] - 1e-6 && point.u <= p.u + r.bounds.max[0] + 1e-6 &&
-      point.n >= p.n - r.bounds.max[2] - 1e-6 && point.n <= p.n - r.bounds.min[2] + 1e-6));
+    [...packOf(p.asset).regions.values()].some((r) => {
+      if (r.role !== "support_face") return false;
+      const x = point.u - p.u, z = p.n - point.n;
+      // The polygon's extent, or the evaluated bounds of a face that states no polygon.
+      const corners = r.vertices.length ? r.vertices : [r.bounds.min, r.bounds.max];
+      const within = x >= Math.min(...corners.map((v) => v[0])) - 1e-6 && x <= Math.max(...corners.map((v) => v[0])) + 1e-6 &&
+        z >= Math.min(...corners.map((v) => v[2])) - 1e-6 && z <= Math.max(...corners.map((v) => v[2])) + 1e-6;
+      if (!within) return false;
+      const ys = r.vertices.map((v) => v[1]);
+      if (r.vertices.length < 3 || Math.max(...ys) - Math.min(...ys) > 0.01)
+        throw new Error(`${p.asset}: support geometry '${r.ref}' is not a horizontal polygon; it is not supported`);
+      return Math.abs(p.y + ys[0]! - point.y) <= 0.01 &&
+        Shape.polygon(r.vertices.map((v) => [v[0], v[2]] as XY)).buffer(1e-6).contains(x, z);
+    }));
 }
 
 /**
