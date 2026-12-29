@@ -52,6 +52,7 @@ public sealed class StaticSpriteField
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(sprites);
         _basis = view.Basis;
+        var lattice = new ProductionLattice(view);
         _azimuth = view.AzimuthDegrees;
         _elevation = view.ElevationDegrees;
         _pixelsPerUnit = view.PixelsPerUnit;
@@ -89,6 +90,11 @@ public sealed class StaticSpriteField
             FramePreparer.ValidatePlacement(view, in submission);
             var direction = sprite.Direction ?? FramePreparer.MatchingDirection(in submission, view);
             _items[i] = new Item(sprite.Id, sprite.Package, sprite.Position, sprite.YawDegrees, sprite.Scale, sprite.Frame, sprite.Orientation, direction, sprite.Palette);
+            if (sprite.YawDegrees % 360 == 0 && sprite.Scale == 1 && lattice.TrySnap(sprite.Position, out var latticeX, out var latticeY))
+            {
+                _items[i] = _items[i] with { Registered = true, LatticeX = latticeX, LatticeY = latticeY };
+            }
+
             _bounds[i] = Measure(_items[i]);
             if (!_bounds[i].IsEmpty)
             {
@@ -278,6 +284,9 @@ public sealed class StaticSpriteField
             YawDegrees = item.YawDegrees,
             Scale = item.Scale,
             Palette = item.Palette,
+            Registered = item.Registered,
+            LatticeX = item.LatticeX,
+            LatticeY = item.LatticeY,
         });
     }
 
@@ -333,7 +342,15 @@ public sealed class StaticSpriteField
     private static long Key(int column, int row) => ((long)column << 32) | (uint)row;
 
     private readonly record struct Item(
-        string Id, SpritePackage Package, Vector3 Position, float YawDegrees, float Scale, int Frame, int Orientation, int Direction, int Palette);
+        string Id, SpritePackage Package, Vector3 Position, float YawDegrees, float Scale, int Frame, int Orientation, int Direction, int Palette)
+    {
+        /// <summary>Drawn in registration with its produced neighbours, from a whole lattice origin.</summary>
+        public bool Registered { get; init; }
+
+        public int LatticeX { get; init; }
+
+        public int LatticeY { get; init; }
+    }
 
     /// <summary>The viewport on the view plane, and the widest error of any sprite from its target.</summary>
     private readonly record struct Window(Vector3 Target, double Left, double Right, double Top, double Bottom, double SpreadX, double SpreadY);

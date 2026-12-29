@@ -12,8 +12,9 @@ namespace Engine.Viewer;
 /// </summary>
 public sealed class TerrainScene
 {
-    private TerrainScene(TerrainContent content, IReadOnlyList<SpritePackage> packages, StaticSpriteField field, Camera view)
+    private TerrainScene(TerrainContent content, string profile, IReadOnlyList<SpritePackage> packages, StaticSpriteField field, Camera view)
     {
+        Profile = profile;
         Content = content;
         Packages = packages;
         Field = field;
@@ -21,6 +22,9 @@ public sealed class TerrainScene
     }
 
     public TerrainContent Content { get; }
+
+    /// <summary>The loaded view profile name.</summary>
+    public string Profile { get; }
 
     /// <summary>The distinct packages of the definitions, for the renderer's atlas.</summary>
     public IReadOnlyList<SpritePackage> Packages { get; }
@@ -30,22 +34,38 @@ public sealed class TerrainScene
     /// <summary>The camera the field was indexed for, at the world origin; pan and zoom copies of it.</summary>
     public Camera View { get; }
 
-    /// <summary>The camera elevation of a profile: <c>top</c> is exact overhead, <c>iso</c> is 35 degrees.</summary>
-    public static float ElevationOf(string profile) => profile switch
+    /// <summary>
+    /// The elevation a named legacy profile guarantees: <c>top</c> is exact overhead, <c>iso</c> is 35 degrees.
+    /// Other profiles have no fixed elevation; their packages state it.
+    /// </summary>
+    public static float ElevationOf(string profile) => RequiredElevation(profile)
+        ?? throw new ArgumentException($"profile '{profile}' has no fixed elevation; it comes from its packages", nameof(profile));
+
+    private static float? RequiredElevation(string profile) => profile switch
     {
         "top" => 90,
         "iso" => 35,
-        _ => throw new ArgumentException($"unknown profile '{profile}' (top, iso)", nameof(profile)),
+        _ => null,
     };
 
     /// <summary>
     /// Loads the manifest and the requested profile of every definition. Throws without yielding a scene
-    /// when the content, a package or its compatibility with the profile's camera is invalid. Positions
+    /// when the content, a package or its compatibility with the others' camera is invalid. Positions
     /// become metres relative to <paramref name="origin"/>.
     /// </summary>
-    public static TerrainScene Load(string manifestPath, string profile, float azimuth = 0, WorldPosition origin = default)
+    /// <remarks>
+    /// Elevation and pixel scale come from the packages, at full precision, and all of them must agree.
+    /// <c>top</c> and <c>iso</c> additionally require 90 and 35 degrees and default to azimuth 0. For any
+    /// other profile the azimuth defaults to the first package's first produced direction (0 overhead), and
+    /// every package of an oblique view must have that direction. Content without definitions states no
+    /// view: <c>top</c> and <c>iso</c> then use 40 pixels per metre, any other profile needs
+    /// <paramref name="emptyView"/>.
+    /// </remarks>
+    public static TerrainScene Load(
+        string manifestPath, string profile, float? azimuth = null, WorldPosition origin = default, Camera? emptyView = null)
     {
-        var elevation = ElevationOf(profile);
+        ArgumentException.ThrowIfNullOrEmpty(profile);
+        var required = RequiredElevation(profile);
         var content = TerrainContent.Load(manifestPath);
         var shared = new Dictionary<string, SpritePackage>(StringComparer.OrdinalIgnoreCase);
         var visuals = new SpritePackage[content.Definitions.Count];
@@ -59,11 +79,20 @@ public sealed class TerrainScene
                 shared.Add(directory, package);
             }
 
-            view ??= new Camera(azimuth, elevation, package.Profile.PixelsPerUnit);
             var id = content.Definitions[i].Id;
-            if (package.Profile.ElevationDegrees != elevation)
+            var elevation = package.Profile.ElevationDegrees;
+            if (required is { } fixedElevation && elevation != fixedElevation)
             {
-                throw new MultimediaException("scene.incompatible.elevation", $"definition '{id}': the '{profile}' package is not at {elevation} degrees");
+                throw new MultimediaException("scene.incompatible.elevation", $"definition '{id}': the '{profile}' package is not at {fixedElevation} degrees");
+            }
+
+            view ??= new Camera(
+                azimuth ?? (required is not null || elevation == 90 || package.Directions.Count == 0 ? 0 : package.Directions[0].AzimuthDegrees),
+                elevation,
+                package.Profile.PixelsPerUnit);
+            if (elevation != view.ElevationDegrees)
+            {
+                throw new MultimediaException("scene.incompatible.elevation", $"definition '{id}': packages of one scene need one elevation");
             }
 
             if (package.Profile.PixelsPerUnit != view.PixelsPerUnit)
@@ -71,15 +100,17 @@ public sealed class TerrainScene
                 throw new MultimediaException("scene.incompatible.scale", $"definition '{id}': packages of one scene need one pixel scale");
             }
 
-            if (elevation != 90 && package.Directions.Count == 0)
+            if (elevation != 90 && (package.Directions.Count == 0 || (required is null && !Faces(package, view.AzimuthDegrees))))
             {
-                throw new MultimediaException("scene.incompatible.view", $"definition '{id}' has no produced view");
+                throw new MultimediaException("scene.incompatible.view", $"definition '{id}' has no produced view for azimuth {view.AzimuthDegrees}");
             }
 
             visuals[i] = package;
         }
 
-        view ??= new Camera(azimuth, elevation, 40);
+        view ??= emptyView ?? (required is { } known
+            ? new Camera(azimuth ?? 0, known, 40)
+            : throw new MultimediaException("scene.view.required", $"content without definitions states no '{profile}' view; pass one"));
         var sprites = new SpriteInstance[content.Placements.Count];
         for (var i = 0; i < sprites.Length; i++)
         {
@@ -87,7 +118,10 @@ public sealed class TerrainScene
             sprites[i] = ViewFacing.Sprite(placement.Id, visuals[placement.Definition], Metres(placement.Position, origin), placement.Yaw, view);
         }
 
-        return new TerrainScene(content, [.. shared.Values], new StaticSpriteField(view, sprites), view);
+        return new TerrainScene(content, profile, [.. shared.Values], new StaticSpriteField(view, sprites), view);
+
+        static bool Faces(SpritePackage package, float azimuth) =>
+            package.Directions.Any(d => MathF.Abs(MathF.IEEERemainder(d.AzimuthDegrees - azimuth, 360)) <= 1e-3f);
     }
 
     public static Vector3 Metres(WorldPosition position, WorldPosition origin = default) => new(

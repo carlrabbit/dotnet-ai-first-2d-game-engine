@@ -63,10 +63,14 @@ tests/fixtures/production/regenerate-terrain.ps1
 ### Loading and semantics
 
 - `TerrainContent.Load(manifestPath)` returns the whole content or throws `terrain.invalid`. It checks every declared package path for confinement, in every profile, without opening packages.
-- `TerrainScene.Load(manifestPath, profile)` then loads the requested profile of **every** definition, used or not, one copy per directory, and requires `top` at 90 degrees or `iso` at 35 and one pixel scale. A failure yields no scene. Package and compatibility failures keep their `asset.*` and `scene.*` codes.
+- `TerrainScene.Load(manifestPath, profile)` then loads the requested profile of **every** definition, used or not, one copy per directory. Elevation and pixel scale are read from the packages and must agree (M063). `top` and `iso` additionally require 90 and 35 degrees and default to azimuth 0; any other profile name (such as `hv05`) takes its camera from the packages, with the azimuth of the first package's first produced direction, which every package of an oblique view must have. Content without definitions states no view: `top` and `iso` then use 40 pixels per unit, other profiles need an explicit view (`scene.view.required`). A failure yields no scene. Package and compatibility failures keep their `asset.*` and `scene.*` codes.
 - Readings of the contract that an exporter should match: the required `ground` is a context of that name; every property shown in the example is required, including `bidirectional`; unknown properties are ignored; a repeated JSON property is refused; package paths use forward slashes without `.` or `..` segments.
 - `TryGetMaterial` and `IsRestricted` take a context id and a point in centimetres. Each context has its own bounding-box trees, so identical X/Z in two contexts never mix. A `TerrainContextId` belongs to the content instance that issued it: any other content, including a second load of the same manifest, refuses it with `terrain.invalid`. Keep context names, not ids, across loads. Warmed queries allocate nothing.
 - Placements are content, not entities. There is no terrain body, height, slope, support, path or walkability.
+
+### Authoring and export conformance (M063)
+
+[Geography Bench](../../engine/benches/geography/GEOGRAPHY.md) authors exchange version 3 content and its package closure. `Engine.Viewer verify --manifest FILE --checks FILE` loads such a manifest with the terrain, scene and physical loaders and runs its declared route and segment expectations; `capture --scene manifest` renders it natively.
 
 ### Selection
 

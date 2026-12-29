@@ -14,9 +14,13 @@ const string Usage = """
       info                                       loaded versions and GPU device
       capture --scene NAME --out DIR [--frames N]    offscreen, no window
       window  --scene NAME [--frames N] [--out DIR]  interactive window
+      verify  --manifest FILE --checks FILE [--out FILE]  headless load and queries of an exported manifest
+      register --manifest FILE [--profile hv05] [--out DIR]  native frames against produced registration
                                                NAME: overhead oblique rain smoke yard-overhead yard-oblique
                                                      terrain-overhead terrain-oblique
                                                      navigation-overhead navigation-oblique
+                                                     manifest (--manifest FILE [--profile hv05]
+                                                               [--target X,Y,Z] [--zoom Z])
       present-check [--out FILE]                 on-screen color of a mixed frame
       input-smoke --out FILE                     native window-message input check
       audio-smoke [--out FILE]                   default playback device check
@@ -65,6 +69,33 @@ try
                 return 0;
             }
 
+        case "verify":
+            {
+                if (!options.TryGetValue("--manifest", out var manifest) || !options.TryGetValue("--checks", out var checks))
+                {
+                    Console.Error.WriteLine("verify needs --manifest and --checks");
+                    return 2;
+                }
+
+                var report = ManifestRoute.Verify(manifest, ManifestChecks.Load(checks));
+                Report(report, options.GetValueOrDefault("--out"));
+                return report.Passed ? 0 : 1;
+            }
+
+        case "register":
+            {
+                if (!options.TryGetValue("--manifest", out var manifest))
+                {
+                    Console.Error.WriteLine("register needs --manifest");
+                    return 2;
+                }
+
+                var output = options.GetValueOrDefault("--out");
+                var report = RegistrationRun.Run(manifest, Option("--profile", "hv05"), backend, output);
+                Report(report, output is null ? null : Path.Combine(output, "registration.json"));
+                return 0;
+            }
+
         case "capture":
         case "window":
             return Render(args[0] == "window");
@@ -93,7 +124,7 @@ try
             return 2;
     }
 }
-catch (MultimediaException exception)
+catch (Exception exception) when (exception is MultimediaException or Engine.Simulation.SimulationException or IOException or JsonException)
 {
     Console.Error.WriteLine(exception.Message);
     return 1;
@@ -103,7 +134,13 @@ int Render(bool interactive)
 {
     var name = Option("--scene", "overhead");
     var packages = Option("--packages", string.Empty);
-    var scene = name.StartsWith("yard", StringComparison.Ordinal)
+    var scene = name == "manifest"
+        ? ManifestRoute.Demo(
+            Option("--manifest", string.Empty),
+            Option("--profile", "hv05"),
+            Vector(Option("--target", "0,0,0")),
+            float.Parse(Option("--zoom", "1"), System.Globalization.CultureInfo.InvariantCulture))
+        : name.StartsWith("yard", StringComparison.Ordinal)
         ? PhysicalScene.Demo(name, packages.Length > 0 ? packages : PhysicalScene.FindFixtures())
         : name.StartsWith("navigation", StringComparison.Ordinal)
             ? NavigationDemo.Demo(name, packages.Length > 0 ? packages : TerrainDemo.FindFixtures())
@@ -227,6 +264,12 @@ int Render(bool interactive)
         },
         output is null ? null : Path.Combine(output, "capture.json"));
     return 0;
+}
+
+static Vector3 Vector(string text)
+{
+    var parts = text.Split(',').Select(p => float.Parse(p, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+    return parts.Length == 3 ? new Vector3(parts[0], parts[1], parts[2]) : throw new ArgumentException($"'{text}' is not X,Y,Z");
 }
 
 static AudioEngine? TryOpenAudio()
