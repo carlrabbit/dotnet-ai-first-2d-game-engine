@@ -37,12 +37,12 @@ This document indexes planned and completed implementation milestones.
 
 | ID | Topic | State |
 |---|---|---|
-| M069 | [Actor coordination and dynamic navigation](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Draft — technical direction agreed; readiness review pending |
+| M069 | [Actor coordination and dynamic navigation](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Draft — simplified navigation architecture agreed; joint technical discussions pending |
 | M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Complete |
 | M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
 | M072 | [Dynamic navigation (superseded by M069)](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Superseded by M069 |
 
-M069: Combined actor coordination and dynamic navigation. Owner agreed source-grounded technical direction on 2026-12-30: region-aware hierarchical goals, reuse of spatial indexing and atomic movement batches with time-aligned collision resolution, adaptive recovery and general dynamic traversal providers/route estimates, typed relationship-backed claims, atomic compound admission, stable revision-owned plan obligations and detached decision projections. Physical and logical coordination remain independent; ordinary domain mutations and unreserved competition remain valid. Extend the M070 settlement as a test fixture, not product development. M071 remains orthogonal. Canonical draft and pending obligation ledger recorded; critical readiness review and explicit implementation authorization remain outstanding.
+M069: Combined actor coordination and navigation. Revised owner-agreed architecture on 2026-12-30: regular structural area routing and native action/destination regions; separable local guidance and author-selectable, switchable locomotion; independent avoidance and actor collision; authoritative physical movement and qualified outcomes. Congestion, late arrivals and suboptimal actor choices may be valid gameplay. No mandatory predictive congestion maps, dynamic overlays or automatic deadlock framework; advanced navigation intelligence is authored, and local physical interference need not be simulated in DES. Typed relationship claims, compound admission, revision obligations and detached decision support retain their agreed direction. Settlement remains a validation fixture, M071 separate. Joint architecture/technical discussions and readiness review pending.
 
 M072 is superseded by M069. Its full navigation scope is retained in M069, with independent technical contracts and joint settlement validation. Collision-disabled M070 evidence does not qualify autonomous crowd movement.
 
