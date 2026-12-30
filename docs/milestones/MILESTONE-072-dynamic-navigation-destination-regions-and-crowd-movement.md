@@ -3,7 +3,7 @@
 **ID:** M072
 **State:** Superseded by M069 — historical planning record
 
-Canonical planning: [M069 — Actor coordination and dynamic navigation](MILESTONE-069-game-authored-reservations-and-coordination.md). Original scope below is retained for traceability; it does not authorize separate implementation.
+Canonical planning: [M069 — Actor coordination and dynamic navigation](MILESTONE-069-game-authored-reservations-and-coordination.md). Original scope below is retained for traceability; it does not authorize separate implementation. The technical investigation and subsequent owner-agreed design are now consolidated in the canonical M069 draft; the investigation/readiness headings below are historical, not outstanding separate M072 obligations.
 
 ## Motivation and observed baseline — 2026-12-30
 
