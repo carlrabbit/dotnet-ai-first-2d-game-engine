@@ -32,9 +32,13 @@ internal static class DecisionCharacterization
         rows.Add(Cohort("commit clones direct, batched", 500, new DecisionOptions(), oneAtATime: false));
         rows.Add(Cohort("commit clones staged, 1 evaluator", 500, new DecisionOptions(Staged: true), oneAtATime: false));
         rows.Add(Cohort("commit clones staged, 4 evaluators", 500, new DecisionOptions(Staged: true, Leases: 4), oneAtATime: false));
-        rows.AddRange(Skewed());
-        rows.Add(Recurring(new DecisionOptions(), "recurring decide and act, direct"));
-        rows.Add(Recurring(new DecisionOptions(Staged: true, Leases: 4), "recurring decide and act, staged"));
+        rows.AddRange(SkewedEvaluations());
+        rows.Add(Recurring("recurring, 500 clones, direct one at a time", Clones(500, new()), oneAtATime: true));
+        rows.Add(Recurring("recurring, 500 clones, direct batched", Clones(500, new())));
+        rows.Add(Recurring("recurring, 500 clones, staged 1 evaluator", Clones(500, new(Staged: true))));
+        rows.Add(Recurring("recurring, 500 clones, staged 4 evaluators", Clones(500, new(Staged: true, Leases: 4))));
+        rows.Add(Recurring("recurring, 100 clones + 1 expensive, staged 4", Skewed(new(Staged: true, Leases: 4)), rounds: 100));
+        rows.Add(Recurring("recurring, 100 survivors, direct", DecisionWorkload.Survivors(100), rounds: 100));
         foreach (var zombies in (int[])[100, 500, 1000])
         {
             rows.Add(Reactive(zombies, 100));
@@ -55,6 +59,8 @@ internal static class DecisionCharacterization
 
         var churn = Churn();
         Console.WriteLine(churn);
+        var faults = Faults();
+        Console.WriteLine(faults);
         var retention = Retention();
         foreach (var line in retention)
         {
@@ -64,7 +70,7 @@ internal static class DecisionCharacterization
         if (args is ["--out", var path])
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            File.WriteAllText(path, JsonSerializer.Serialize(new { rows, index, churn, retention }, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(path, JsonSerializer.Serialize(new { rows, index, churn, faults, retention }, new JsonSerializerOptions { WriteIndented = true }));
         }
 
         return 0;
@@ -132,7 +138,7 @@ internal static class DecisionCharacterization
     }
 
     // One actor with every place to choose from among a hundred that know one.
-    private static IEnumerable<Row> Skewed()
+    private static IEnumerable<Row> SkewedEvaluations()
     {
         var (world, actors) = DecisionWorkload.Clones(100);
         var expensive = world.SpawnSurvivor(2500, 2500, hunger: 40);
@@ -151,41 +157,72 @@ internal static class DecisionCharacterization
         yield return Evaluate("skewed: one ready meal", (world, [cheap]), 200);
     }
 
-    // The same hundred clones are made hungry again and again, so that every round decides, commits, walks,
-    // takes, cooks and eats with storage that has already reached its size.
-    private static Row Recurring(DecisionOptions options, string shape)
+    private static (DecisionWorld World, EntityId[] Actors) Clones(int count, DecisionOptions options) =>
+        DecisionWorkload.Clones(count, options);
+
+    // A cohort with one member whose every evaluation searches seven places and finds nothing.
+    private static (DecisionWorld World, EntityId[] Actors) Skewed(DecisionOptions options)
     {
         var (world, actors) = DecisionWorkload.Clones(100, options);
-        const int Warm = 10, Rounds = 50;
-        long before = 0, attempts = 0, evaluations = 0, plans = 0, steps = 0;
+        var expensive = world.SpawnSurvivor(2500, 2500, hunger: 40);
+        for (var i = 0; i < 7; i++)
+        {
+            var place = world.SpawnPlace(2000 + (i * 200), 2200);
+            world.Put(place, "grain", 1);
+            world.Report(expensive, place, "grain", 1);
+        }
+
+        return (world, [expensive, .. actors]);
+    }
+
+    // The same actors are made hungry again and again, so that every round decides, commits, walks, takes, cooks
+    // and eats. The first rounds are warm-up: storage reaches its size. Twenty simulated seconds each.
+    private static Row Recurring(string shape, (DecisionWorld World, EntityId[] Actors) population, bool oneAtATime = false, int rounds = 20)
+    {
+        var (world, actors) = population;
+        const int Warm = 20;
+        long before = 0;
         var clock = new Stopwatch();
+        var start = (Attempts: 0L, Evaluations: 0L, Expansions: 0L, Routes: 0L, Plans: 0L, Steps: 0L);
 
         // Defined once, so that driving the loop adds nothing to what is measured.
-        var drive = Composed.Atomic<int>(
-            "bench.hungry",
-            AccessSet.Union(world.Reconsider.RequestAccess, AccessSet.Of(Access.Write(world.Hunger.Store))),
-            (context, _) =>
+        var access = AccessSet.Union(world.Reconsider.RequestAccess, AccessSet.Of(Access.Write(world.Hunger.Store)));
+        var one = Composed.Atomic<int>("bench.hungry.one", access, (context, i) =>
+        {
+            Hungry(context, world, actors[i]);
+            return Decision.Commit;
+        });
+        var all = Composed.Atomic<int>("bench.hungry", access, (context, _) =>
+        {
+            foreach (var actor in actors)
             {
-                var hunger = context.Write(world.Hunger.Store);
-                foreach (var actor in actors)
-                {
-                    hunger.Set(actor, hunger.Get(actor) with { Value = 60, Since = context.Now });
-                    world.Reconsider.Request(context, actor, ReconsiderReason.Idle, context.Now);
-                }
+                Hungry(context, world, actor);
+            }
 
-                return Decision.Commit;
-            });
-        for (var round = 0; round < Warm + Rounds; round++)
+            return Decision.Commit;
+        });
+        for (var round = 0; round < Warm + rounds; round++)
         {
             if (round == Warm)
             {
-                (before, attempts, evaluations, plans, steps) = (
-                    GC.GetTotalAllocatedBytes(precise: true), world.Counters.Attempts, world.Counters.Evaluations,
-                    world.Counters.Accepted + world.Counters.Deferred, world.Counters.StepsStarted);
+                var c0 = world.Counters;
+                start = (c0.Attempts, c0.Evaluations, c0.Expansions, c0.RouteQueries, c0.Accepted + c0.Deferred, c0.StepsStarted);
+                before = GC.GetTotalAllocatedBytes(precise: true);
                 clock.Start();
             }
 
-            world.Clock.Execute(drive, 0);
+            if (oneAtATime)
+            {
+                for (var i = 0; i < actors.Length; i++)
+                {
+                    world.Clock.Execute(one, i);
+                    Check(world.Run(0.000_001));
+                }
+            }
+            else
+            {
+                world.Clock.Execute(all, 0);
+            }
 
             Check(world.Run(20));
         }
@@ -193,25 +230,74 @@ internal static class DecisionCharacterization
         clock.Stop();
         var allocated = GC.GetTotalAllocatedBytes(precise: true) - before;
         var c = world.Counters;
-        steps = c.StepsStarted - steps;
+        var steps = c.StepsStarted - start.Steps;
         return Make(
-            $"{shape} ({steps} steps)", actors.Length, c.Evaluations - evaluations, c.Attempts - attempts, 0, -1,
-            c.Accepted + c.Deferred - plans, clock, allocated, Math.Max(1, steps));
+            $"{shape} ({steps} steps)", actors.Length, c.Evaluations - start.Evaluations, c.Attempts - start.Attempts,
+            c.Expansions - start.Expansions, c.RouteQueries - start.Routes, c.Accepted + c.Deferred - start.Plans, clock,
+            allocated, Math.Max(1, steps));
+
+        static void Hungry(SimContext context, DecisionWorld world, EntityId actor)
+        {
+            var hunger = context.Write(world.Hunger.Store);
+            hunger.Set(actor, hunger.Get(actor) with { Value = 60, Since = context.Now });
+            world.Reconsider.Request(context, actor, ReconsiderReason.Idle, context.Now);
+        }
     }
 
+    // The prey steps back and forth, so that the horde keeps being redirected while it is measured.
     private static Row Reactive(int zombies, int periods)
     {
         var world = DecisionWorkload.Horde(zombies);
+        var prey = world.Clock.Setup(context =>
+        {
+            var found = new List<EntityId>();
+            foreach (var entry in context.Read(world.Deciders))
+            {
+                found.Add(entry);
+            }
+
+            return found.ToArray();
+        });
+        var step = Composed.Atomic<int>("bench.flee", AccessSet.Of(Access.Structure(world.Goods.Bodies), Access.Structure(world.Navigation.Members)), (context, offset) =>
+        {
+            var bodies = context.Write(world.Goods.Bodies);
+            foreach (var id in prey)
+            {
+                var body = bodies.Get(id);
+                bodies.Set(id, body with { Position = new WorldPosition(body.Position.X + offset, body.Position.Y, body.Position.Z) });
+            }
+
+            return Decision.Commit;
+        });
+        void Period(int period)
+        {
+            if (period % 5 == 0)
+            {
+                world.Clock.Execute(step, period % 10 == 0 ? 150 : -150);
+            }
+
+            Check(world.Run(0.2));
+        }
+
+        const int Warm = 300;
+        for (var period = 0; period < Warm; period++)
+        {
+            Period(period);
+        }
+
+        var redirects = world.Counters.Redirects;
         var before = GC.GetTotalAllocatedBytes(precise: true);
         var clock = Stopwatch.StartNew();
-        for (var period = 0; period < periods; period++)
+        for (var period = Warm; period < Warm + periods; period++)
         {
-            Check(world.Run(0.2));
+            Period(period);
         }
 
         clock.Stop();
         var allocated = GC.GetTotalAllocatedBytes(precise: true) - before;
-        return Make($"reactive horde, {periods} periods", zombies, 0, 0, 0, 0, 0, clock, allocated, periods);
+        return Make(
+            $"reactive horde, {periods} periods ({world.Counters.Redirects - redirects} redirects)",
+            zombies, 0, 0, 0, 0, 0, clock, allocated, periods);
     }
 
     private static Row Make(
@@ -286,6 +372,46 @@ internal static class DecisionCharacterization
         var c = world.Counters;
         return $"churn: evaluations {c.Evaluations}, accepted {c.Accepted}, deferred {c.Deferred}, refused {c.Refused}, " +
             $"obsolete {c.Obsolete}, batches {statistics.Batches}, taken {statistics.Taken}, discarded {statistics.Discarded}, leases {statistics.Leases}";
+    }
+
+    // One producer in seven throws the first time: how much is faulted, retried and finally served.
+    private static string Faults()
+    {
+        var thrown = new HashSet<EntityId>();
+        var gate = new Lock();
+        var (world, actors) = DecisionWorkload.Clones(200, new DecisionOptions(Staged: true, Leases: 4)
+        {
+            Probe = (stage, actor) =>
+            {
+                lock (gate)
+                {
+                    if (stage == DecisionStage.Evaluate && actor.Index % 7 == 0 && thrown.Add(actor))
+                    {
+                        throw new InvalidOperationException("injected");
+                    }
+                }
+            },
+        });
+        foreach (var actor in actors)
+        {
+            world.Ask(actor);
+        }
+
+        var faults = 0;
+        var target = world.Clock.Now + SimulationDuration.FromSeconds(3);
+        for (var result = world.Clock.AdvanceTo(target); result.Status != AdvanceStatus.Reached; result = world.Clock.AdvanceTo(target))
+        {
+            if (result.Status == AdvanceStatus.Faulted)
+            {
+                faults += world.Clock.Fault!.Work.Count;
+                world.Clock.Acknowledge();
+            }
+        }
+
+        var c = world.Counters;
+        return $"faults: injected {thrown.Count}, faulted executions {faults}, dispatched {c.Dispatched}, taken {c.Taken}, " +
+            $"retried {c.Retried}, plans {c.Accepted + c.Deferred} of {actors.Length}, lease refusals {c.LeaseRefusals}, " +
+            $"evaluator high water {c.EvaluatorHighWater}, leases {world.Handoff.Leases}";
     }
 
     // The same cohort over and over: what is retained must stop growing.

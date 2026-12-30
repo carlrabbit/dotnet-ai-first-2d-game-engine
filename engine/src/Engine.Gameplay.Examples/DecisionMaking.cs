@@ -475,6 +475,7 @@ public sealed partial class DecisionWorld
 
                         Movement.Destination.Invoke(context, new MoveDestination(receipt, goal));
                         context.Write(Chasing).Set(id, goal);
+                        Counters.Redirects++;
                         break;
                     }
                 }

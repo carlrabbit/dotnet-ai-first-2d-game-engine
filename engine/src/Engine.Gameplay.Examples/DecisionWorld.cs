@@ -82,6 +82,9 @@ public sealed class DecisionCounters
     public long Overflows;
     public long StepsStarted;
 
+    /// <summary>Times a zombie was sent somewhere new.</summary>
+    public long Redirects;
+
     /// <summary>Lifecycle notices delivered to the one consumer of the composition.</summary>
     public long Notices;
 

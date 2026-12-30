@@ -1,7 +1,7 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** ready — amendment A1
+**State:** amendment A1 delivered — awaiting planner review
 **Type:** feature
 
 ## Implementation responsibility
@@ -181,7 +181,7 @@ At delivery update concise operative planning/search authoring contract, Simulat
 
 ## Amendment A1 — post-delivery corrections (2026-12-30)
 
-**State:** ready; owner authorized correction. Preserve the delivered capability, existing AC/DOC meanings and unaffected evidence. The first delivery reported 726 passing tests, clean Release build, incomplete recurring allocation target and connection-estimate defect. Planner source review identified additional generic search and activation risks. This amendment adds the independently deliverable generic search continuation/uncertainty contract (AC-15); remaining repairs reopen existing obligations. No M069/M071, crowd navigation, persistence, Linux or controlled GC-pause qualification expansion.
+**State:** delivered; owner authorized correction. Preserve the delivered capability, existing AC/DOC meanings and unaffected evidence. The first delivery reported 726 passing tests, clean Release build, incomplete recurring allocation target and connection-estimate defect. Planner source review identified additional generic search and activation risks. This amendment adds the independently deliverable generic search continuation/uncertainty contract (AC-15); remaining repairs reopen existing obligations. No M069/M071, crowd navigation, persistence, Linux or controlled GC-pause qualification expansion.
 
 ### F01 — semantic route preservation (AC-04)
 
@@ -215,3 +215,5 @@ Attribute staged 26–68 B/step and reactive 10/282/113 B/period allocations wit
 ## Completion note
 
 Delivered on 2026-12-30 (Windows, SDK 10.0.404) and awaiting planner review. Operative contract: [decision-making](../greenfield/decision-making.md). Evidence, deviations and open items: `.execution/M070.md`. Deferred: coordination (M069), crowd avoidance, Linux and GC-pause qualification, persistence.
+
+Amendment A1 delivered on 2026-12-30: F01-F05 resolved, AC-15 and the reopened obligations implemented. Validation, deviations and limitations are in `.execution/M070.md`.

@@ -146,7 +146,7 @@ A run holds movement once. A second `Acquire` while it does is refused with `mov
 
 ## Journey estimates
 
-`EstimateCoarse` (straight line at the profile speed) and `EstimateRoute` (route segments, material speeds and caller-supplied connection durations) return a `Journey` naming its basis. An unknown connection duration makes the duration unknown; strategic cost is not time. Call them while gathering, not from a search. Execution still plans and validates actual movement. Limitation: simplification can drop a collinear same-context connection exit point.
+`EstimateCoarse` (straight line at the profile speed) and `EstimateRoute` (route segments, material speeds and caller-supplied connection durations) return a `Journey` naming its basis. An unknown connection duration makes the duration unknown; strategic cost is not time. Simplification keeps both ends of every crossing, so a route lists each entry and exit in order and each crossing is timed once. A crossing the content does not define, or a route that ends on a connection entry, is unknown. Call them while gathering, not from a search. Execution still plans and validates actual movement.
 
 ## Measurements
 

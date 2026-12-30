@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Engine.Gameplay.Items;
 using Engine.Gameplay.Examples;
 using Engine.Simulation;
 
@@ -156,5 +157,32 @@ public class StagedAdmissionTests
         await Assert.That(clock.AdvanceTo(target).Status).IsEqualTo(AdvanceStatus.Reached);
         await Assert.That((cohort.Planned, cohort.World.Counters.Dispatched)).IsEqualTo((Actors, Actors + 1L));
         await Assert.That(clock.Setup(c => c.Read(cohort.World.Wanting).Has(cohort.Clones[1]))).IsFalse();
+    }
+
+    [Test]
+    public async Task One_refused_commitment_does_not_hold_back_the_others()
+    {
+        var cohort = new Cohort(4);
+        var unlucky = cohort.Clones[3];
+        cohort.World.Put(unlucky, "meal", 1);
+        cohort.AskAll();
+        var clock = cohort.World.Clock;
+        var target = clock.Now + SimulationDuration.FromMilliseconds(50);
+        while (cohort.World.Counters.Evaluations < Actors)
+        {
+            clock.AdvanceTo(target, 1);
+        }
+
+        // It planned to eat what it holds, which is gone before its turn to commit.
+        var goods = cohort.World.Goods.Goods;
+        var taken = clock.Execute(goods.Consume, new StockChange<GoodsDefinition>(
+            unlucky, goods.Catalog.IdOf("meal"), 1));
+        await Assert.That(taken.IsCommitted).IsTrue();
+        await Assert.That(clock.AdvanceTo(target).Status).IsEqualTo(AdvanceStatus.Reached);
+        var counters = cohort.World.Counters;
+        await Assert.That((counters.Refused, counters.Accepted, counters.Taken))
+            .IsEqualTo((1L, Actors - 1L, (long)Actors));
+        await Assert.That(cohort.World.Plan(unlucky).Revision).IsEqualTo(0L);
+        await Assert.That(cohort.World.Handoff.Leases).IsEqualTo(0);
     }
 }
