@@ -4,6 +4,10 @@
 
 This document indexes build, validation, commands, and project-layout policy.
 
+## Greenfield engineering
+
+For new engine work, [greenfield engineering authority](greenfield/engineering.md) defines direct .NET commands, validation, platform and documentation policy. The legacy commands and status below remain applicable to legacy work only; existing accepted obligations are preserved. Semantic profile scopes below include the greenfield additions.
+
 ## Validation policy for new work
 
 For newly planned changes, select focused development feedback and risk-proportionate milestone validation from the actual affected behaviors, real boundaries and protected invariants. A historical milestone suite is not automatically a new regression gate. Existing canonical commands, accepted project-specific suite contracts and active milestone requirements remain in effect until explicitly revised. Investigative workloads are distinct from required regression or acceptance checks. See `docs/engineering/validation-tiers.md` and `docs/engineering/constrained-validation-execution.md`. The planning strategy is in `docs/PROJECT-GUIDANCE.md`; it is not an implementation reading prerequisite.
@@ -29,6 +33,9 @@ M037 development support is native Linux/Bash and Windows/PowerShell 7. The acti
 
 These semantic scopes describe supported product capabilities and are independent of individual source paths:
 
+- `legacy-artifact-runtime` denotes the existing artifact-first runtime, scenario, content and review pipeline, with its accepted obligations unchanged.
+- `greenfield-artifact-tooling` denotes new asset production/consumption tooling, authored world artifact pipelines and simulation evidence/capture facilities where structured artifacts, provenance and rebuild behavior are central. It does not impose an artifact-first architecture on simulation or multimedia internals.
+- `greenfield-engine-libraries` denotes reusable source-integrated .NET engine components, without a public package or stable external API promise.
 - `engine-libraries` is the component scope for reusable, supported .NET engine runtime, contract, validation, and rendering library APIs. It does not claim that a NuGet package is published.
 - `product-cli` is the surface scope for the supported `agentic2d` process and commands documented in `docs/specs/product-cli-contract.md` and `docs/engineering/product-cli.md`. It excludes repository engineering wrappers under `eng/`.
 

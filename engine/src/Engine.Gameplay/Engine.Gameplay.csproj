@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless gameplay authoring over the simulation core. No SDL, multimedia or legacy references. -->
+  <ItemGroup>
+    <ProjectReference Include="../Engine.Simulation/Engine.Simulation.csproj" />
+    <ProjectReference Include="../Engine.Search/Engine.Search.csproj" />
+  </ItemGroup>
+</Project>

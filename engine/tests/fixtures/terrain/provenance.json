@@ -1,0 +1,80 @@
+{
+  "producer": "https://github.com/carlrabbit/ai-sprite-asset-bench.git",
+  "revision": "fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3",
+  "schema": 3,
+  "bun": "1.4.5",
+  "blockbench": "5.2.4.0",
+  "host": "Microsoft Windows 10.0.26300",
+  "packages": [
+    {
+      "package": "assets/grass_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset grass --profile terrain_top --out .tmp/m062/assets/grass_top",
+      "files": 4,
+      "bytes": 2822.0,
+      "manifestSha256": "bae8602b812576d5903e1c8f92c4293416ec881ec64137dac0e7bcdd6f660173"
+    },
+    {
+      "package": "assets/grass_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset grass --profile terrain_iso --out .tmp/m062/assets/grass_iso",
+      "files": 18,
+      "bytes": 10363.0,
+      "manifestSha256": "1f57c9bd6d63069097b885ca52f9ac82869cfc9ed4cf08569c4ec71457695d68"
+    },
+    {
+      "package": "assets/dirt_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset dirt --profile terrain_top --out .tmp/m062/assets/dirt_top",
+      "files": 4,
+      "bytes": 2809.0,
+      "manifestSha256": "47fbbe3295710ccd5ba9395dac970060910868368f763bd347a8a6d1cfc856fb"
+    },
+    {
+      "package": "assets/dirt_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset dirt --profile terrain_iso --out .tmp/m062/assets/dirt_iso",
+      "files": 18,
+      "bytes": 10347.0,
+      "manifestSha256": "453fb3cffb32f5cb6f8c4bbb11851740ff66404e6fd521a3be44f3faa458d6ef"
+    },
+    {
+      "package": "assets/cliff_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset cliff --profile terrain_top --out .tmp/m062/assets/cliff_top",
+      "files": 4,
+      "bytes": 2802.0,
+      "manifestSha256": "99dfcc96fb64cf3c48e047b944fbc7f4d7714d898c8aea75e06d5ee9ae8b91f5"
+    },
+    {
+      "package": "assets/cliff_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset cliff --profile terrain_iso --out .tmp/m062/assets/cliff_iso",
+      "files": 18,
+      "bytes": 23271.0,
+      "manifestSha256": "eb1a315fc736e4111a469753345277b1f7ec9c4b9523c4f50bbfef34052c784b"
+    },
+    {
+      "package": "assets/stairs_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset stairs --profile terrain_top --out .tmp/m062/assets/stairs_top",
+      "files": 4,
+      "bytes": 2894.0,
+      "manifestSha256": "ce183aec9b2af4e6bebbd7337985a09f87ddf691df869f21bcbd4ba3c7a83b6f"
+    },
+    {
+      "package": "assets/stairs_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset stairs --profile terrain_iso --out .tmp/m062/assets/stairs_iso",
+      "files": 18,
+      "bytes": 33932.0,
+      "manifestSha256": "43304b29876e0b2d4dc2dd10e8a1eb003752b3092039c10ecfcb84fadac11109"
+    },
+    {
+      "package": "assets/walker_top",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset walker --profile terrain_top --out .tmp/m062/assets/walker_top",
+      "files": 4,
+      "bytes": 2776.0,
+      "manifestSha256": "9e354ef3d8db5e6b2582a3c3511ada9bcab8849d337ae8d79872f16c01d81a55"
+    },
+    {
+      "package": "assets/walker_iso",
+      "command": "bun run asset -- produce --workspace . --source .tmp/m062/terrain.ts --asset walker --profile terrain_iso --out .tmp/m062/assets/walker_iso",
+      "files": 18,
+      "bytes": 17248.0,
+      "manifestSha256": "89f4446250e9f57169ffc4a3ec65a9f897b2a0effa69536fa99d80acdb623d0a"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "producer": "https://github.com/carlrabbit/ai-sprite-asset-bench.git",
+  "revision": "fd6d39d438e499c2a6ab88c82a9591c2c7ed16b3",
+  "packageSchemaVersion": 3,
+  "bakedEffectSchemaVersion": 1,
+  "bun": "1.4.5",
+  "blockbench": "5.2.4.0",
+  "host": "Microsoft Windows 10.0.26300",
+  "selectedProfiles": {
+    "smoke_baked": "review",
+    "smoke_stage": "m057_particle_stage"
+  },
+  "invocations": [
+    {
+      "package": "smoke_baked",
+      "command": "bun run asset -- produce --workspace . --source productions/particle_reference/smoke.ts --effect smoke --profile review --animate --out .tmp/m057/smoke_baked",
+      "files": 265,
+      "bytes": 489065.0,
+      "manifestSha256": "a14e07acb38d4fa7f207cee3462ed95cb2f6f8559e8dd78df23ee0501efb0f04",
+      "contentSha256": "25748cd2bbfc2bd804f802bdf584befbbbfc9cb9aa75610fd987932906338db8"
+    },
+    {
+      "package": "smoke_stage",
+      "command": "bun run asset -- produce --workspace . --source productions/motion_reference/humanoid.ts --asset visitor --profile-source .tmp/m057/effect-profiles.ts --profile m057_particle_stage --out .tmp/m057/smoke_stage",
+      "files": 21,
+      "bytes": 39798.0,
+      "manifestSha256": "ca4e57f8ff69277e274cf85d6949e4d636109c8438871a3e0de86f359bd0b533",
+      "contentSha256": "3cd18d6ff0633b977ad2408212a8a8286929c99c8c245b837900c4bc8408b5ff"
+    }
+  ]
+}

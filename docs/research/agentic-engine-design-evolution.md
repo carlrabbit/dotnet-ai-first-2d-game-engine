@@ -236,6 +236,10 @@ Future planning should preserve:
 6. explicit provider versus consumer/dogfood boundaries;
 7. generated plumbing only when semantics remain visible.
 
+## Current follow-up — 2026-12-20
+
+The game-led pivot does not retire this original agentic thesis. The owner reaffirmed that the engine should allow agents to inspect and assert even the smallest committed authoritative change, not merely high-level domain events or final snapshots. Controlled mutation, exact scoped subscriptions and headless execution are core capabilities even when system algorithms own their domain semantics and use specialized storage. Prefer existing efficient subscription mechanisms where they fit; distinguish exact evidence from retention and aggregate metrics. Source generation remains useful for mechanically derivable plumbing but cannot ensure arbitrary gameplay algorithms are correct. See [Core state authority, mutations and observability](core-state-mutation-and-observability-2026-12-20.md) for the current research direction, existing source evidence and unresolved implementation choices.
+
 ## Related current authority
 
 - `docs/specs/project-thesis.md`
@@ -247,6 +251,6 @@ Future planning should preserve:
 
 ## Freshness
 
-Reconstructed from historical planning conversations through 2026-10-14.
+Reconstructed from historical planning conversations through 2026-10-14, with current direction cross-reference added 2026-12-20.
 
 Revalidate if the engine ceases to be capability-provider/headless-first, a future renderer changes semantic ownership, or packaged/debug semantics intentionally diverge.

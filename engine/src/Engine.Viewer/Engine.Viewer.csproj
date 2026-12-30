@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SDL3-CS" />
+    <ProjectReference Include="../Engine.Multimedia/Engine.Multimedia.csproj" />
+    <ProjectReference Include="../Engine.Navigation/Engine.Navigation.csproj" />
+    <ProjectReference Include="../Engine.Simulation.Producer/Engine.Simulation.Producer.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,1041 @@
+{
+ "coastline": {
+  "name": "Coastline",
+  "theme": "base",
+  "role": "island outline / clip mask",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/3",
+  "where": "isle='Lanai'",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 129400,
+  "sha256": "24397b4c3ba2a0028b2e82fc1251f9e2f1bdebed7f9fe2f60bcc54c881313bbf",
+  "file": "vector/coastline.geojson",
+  "attribution": "United States Geological Survey (USGS); Hawaii Statewide GIS Program",
+  "description": "Coastlines of the main Hawaiian Islands, as derived from USGS Digital Line Graphs (DLGs). Note: June 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of a 2016 GIS database conversion and were no longer needed. For additional information, please refer to summary metadata at https://files.hawaii.gov/dbedt/op/gis/data/coastline.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "contours100ft": {
+  "name": "Lanai 100 Foot Contours",
+  "theme": "topography",
+  "role": "independent elevation cross-check",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Elevation/MapServer/4",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1452,
+  "bytes": 24370050,
+  "sha256": "211c6ce1b676a9e138df6461642eda2ba191ea24e48d5c7362fe4ae9ae5be812",
+  "file": "vector/contours100ft.geojson",
+  "attribution": "USGS; Hawaii Statewide GIS Program",
+  "description": "Interpolated 100 foot contours for the island of Lanai. Derived from USGS 30 meter DEMS. Note: Apr 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of a 2016 GIS database conversion and were no longer needed. For more information, see metadata at https://files.hawaii.gov/dbedt/op/gis/data/cntrs100.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "geology": {
+  "name": "Geologic  Units",
+  "theme": "topography",
+  "role": "geologic units (USGS 2007)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/28",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 126,
+  "bytes": 483302,
+  "sha256": "9fbeb644c6dc25f3e2f8b2f9869acb39e9ac31f878b6d05945152ead9c6f698c",
+  "file": "vector/geology.geojson",
+  "attribution": "Sherrod, David R., Sinton, John M., Watkins, Sarah E., and and Brunt, Kelly M., 2007, USGS",
+  "description": "Geologic Units for the main Hawaiian islands. Source: USGS, 2007. Note: June 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of a 2016 GIS database conversion and were no longer needed. For additional information, please refer to summary metadata at https://files.hawaii.gov/dbedt/op/gis/data/Geologic_Units.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "place_names": {
+  "name": "Place Names",
+  "theme": "names",
+  "role": "GNIS names",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/HistoricCultural/MapServer/2",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 201,
+  "bytes": 149436,
+  "sha256": "97c7bfcf5720e88185fba247507e9f9881355248d90c8115cf92d17cb02d7005",
+  "file": "vector/place_names.geojson",
+  "attribution": "U.S. Geological Survey; U.S. Board on Geographic Names; Hawaii Board on Geographic Names; Hawaii Statewide GIS Program",
+  "description": "Geographic Names for the State of Hawaii as of November 21, 2026. (Data current / last edited in GNIS August, 2026; last published by GNIS November 2, 2026). Downloaded by the Hawaii Statewide GIS Program from the U.S. Board on Geographic Names Geographic Names Information System (GNIS) November 21, 2026 (https://www.usgs.gov/u.s.-board-on-geographic-names/download-gnis-data). The Geographic Names Information System (GNIS) is the Federal standard for geographic nomenclature. The U.S. Geological Survey developed the GNIS for the U.S. Board on Geographic Names, a Federal inter-agency body chartered by public law to maintain uniform feature name usage throughout the Government and to promulgate standard names to the public. The GNIS is the official repository of domestic geographic names data; the official vehicle for geographic names use by all departments of the Federal Government; and the source for applying geographic names to Federal electronic and printed products of all types. For additional information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/geonames.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, Sta"
+ },
+ "ahupuaa": {
+  "name": "Ahupuaa",
+  "theme": "names",
+  "role": "historic land divisions",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/HistoricCultural/MapServer/1",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 13,
+  "bytes": 162973,
+  "sha256": "74687ed10afc552d499940f5b7b17205a5960a37635865f5b57ba489fbd14910",
+  "file": "vector/ahupuaa.geojson",
+  "attribution": "Office of Hawaiian Affairs; Department of Land & Natural Resources, State Historic Preservation Division; Hawaii Statewide GIS Program",
+  "description": "Ahupuaa (Historic Land Divisions), including names with diacritical marks. Source: Original layer: Office of Hawaiian Affairs (OHA), October, 2009. Updates: April, 2017: spellings and diacritical marks verified and corrected by DLNR, SHPD; March 2021: Several additional attribute value corrections provided by DLNR SHPD; February 2024: Ahupuaʻa ʻo Maunalua and Kuliʻouʻou (Oʻahu) added and included in the moku ʻo Kona. Prior version had the entire area labeled as the ahupuaʻa ʻo Waimānalo in the moku ʻo Koʻolaupoko. Please see complete metadata referenced below for details. July 2026: Updates were made by State Historic Preservation Division (SHPD) to the moku and ahupuaʻa layers for a section of east Oʻahu, based upon supporting documentation received by SHPD. Maunalua and Kuliʻouʻou are now within the moku of Kona. Previously they were within the moku of Koʻolaupoko and considered a part of Waimānalo. See full metadata for more information. For more information on the history of the Ahupuaa GIS layer and discussion of related accuracy, discrepancies, issues, etc., please see this story map, created by the State Historic Preservation Division: Ahupuaa GIS Layer (https://storymaps.ar"
+ },
+ "roads": {
+  "name": "Maui Roads",
+  "theme": "infrastructure",
+  "role": "county road centerlines",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Transportation/MapServer/5",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 397,
+  "bytes": 872378,
+  "sha256": "8dc258a9c51c5f364021ac27a792e163f5859d591c41577c4de8f63b8e8788dc",
+  "file": "vector/roads.geojson",
+  "attribution": "County of Maui, Enterprise GIS Department",
+  "description": "Road Centerline dataset of Maui County, Hawaii as of April 2025; for mapping/planning/maintenance purposes. Received from Maui County 4/11/25. This road centerline dataset of Maui County, Hawaii uses the schema from ESRI's Local Government Information Model (LGIM). Most of the fields are not useful for daily county activities, and are thus empty, but included for consistency with other jurisdictions also using the LGIM. For more information, please refer to additional metadata at https://files.hawaii.gov/dbedt/op/gis/data/roads_mau.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, HI 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "trails": {
+  "name": "Na Ala Hele Trails",
+  "theme": "infrastructure",
+  "role": "Na Ala Hele trails",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/34",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 5517,
+  "sha256": "4a4f48440eb746155485c42c79c73a3bb4e05e69a9ed251813bf07909dd080ac",
+  "file": "vector/trails.geojson",
+  "attribution": "State Department of Land and Natural Resources, DOFAW, Na Ala Hele Staff.",
+  "description": "This dataset depicts the general geographic locations of statewide Na Ala Hele trail and access for the public use as of October 2022. This dataset is to be used in tandem with the trail's datasheet that describes in detail the exact location, route, amenities and hazards. DO NOT wander off marked trail as it may be hazardous. Public trails within the Na Ala Hele Trail and Access system are managed and maintained by Na Ala Hele Trail Specialists at DOFAW's district offices. Information was compiled and digitized by DLNR/DOFAW from various sources, 1998-2000. For a higher accuracy some trails have been GPSed and/or overlayed onto satellite imagey to verify accuracy. Updates provided 2002, 2010, 2012, 2014, 2015, 2016. 2017, 2018, 2019, 2020, 2022. Latest update - October, 2022. For additional information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/naalaheletrails_summary.pdf or contact the Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "harbors_commercial": {
+  "name": "Commercial Harbors",
+  "theme": "infrastructure",
+  "role": "commercial harbor",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/1",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 1087,
+  "sha256": "3539e91692a823d013f153e78c0e647924d721a96e5b1972e697003e21cb25c7",
+  "file": "vector/harbors_commercial.geojson",
+  "attribution": "Hawaii State Department of Transportation, Harbors Division; Hawaii Statewide GIS Program.",
+  "description": "Hawaii State DOT Commercial Harbors as of February, 2019. Source: Hawaii State Department of Transportation, Harbors Division, February 26, 2019. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/harbors_commercial.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, HI 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "harbors_small": {
+  "name": "Small Boat Harbors",
+  "theme": "infrastructure",
+  "role": "small boat harbor",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/2",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 637,
+  "sha256": "0e46afc48e39c3d8a372b301c7b68f0b55313bbe643c39379beb93e9146c3232",
+  "file": "vector/harbors_small.geojson",
+  "attribution": "Hawaii State Dept. of Land and Natural Resources (DLNR), Division of Boating and Ocean Recreation (DOBOR); Hawaii State Office of Planning and Sustainable Development, Coastal Zone Management Program (CZM); Hawaii Statewide GIS Program",
+  "description": "Locations of small boat harbors / boat ramps in the State of Hawaii as of 1994. Source: DLNR/DOBOR and Office of Planning and Sustainable Development/CZM, 1994. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/harbors_small_boat.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "airports": {
+  "name": "Airports",
+  "theme": "infrastructure",
+  "role": "airport",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/13",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 2,
+  "bytes": 2400,
+  "sha256": "9b843345e5428d49d05218f03218507e2dd49b01db66106f198471359041b241",
+  "file": "vector/airports.geojson",
+  "attribution": "Hawaii State Department of Transportation, Airports Division; Hawaii Statewide GIS Program",
+  "description": "Locations of state airports under the jurisdiction of DOT Airports Division as of March, 2019. Source: Hawaii State Department of Transportation, Airports Division, March, 2019. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/airports.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "schools": {
+  "name": "Public Schools",
+  "theme": "infrastructure",
+  "role": "public school",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/7",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 636,
+  "sha256": "97a47225b8d5d139c72e104e9aea9ae25fd90747e75fbd80d6707716421cfa41",
+  "file": "vector/schools.geojson",
+  "attribution": "Hawaii State Department of Education; Hawaii Statewide GIS Program",
+  "description": "Locations of public schools in the State of Hawaii as of November 2024. Source: Hawaii State Department of Education. Received shapefile from DOE consultant, 11/25/24. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/public_schools.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "hospitals": {
+  "name": "Hospitals",
+  "theme": "infrastructure",
+  "role": "hospital",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/5",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 1265,
+  "sha256": "3a2f1f51035253f32c24448c57ab86552d0814dee361661ae5b390aa397ac530",
+  "file": "vector/hospitals.geojson",
+  "attribution": "State of Hawaii Department of Health Office of Health Care Assurance; Hawaii Statewide GIS Program",
+  "description": "Locations of Office of Health Care Agency (OHCA) hospitals in the State of Hawaii as of September 2026. Source: State of Hawaii Dept. of Health, September 15, 2026. GIS Program staff extracted hospitals from more comprehensive OHCA facilities layers to make the hospitals layer easier to find and use. Hospital facilities are still included in overall OHCA facilities layer. Created (geocoded) September 15, 2026 by Hawaii Statewide GIS Program staff from data provided via API by Hawaii State Department of Health, Office of Health Care Assurance (OHCA), Licensing Section. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/hospitals.pdf or contact the Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "doh_buildings": {
+  "name": "DOH Buildings",
+  "theme": "infrastructure",
+  "role": "health department buildings",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/3",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 3,
+  "bytes": 1507,
+  "sha256": "d0a5d6c70c910f640e22c382798611bbd0da106553fc1c4dd2472fb988fe90ed",
+  "file": "vector/doh_buildings.geojson",
+  "attribution": "Hawaii State Department of Health Environmental Planning Office; Hawaii Statewide GIS Program",
+  "description": "Locations of State Department of Health Facilities throughout the state of Hawaii as of December, 2014. Source: Hawaii State Department of Health, Environmental Planning Office, December, 2014. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/buildings_doh.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "wastewater": {
+  "name": "Wastewater Treatment Plants",
+  "theme": "infrastructure",
+  "role": "wastewater treatment plants",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/29",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 3,
+  "bytes": 1089,
+  "sha256": "c06dd75512cc70670336eeaa210837b83505d4725a4c7842e18fb7169cabb302",
+  "file": "vector/wastewater.geojson",
+  "attribution": "Hawaii State Department of Health, Environmental Management Division, Wastewater Branch; 2827 Waimano Home Road, Room 207 Pearl City, Hawaii 96782; (808) 586-4294; Contact: Michael Cummings",
+  "description": "Inventory and location of public and private wastewater treatment plants in the State of Hawaii as of January, 2023. Source: Hawaii State Department of Health, Wastewater Branch. Data is provided as a courtesy to government agencies and to the public. Data updates will be provided as time and staffing permits; no assurances are made that data will be maintained or updated on a regular basis. For more information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/WWTP.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "golf": {
+  "name": "Golf Courses",
+  "theme": "infrastructure",
+  "role": "golf courses",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Infrastructure/MapServer/14",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 2,
+  "bytes": 883,
+  "sha256": "aa65ed8df08604024ec94cb3f435669735bb34cbecebd5cd4705702e9df72431",
+  "file": "vector/golf.geojson",
+  "attribution": "Hawaii State Golf Association; Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii",
+  "description": "Locations of golf courses in the State of Hawaii as of August, 2023. Source: Downloaded by Hawaii Statewide GIS Program staff from Hawaii State Golf Association website (https://hawaiistategolf.org), 8/8/23. NOTE - This data layer shows the status of golf courses BEFORE THE MAUI WILDFIRES OF AUGUST 2023. Geocoded using Esri's World Geocoder. Modified some locations based on satellite imagery, various road layers, etc. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/golf_courses.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "police": {
+  "name": "Police Stations - Statewide",
+  "theme": "infrastructure",
+  "role": "police",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/EmergMgmtPubSafety/MapServer/5",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 518,
+  "sha256": "829d701889432e07a0598caa593fec9eef1ee8a445f66fb5eb2c088ba5676e67",
+  "file": "vector/police.geojson",
+  "attribution": "County of Hawaii, County of Kauai, County of Maui, City and County of Honolulu, Hawaii Statewide GIS Program",
+  "description": "Locations of police stations within the State of Hawaii as of August, 2026.Source: Downloaded from county websites, August, 2026. OP GIS staff geocoded Hawaii and Maui police stations from addresses available on their websites, and downloaded shapefiles from Honolulu and Kauai open data sites. Added Hawaii County substations and mini stations manually, using prior version of layer and verifying online. Merged county layers into one statewide layer, normalizing so that each county's attributes were included in final combined layer. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/policestations.pdf or contact the Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "fire": {
+  "name": "Statewide Fire Stations - All Types",
+  "theme": "infrastructure",
+  "role": "fire station",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/EmergMgmtPubSafety/MapServer/7",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 257,
+  "sha256": "b5be0e3139518f99137318dba0d9f977f532644b0c1a0f1c46a83362a6136df0",
+  "file": "vector/fire.geojson",
+  "attribution": "Hawaii State Department of Health, Emergency Medical Services and Injury Prevention Systems Branch; Hawaii Statewide GIS Program",
+  "description": "Fire Stations: Locations of all Fire and Volunteer Fire Stations across the State of Hawaiʻi as of December 2025. Source: DOH Emergency Medical Services &amp; Injury Prevention Branch, January 2026. All station information was gathered by DOH EMSIPSB staff members and first responder agencies throughout 2025. This layer includes the names and addresses of ALL stations, including volunteer fire stations. This data serves as a visualization of all Fire and Volunteer Fire Stations across the state for stakeholders and the public. The data is updated yearly, or as necessary. NOTE: October 2026: Statewide GIS Program edited the layer by relocating two fire stations that had recently moved to different locations - Ewa Beach Fire Station and Hauula Station. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/fire_stations.pdf or contact (1) Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis or (2) Hawaii State Department of Health, Emergency Medical Services and Injury Prevention Systems Branch; (8"
+ },
+ "hotels": {
+  "name": "Hotels",
+  "theme": "economy",
+  "role": "hotels",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/BusinessEconomy/MapServer/2",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 10,
+  "bytes": 3245,
+  "sha256": "c463f2c5caba83c8101a0991f4d38a89bcd39eede417f1c373ca4bc8de77bb6d",
+  "file": "vector/hotels.geojson",
+  "attribution": "Hawaii Tourism Authority; DBEDT Research & Economic Analysis Division; Hawaii Statewide GIS Program",
+  "description": "Locations of the Visitor Plant Inventory (VPI) in the State of Hawaii (updated December, 2025). Source: Hawaii Tourism Authority, December 30, 2025. This inventory includes apartment hotels, bed and breakfasts (B&amp;Bs), condominium hotels, hostels, hotels, individual vacation units, timeshares, and other types of visitor accommodations. For more information about the Visitor Plant Inventory, visit https://www.hawaiitourismauthority.org/media/15360/2025-visitor-plant-inventory-report.pdf. For additional information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/hotels.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "cdp": {
+  "name": "2020 Census Designated Places",
+  "theme": "economy",
+  "role": "2020 census designated places",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Census/MapServer/28",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 2,
+  "bytes": 37390,
+  "sha256": "2ccd5ca8ef8708986ee45535cd538402383a467399254484c2bac2979c99590b",
+  "file": "vector/cdp.geojson",
+  "attribution": "U.S. Census Bureau; Hawaii Statewide GIS Program",
+  "description": "2020 Census Designated Places (CDP) for the State of Hawaii, excluding northwest Hawaiian Islands and clipped to the coastline. Source: US Census Bureau, September 2021. For additional information about this layer, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/cdplc20.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "slud": {
+  "name": "State Land Use Districts",
+  "theme": "landuse",
+  "role": "state land use districts",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/20",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 52,
+  "bytes": 252035,
+  "sha256": "25d581e2107dcbfc1ea9ffe1e202c8d3b794dec0ef5fdbc091eb25230c3202c2",
+  "file": "vector/slud.geojson",
+  "attribution": "Hawaii State Land Use Commission; Hawaii Statewide GIS Program",
+  "description": "State Land Use District Boundaries for the 8 main Hawaiian Islands as of December, 2020. Source: State Land Use Commission, Hawaii Statewide GIS Program. Note, Hawaii Statewide GIS Program updated Dockets approved by the State Land Use commission after 2016. The Statewide GIS Program DID NOT process any county State Land Use District Boundary Amendments of LESS THAN 15 acres that took place after 2016. Note 2: May 2023 - the Statewide GIS Program was contacted by Maui County to request that a 2012 DBA from Ag to Rural (09/DBA-003) near Haiku be reflected in the layer. The GIS Program made the requested change and republished the layer. The State Land Use Districts depicted in these files are not official and are merely representations for presentation purposes only. A determination of the official State Land Use District Boundaries should be obtained through the State Land Use Commission. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/slud.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; We"
+ },
+ "zoning": {
+  "name": "County Zoning - County of Maui",
+  "theme": "landuse",
+  "role": "county zoning",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/33",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 187,
+  "bytes": 1475281,
+  "sha256": "a0621ad96a1cd0b3c6d5789624085e82df9459942a5fbd959e81705eda5b2e55",
+  "file": "vector/zoning.geojson",
+  "attribution": "County of Maui Department of Planning; Hawaii Statewide GIS Program",
+  "description": "Zoning designations for the County of Maui created from various Land Zoning Maps and comprehensive zoning ordinances current as of July 2025. Where zoning lines follow parcel boundaries, the parcel data layer was used as a background. Due to frequent improvement in the spatial accuracy of the Maui County Real Property Tax’s TMK GIS layer, and the incremental adoption of digital zoning by island, this zoning layer is currently aligned to several parcel layers. This island of Maui is aligned to 2019 parcels, the island of Lana'i to 2020 parcels, and the island of Molokai to 2021 parcels. Each will have alignment issues with subsequent parcel versions. The Department of Planning intends to update and align the zoning layer with a more recent TMK GIS layer, however, does not have an estimated date for completion at this time. Updates to the zoning layer are done in Esri’s ArcGIS software. Digital zoning for the island of Molokai will be added in a future update, upon adoption by Maui County Council.For more information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/cty_zoning_mau.pdf or contact the Maui County Planning Department at planning@mauicounty.gov or t"
+ },
+ "reserves": {
+  "name": "Reserves",
+  "theme": "landuse",
+  "role": "reserves and preserves",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/1",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 12,
+  "bytes": 134656,
+  "sha256": "3753ad08cb68084b8cf12487a1a15f19abff0a3f68be8aec100d399f080476c0",
+  "file": "vector/reserves.geojson",
+  "attribution": "Compiled in 2002 by SOH, DLNR, DOFAW from various sources including the data provided by U.S. Fish and Wildllife Refuges, U.S. National Park Service, Division of State Parks, County parcel boundaries and The Nature Conservancy with input from State foresters and others familiar with the reserve boundaries. The boundaries in this layer are not final; they are updated frequently. This dataset was compiled from various data sources and is updated frequently. No warranty is made that the GIS data or any subsequent update will be error free, and no waranty is made regarding the positional or thematic accuracy of the GIS data. The features are graphic representation of managed areas for planning purposes and do not represent or confer any legal rights, privileges, benefits, boundaries, or claims of any kind. DOFAW encourages GIS data users to verify the suitability of the data before use. Please report any discrepancies or errors to the point of contact.",
+  "description": "Various reserves, preserves, parks, etc. as of March 2026. Reserve boundaries are generally based off of the County's tax map key (TMK) layer. Kauai County TMK 2012, Maui County TMK 2016, Honolulu and Hawaii Counties 2020. Since boundaries from other agencies are derived from different source scales, these boundaries are modified to match the TMK layer with exceptions. Note: Kaumahina State Recreation Area on Maui was digitized from USGS 7.5 minute topographic map. Modified Olaa FR and Kaena Point FR, Added Olaa Forest Park Reserve and Kaena Pt FR 3/26; Modified Mauna Kea (Kaohe RA) and PTA along Saddle Road 12/25; Added Kamehamenui FR 9/25; Modified Hakalau Forest NWR (S. Kona Sec.) 8/24; Added Ala Kahakai NHT and Modified Hawaii Volcanoes NP 7/24; Modified Malamaki FR, Keauohana FR, Puu Waawaa FR and South Kona FR 11/23; Added Puaahala WS 10/23; Addition to Haleakala NPS 7/23; Modified Honolulu Watershed FR 7/23; Added Hilo FR (Ookala Sec.) 6/23; Added Molokai FR (Puaahala Sec.) 4/23; Added Pia NAR, Mokio Preserve (Molokai Land Trust) and removed Kukaiau Preserve (Conservation Easement)5/22; Modified Mauna Loa FR 12/21; Addition of Kukaiau Preserve (The Nature Conservancy) 8/21; "
+ },
+ "soils": {
+  "name": "Soils (Areas) - NRCS",
+  "theme": "soils",
+  "role": "NRCS soil map units (mukey)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/42",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 882,
+  "bytes": 5147054,
+  "sha256": "1afa3036564b1aaf6048a5cfad6448eed27f2b7cb57af481527a2dc133b7d44f",
+  "file": "vector/soils.geojson",
+  "attribution": "Soil Survey Staff. Gridded Soil Survey Geographic (gSSURGO) Database for Hawaii. United States Department of Agriculture, Natural Resources Conservation Service. Available online at http://datagateway.nrcs.usda.gov/. 20230908 (202310 official release).",
+  "description": "Hawaii Digital Soil Survey polygons for the State of Hawaii. Downloaded statewide dataset from USDA/NRCS (https://www.nrcs.usda.gov/resources/data-and-reports/gridded-soil-survey-geographic-gssurgo-database) 11/28/23. The dataset was created for use in national, regional, and state-wide resource planning and analysis of soils data. The Soil Survey Geographic (SSURGO) Database depicts information about the kinds and distribution of soils on the landscape. The soil map and data used in the SSURGO product were prepared by soil scientists as part of the National Cooperative Soil Survey. For more information, see metadata at https://files.hawaii.gov/dbedt/op/gis/data/soils.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "alum1980": {
+  "name": "ALUM-Commodity",
+  "theme": "agriculture",
+  "role": "ALUM 1978-1980 commodities",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/5",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 8,
+  "bytes": 372044,
+  "sha256": "9c7efaafcda3fbc5356ef3a87a613f522d3ee22c3f80d3e9a1ace60b35aef530",
+  "file": "vector/alum1980.geojson",
+  "attribution": "Hawaii State Department of Agriculture; Hawaii Statewide GIS Program",
+  "description": "Agricultural Land Use Maps (ALUM) for islands of Kauai, Oahu, Maui, Molokai, Lanai and Hawaii as of 1978-1980. Sources: State Department of Agriculture; Hawaii Statewide GIS Program, Office of Planning. For more information on data sources and methodologies used, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/alum.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, HI 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "ag2015": {
+  "name": "2015 Agricultural Baseline",
+  "theme": "agriculture",
+  "role": "2015 agricultural baseline",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/4",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 2,
+  "bytes": 1490,
+  "sha256": "1245748af8d47d911c060fd8c66be1a921a639761c1e0838cce8d5cc1d258554",
+  "file": "vector/ag2015.geojson",
+  "attribution": "Sponsor of the 2015 Hawai’i Crop Layer. Funding for the 2015 Hawaii Statewide Agricultural Land Use Baseline was provided by the Hawai’i State Department of Agriculture. Authors of the 2015 Hawai’i Crop Layer. The University of Hawai’i at Hilo Spatial Data Analysis and Visualization (SDAV) Laboratory carried out the work under the direction of Dr. R.L. Perroy, Project Manager Jeffrey Melrose, and Cartographer and Geospatial Analyst Sylvana Cares. UH Hilo Undergraduate student interns Leilani Yamasaki and Ian Seely also contributed many hours to this work. Please acknowledge the Spatial Data Analysis and Visualization Lab at the University of Hawaii at Hilo as a source when this data is used in the preparation of reports, papers, publications, maps, and other products.",
+  "description": "The 2015 Hawaii Statewide Agricultural Land Use Baseline layer was created to provide a snapshot of contemporary commercial agricultural land use activity in Hawaii. It is based upon an assemblage of geospatial datasets, primarily high-resolution WorldView-2 satellite imagery (2011 – 2013) used as a base layer for digitization. Additional datasets used in this work include GIS layers (‘Agriculture and Farming’, ‘Inland Water Resources’, and ‘Cadastral and Land Descriptions’) provided by the state of Hawaii, Office of Planning Statewide GIS Program and other data provided by major land owners and managers. County Real Property Tax and Agricultural Water Use data were also used to identify commercial farm operations. Data for both real property tax assessment and agricultural water use were collected from each county that provided their most recent records, generally from 2014-2015. Not all properties that receive County agricultural tax assessment rates or reduced water cost for agricultural uses were mapped due to the small scale of some of their operations. These data sources were used to verify mapped commercial farms and identify operations that might have been missed using the "
+ },
+ "ag2020": {
+  "name": "2020 Agricultural Land Use",
+  "theme": "agriculture",
+  "role": "2020 agricultural land use",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/19",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 2,
+  "bytes": 1841,
+  "sha256": "93bb232e09dba8c51979a3c072befbf5b883ba9ccdf77afc0d5b440aafdd89da",
+  "file": "vector/ag2020.geojson",
+  "attribution": "Please acknowledge Perroy, R., & Collier, E. (2021). 2020 Update to the Hawaiʻi Statewide Agricultural Land Use Baseline. Hawaii State Department of Agriculture, as a source when this data is used in the preparation of reports, papers, publications, maps, and other products.",
+  "description": "The 2020 Update to the Hawaiʻi Statewide Agricultural Land Use Baseline layer was created to provide a snapshot of contemporary commercial agricultural land use activity in Hawaiʻi. It is based upon an assemblage of geospatial datasets, primarily high-resolution WorldView-2 and WorldView-3 satellite imagery (2018 – 2020) used as a base layer for digitization. Additional datasets used in this work include GIS layers provided by the state of Hawaiʻi, Office of Planning Statewide GIS Program and other data provided by major land owners and managers. County Real Property Tax and Agricultural Water Use data were also used to identify commercial farm operations. Not all properties that receive County agricultural tax assessment rates or reduced water cost for agricultural uses were mapped due to the small scale of some of their operations. These data sources were used to verify mapped commercial farms and identify operations that might have been missed using the imagery alone. Digitized crop locations and boundaries were verified through a combination of on-the-ground site visits, meetings and presentations of draft layers with agricultural stakeholders and landowners, solicitations thro"
+ },
+ "pineapple1937": {
+  "name": "Historical Pineapple Lands - 1937",
+  "theme": "agriculture",
+  "role": "pineapple lands 1937",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/22",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 1,
+  "bytes": 3823,
+  "sha256": "45185308a9365cf74171678bef91dffc58c798405d65f12aafe466fb963c4054",
+  "file": "vector/pineapple1937.geojson",
+  "attribution": "Hawaii State Department of Health, Hazard Evaluation and Emergency Response Branch; Tetra Tech EM, Inc",
+  "description": "Lands in pineapple production in Hawaii in 1937. The data was obtained from historical hard copy land utilization maps and digitized for use by the Hawaii State Department of Health. Layers also exist for pineapple lands in production in 1900 and 1920. For additional information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/pineapple_historical.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "alish": {
+  "name": "ALISH",
+  "theme": "agriculture",
+  "role": "agricultural lands of importance (ALISH)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/2",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 96,
+  "bytes": 478854,
+  "sha256": "16f9ef410205ff62351be97e41ce36b9eed3de4637b15b2ff25476b8a7b2c2d1",
+  "file": "vector/alish.geojson",
+  "attribution": "Hawaii State Department of Agriculture; Hawaii Statewide GIS Program",
+  "description": "Agricultural Lands of Importance to the State of Hawaii for the islands of Kauai, Oahu, Maui, Molokai, Lanai and Hawaii as of 1977.Source: State Department of Agriculture 1:24,000 hand drafted blueline maps, compiled and drafted in 1977. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/alish.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, HI 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "vegetation_general": {
+  "name": "Vegetation (General)",
+  "theme": "vegetation",
+  "role": "Jacobi 1989 upland vegetation, general",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/9",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 60,
+  "bytes": 316214,
+  "sha256": "53f2d1966dd367d6e092086b1e7ee7520118b9389b0d27df3188d69ec9e8c9c5",
+  "file": "vector/vegetation_general.geojson",
+  "attribution": "U.S. Fish and Wildlife Service; Hawaii Statewide GIS Program",
+  "description": "Vegetation maps of varying detail for the island of Hawaii as of 1989.Source: Technical Report #68, \"Vegetation Maps of the Upland Plant Communities on the Islands of Hawai'i, Maui, Moloka'i, and Lana'i\", June, 1989, James D. Jacobi, author. This is the layer with the most general level of detail. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/veg.pdfor contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "vegetation_medium": {
+  "name": "Vegetation (Medium)",
+  "theme": "vegetation",
+  "role": "Jacobi 1989 upland vegetation, medium",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/10",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 81,
+  "bytes": 346042,
+  "sha256": "a530a7f6fe48a4d2be3bdab48358d231353d9cf9f1c4a8e89e43d49658b11596",
+  "file": "vector/vegetation_medium.geojson",
+  "attribution": "U.S. Fish and Wildlife Service; Hawaii Statewide GIS Program",
+  "description": "Vegetation maps of varying detail for the island of Hawaii as of 1989.Source: Technical Report #68, \"Vegetation Maps of the Upland Plant Communities on the Islands of Hawai'i, Maui, Moloka'i, and Lana'i\", June, 1989, James D. Jacobi, author. This is the layer with the medium level of detail. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/veg.pdfor contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "moisture": {
+  "name": "Moisture Zones",
+  "theme": "climate",
+  "role": "moisture zones",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/6",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 10,
+  "bytes": 158012,
+  "sha256": "ca5fbddd3bbc61599815fd7c43369006839761d8961e2d786a7b0fb36a5b4b30",
+  "file": "vector/moisture.geojson",
+  "attribution": "Hawaii Cooperative Studies Unit, University of Hawaii at Hilo Smithsonian Institution, Washington D.C. U.S. Fish and Wildlife Service U.S. Geological Survey",
+  "description": "This map represents the distribution of seven moisture zones for the main Hawaiian Islands. The maps were produced as part of a species range modeling effort for the Hawaiian flora. Details on methodology and related products can be found in: Price, J. P., J. D. Jacobi, S. M. Gon, III, D. Matsuwaki, L. Mehrhoff, W. L. Wagner, M. Lucas, and B. Rowe. 2012, Mapping plant species ranges in the Hawaiian Islands-Developing a methodology and associated GIS layers. U.S. Geological Survey Open File Report OFR 2012-1192, Reston, VA.Please also refer to summary metadata, found at https://files.hawaii.gov/dbedt/op/gis/data/moisture_zones_summary.pdf or contact the Hawaii Statewide GIS Program at gis@hawaii.gov."
+ },
+ "rain_isohyets": {
+  "name": "Annual Rainfall (inches)",
+  "theme": "climate",
+  "role": "mean annual rainfall isohyets (in)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Climate/MapServer/13",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 2,
+  "bytes": 22244,
+  "sha256": "bb8536ba0d84a68165ec00ce46a527951aed1272b877fe6758973b6930f5eea5",
+  "file": "vector/rain_isohyets.geojson",
+  "attribution": "Giambelluca, T.W., Q. Chen, A.G. Frazier, J.P. Price, Y.-L. Chen, P.-S. Chu, J.K. Eischeid, and D.M. Delparte, 2013: Online Rainfall Atlas of Hawai‘i. Bull. Amer. Meteor. Soc. 94, 313-316, doi: 10.1175/BAMS-D-11-00228.1.",
+  "description": "Mean Annual Rainfall Isohyets in Inches for the Islands of Hawai‘i, Kaho‘olawe, Kaua‘i, Lāna‘i, Maui, Moloka‘i and O‘ahu. Statewide GIS program staff downloaded data from UH Geography Department, Rainfall Atlas of Hawaii website, February, 2019. Annual and monthly isohyets of mean rainfall were available for download; the Statewide GIS program makes available only the annual layer – both the monthly layer and the original annual layers are available from the Rainfall Atlas of Hawai‘i (http://rainfall.geography.hawaii.edu/). For more information, see metadata at https://files.hawaii.gov/dbedt/op/gis/data/isohyets.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "rain_gauges": {
+  "name": "Rain Gauges",
+  "theme": "climate",
+  "role": "rain gauges",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Climate/MapServer/27",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 43,
+  "bytes": 83808,
+  "sha256": "842ca125d8db4ba1c12308ecc383917f6f480389ffc9eef242370593c7d1a16b",
+  "file": "vector/rain_gauges.geojson",
+  "attribution": "Rainfall Atlas of Hawai‘i University of Hawai‘i at Mānoa, Department of Geography rainfall@hawaii.edu http://rainfall.geography.hawaii.edu/",
+  "description": "Raingages used in the Rainfall Atlas Analysis on the main Hawaiian Islands. Includes mean rainfall data values and uncertainty values. Source: 2011 Rainfall Atlas of Hawaii. Note: Apr 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed.For more information, see metadata at https://files.hawaii.gov/dbedt/op/gis/data/raingauge.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "streams": {
+  "name": "Streams (DAR)",
+  "theme": "water",
+  "role": "DAR streams",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/1",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 609,
+  "bytes": 979715,
+  "sha256": "a0568102d189062ba9a278417b5146477928e18770b502f9df800228122b1939",
+  "file": "vector/streams.geojson",
+  "attribution": "DLNR Division of Aquatic Resources; DLNR Commission on Water Resources Management; USGS; Hawaii Statewide GIS Program",
+  "description": "Streams (perennial and non-perennial) of the State of Hawaii as of 2008. This layer is sometimes referred to as \"DAR Streams.\" Source: USGS Digital Line Graphs, 1983 version; CWRM Hawaii Stream Assessment database, 1993; DLNR Division of Aquatic Resources, 2004, 2008, 2013. (Note - 2013 update from CWRM and DAR included attribute corrections and addition of tributary names, data is current as of March, 2008). For more information, please refer to metadata at http://files.hawaii.gov/dbedt/op/gis/data/streams_dar.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "nhd_flowlines": {
+  "name": "NHD Flowlines",
+  "theme": "water",
+  "role": "NHD flowlines",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/10",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 867,
+  "bytes": 1253687,
+  "sha256": "c7ee287801d89e0c2ec1f96de0718cd650be3f9fed26e90d5d939317526a762a",
+  "file": "vector/nhd_flowlines.geojson",
+  "attribution": "USGS; Hawaii Statewide GIS Program",
+  "description": "National Hydrography Dataset Flowlines for Hawaii as of October, 2022. Source: The National Map download site. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/nhd_summary.pdf or contact the Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "nhd_waterbodies": {
+  "name": "NHD Waterbodies",
+  "theme": "water",
+  "role": "NHD waterbodies",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/19",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 22,
+  "bytes": 19874,
+  "sha256": "687eb386d1d181f0855b768a74b917486197f482da17539da9554bec6aae4a8b",
+  "file": "vector/nhd_waterbodies.geojson",
+  "attribution": "USGS; Hawaii Statewide GIS Program",
+  "description": "National Hydrography Dataset Waterbodies for Hawaii as of October, 2022. Source: The National Map download site. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/nhd_summary.pdf or contact the Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "nhd_points": {
+  "name": "NHD Points",
+  "theme": "water",
+  "role": "NHD points (wells, springs, tanks)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/9",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 128,
+  "bytes": 36369,
+  "sha256": "4ff02cbd3234998ef5af614c58d975626b2ff4270517bab9bfb16fbd029924a5",
+  "file": "vector/nhd_points.geojson",
+  "attribution": "USGS; Hawaii Statewide GIS Program",
+  "description": "National Hydrography Dataset Points for Hawaii as of October, 2022. Source: The National Map download site. For more information, please see metadata at https://files.hawaii.gov/dbedt/op/gis/data/nhd_summary.pdf or contact the Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "aquifers": {
+  "name": "Aquifers (DLNR)",
+  "theme": "water",
+  "role": "DLNR aquifers",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/3",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 9,
+  "bytes": 201562,
+  "sha256": "b2414d8f1b6478293ec2d60f99e17ac3873dac1a7c7652404e5ce62be1b49b1e",
+  "file": "vector/aquifers.geojson",
+  "attribution": "DLNR Commission on Water Resource Management; Hawaii Statewide GIS Program",
+  "description": "Aquifer Sector Area and (smaller, sub-region) Aquifer System Area boundaries, as determined/defined by the State Department of Land and Natural Resources, Commission on Water Resource Management to provide a consistent basis for managing ground water resources. Data updated June 2022. Aquifer sector and system area boundaries were adopted to provide a consistent method by which to reference and describe ground water resources and to assist in various water planning efforts. These boundaries are not meant to be interpreted as absolute hydrologic boundaries. For more information on aquifer area boundaries, aquifer descriptions, and sustainable yields, please refer to the Hawaii Water Plan, Water Resource Protection Plan Update, 2019. Note: The Hawaii State Department of Health maintains another GIS aquifer layer, which is more resource-oriented in nature, and which has different boundaries than the CWRM version, which is more administrative in nature. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/aquifers_dlnr.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO B"
+ },
+ "watersheds": {
+  "name": "Watersheds",
+  "theme": "water",
+  "role": "surface water hydrologic units",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/FreshWater/MapServer/8",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 32,
+  "bytes": 394848,
+  "sha256": "ce058bda7aed84d2661ae9787f97ba91cd2367402ab0b2f13ce9f9ae9a26df7a",
+  "file": "vector/watersheds.geojson",
+  "attribution": "DLNR Commission on Water Resource Management; Natural Resources Conservation Service; Hawaii Statewide GIS Progam",
+  "description": "Surface Water Hyrdrologic Unit Boundaries (Watersheds) for the 8 major Hawaiian Islands. Source: GDSI, 1995, 1999; State of Hawaii Commission on Water Resource Management (CWRM), 2008. Provided to State GIS, August, 2017. Update: 2022 - Revised surface water management area (SWMA) designations to reflect recent designation of West Maui. Provided to Statewide GIS Program, August 2022. Note: The Hawaii Statewide GIS Program was notified in February 2023 that some values for the area_sqmi field were incorrect. GIS staff corrected the errors and republished the layer, March 2, 2023. Update: 2024 - Modification of the boundaries to the Hulē‘ia (2046), Māhā‘ulepū (2048), Waikomo (2049), Aepo (2050), hydrologic units such that they more closely align with the watershed boundaries defined by the U.S. Geological Survey and the Division of Aquatic Resources. Added fields Area_m2 and Name_HWN. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/watersheds_cwrm.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.go"
+ },
+ "wetlands": {
+  "name": "Wetlands",
+  "theme": "water",
+  "role": "wetlands",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/Terrestrial/MapServer/39",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 299,
+  "bytes": 3864100,
+  "sha256": "e4e5175ebf104c1602e1535ebb81ef5db932073c6fb364994d8ed438f83560ff",
+  "file": "vector/wetlands.geojson",
+  "attribution": "United States Fish and Wildlife Service",
+  "description": "Wetlands in the State of Hawaii. Source: USFWS, November 2024. (https://www.fws.gov/program/national-wetlands-inventory/data-download). This data set represents the extent, approximate location and type of wetlands and deepwater habitats in the State of Hawaii. These data delineate the areal extent of wetlands and surface waters as defined by Cowardin et al. (1979). The National Wetlands Inventory - Version 2, Surface Waters and Wetlands Inventory was derived by retaining the wetland and deepwater polygons that compose the NWI digital wetlands spatial data layer and reintroducing any linear wetland or surface water features that were orphaned from the original NWI hard copy maps by converting them to narrow polygonal features. Additionally, the data are supplemented with hydrography data, buffered to become polygonal features, as a secondary source for any single-line stream features not mapped by the NWI and to complete segmented connections. Wetland mapping conducted in WA, OR, CA, NV and ID after 2012 and most other projects mapped after 2015 were mapped to include all surface water features and are not derived data. The linear hydrography dataset used to derive Version 2 was th"
+ },
+ "dem": {
+  "name": "USGS 10 m DEM (state image service)",
+  "theme": "topography",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/SoH_Imagery/USGS_10m_DEM_Elevation/ImageServer",
+  "request": "https://geodata.hawaii.gov/arcgis/rest/services/SoH_Imagery/USGS_10m_DEM_Elevation/ImageServer/exportImage?bbox=701361.2263253774%2C2293589.0350888176%2C728611.2263253774%2C2315849.0350888176&bboxSR=3750&imageSR=3750&size=2725%2C2226&format=tiff&pixelType=F32&interpolation=RSP_NearestNeighbor&f=image",
+  "retrieved": "2026-12-27",
+  "bytes": 17174797,
+  "sha256": "e8b95edeed96350ed8f953f3db71104d6bcea3022b1298daf654b594d4ab34ea",
+  "file": "raster/usgs10m_lanai.tif",
+  "width": 2725,
+  "height": 2226,
+  "bbox3750": [
+   701361.2263253774,
+   2293589.0350888176,
+   728611.2263253774,
+   2315849.0350888176
+  ],
+  "cellSize": 10,
+  "serviceDescription": "",
+  "attribution": ""
+ },
+ "lsb": {
+  "name": "Land Study Bureau (LSB)",
+  "theme": "agriculture",
+  "role": "Land Study Bureau productivity ratings 1965-1972",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/3",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 106,
+  "bytes": 1307870,
+  "sha256": "def32c990d3f1fd0eec2b31c06a73fcecba7d6c226d27a26e1bc2f34ea59ff96",
+  "file": "vector/lsb.geojson",
+  "attribution": "Land Study Bureau; Hawaii Statewide GIS Program",
+  "description": "LSB - Land Study Bureau's Detailed Agricultural land productivity ratings for Kauai, Oahu, Maui, Molokai, Lanai and Hawaii. Source: Land Study Bureau's Detailed Land Classification, 1965-1972. Aerial Photos hand drafted onto paper overlays of the U.S.G.S., 1:24,000 topographic and orthophoto quads. Ratings were developed for both over-all productivity, and for specific crops. This layer represents only the over-all productivity ratings. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For more information, please refer to metadata at https://files.hawaii.gov/dbedt/op/gis/data/lsb.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "lesa": {
+  "name": "LESA",
+  "theme": "agriculture",
+  "role": "LESA important agricultural lands 1986",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/1",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 16,
+  "bytes": 95243,
+  "sha256": "43008d5a273c6db07dd4533bb3bcb7a192dd61a671b9413215926bc8529cf3c5",
+  "file": "vector/lesa.geojson",
+  "attribution": "Hawaii Statewide GIS Program; LESA Commission",
+  "description": "LESA (Land Evaluation and Site Assessment). Important Agricultural Lands as determined/delineated by the LESA Commission, 1986. Source: \"A Report on the State of Hawaii Land Evaluation and Site Assessment System\" by the State of Hawaii Land Evaluation and Site Assessment Commission, February 1986. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For additional information, please refer to complete metadata at https://files.hawaii.gov/dbedt/op/gis/data/lesa.pdf or contact Hawaii Statewide GIS Program, Office of Planning and Sustainable Development, State of Hawaii; PO Box 2359, Honolulu, Hi. 96804; (808) 587-2846; email: gis@hawaii.gov; Website: https://planning.hawaii.gov/gis."
+ },
+ "docs/metadata/alum.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/alum.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 44839,
+  "sha256": "820fcaa675cc73b9dacdb4fbf14232f1bb334e92f982ccc0fa06f29229849b87",
+  "file": "docs/metadata/alum.pdf"
+ },
+ "docs/metadata/aglanduse_2020.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/aglanduse_2020.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 520120,
+  "sha256": "73ecbddb0dd0997d0c0cffcf161394702feeee037287f0f90a6cab74a1948a87",
+  "file": "docs/metadata/aglanduse_2020.pdf"
+ },
+ "docs/metadata/coastline.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/coastline.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 107192,
+  "sha256": "193d984d8f9ac468b4eafbd7ed3cf29c9c6750e89edd5130fbdc1e26e3b92f76",
+  "file": "docs/metadata/coastline.pdf"
+ },
+ "docs/metadata/cntrs100.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/cntrs100.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 110765,
+  "sha256": "44ac15baa25856f0d11b8e67a5d829455af23d36e3646d14c7eb73d06cdd341e",
+  "file": "docs/metadata/cntrs100.pdf"
+ },
+ "docs/metadata/pineapple_historical.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/pineapple_historical.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 114122,
+  "sha256": "3fe17355180dcfb3152cb519648ceb39772afe886e4f2355a70157dd57f9ffb6",
+  "file": "docs/metadata/pineapple_historical.pdf"
+ },
+ "docs/metadata/veg.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/veg.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 99822,
+  "sha256": "8ffbe8a73c8ecc9141c36f303b923081496dccc6580dc3d360140369b660a67e",
+  "file": "docs/metadata/veg.pdf"
+ },
+ "docs/metadata/soils.pdf": {
+  "url": "https://files.hawaii.gov/dbedt/op/gis/data/soils.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 138655,
+  "sha256": "bf138eadcb951efeeaf72c8c76537ec829062ec34029c9e5a48c9afaefd45873",
+  "file": "docs/metadata/soils.pdf"
+ },
+ "docs/economy/medb_lanai.html": {
+  "url": "https://www.medb.org/maui-sectors/lanai/",
+  "retrieved": "2026-12-27",
+  "bytes": 165392,
+  "sha256": "ef318d59cbe3119910bcad944cb174578e8eb450a74350d4d934be2af73127ce",
+  "file": "docs/economy/medb_lanai.html"
+ },
+ "docs/economy/ceds_2022.pdf": {
+  "url": "https://www.medb.org/wp-content/uploads/Documents/CEDS_Report_2022_Maui_County_Final.pdf",
+  "retrieved": "2026-12-27",
+  "bytes": 1986074,
+  "sha256": "e12b05b35843737d37e3574c7e47ebbfabaee4a184b984a665b17b6a9ec3a870",
+  "file": "docs/economy/ceds_2022.pdf"
+ },
+ "docs/economy/Lanai-population.png": {
+  "url": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-population.png",
+  "retrieved": "2026-12-27",
+  "bytes": 29949,
+  "sha256": "77dc60040479bbc1683c6777b23cdc5e9ff7fe2ec3b491146eb1283e4f8a93e5",
+  "file": "docs/economy/Lanai-population.png"
+ },
+ "docs/economy/Lanai-employment-by-industry.png": {
+  "url": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-employment-by-industry.png",
+  "retrieved": "2026-12-27",
+  "bytes": 76763,
+  "sha256": "56d8a7bcadecb4bb5f6e9f1e7508c95dcd5bda4e3e9770ea8d1bd0ab76fdc90c",
+  "file": "docs/economy/Lanai-employment-by-industry.png"
+ },
+ "docs/economy/Lanai-annual-visitor-arrivals.png": {
+  "url": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-annual-visitor-arrivals.png",
+  "retrieved": "2026-12-27",
+  "bytes": 32855,
+  "sha256": "74d364c6c3b60cb5cc60a75ca0e96c47059ab2f5db6bae7903777408d227577e",
+  "file": "docs/economy/Lanai-annual-visitor-arrivals.png"
+ },
+ "docs/economy/Lanai-average-civilian-workforce.png": {
+  "url": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-average-civilian-workforce.png",
+  "retrieved": "2026-12-27",
+  "bytes": 49056,
+  "sha256": "89286962e62ff6af1ad5bcf97af95cbe93a4ed3ea2323586fa0ecea3dd6f5c5a",
+  "file": "docs/economy/Lanai-average-civilian-workforce.png"
+ },
+ "docs/economy/Lanai-home-sales.png": {
+  "url": "https://www.medb.org/wp-content/uploads/2025/01/Lanai-home-sales.png",
+  "retrieved": "2026-12-27",
+  "bytes": 52035,
+  "sha256": "78dc9ef08fb6db1f41a1e81df54254a5ae074398e4a94203f56535968704ea5b",
+  "file": "docs/economy/Lanai-home-sales.png"
+ },
+ "cah_landcover": {
+  "name": "Carbon Assessment of Hawaii Land Cover - Biome Unit (Zoom in to draw; Layer May Draw Slowly)",
+  "theme": "vegetation",
+  "role": "Carbon Assessment of Hawaii land cover (modelled/compiled, island-wide)",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/16",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 20758,
+  "bytes": 21060710,
+  "sha256": "ba3fef14c54814660581112f7529904d0ee56f33f84eb58c2ca62839ad22b925",
+  "file": "vector/cah_landcover.geojson",
+  "attribution": "Zhiliang Zhu (U.S. Geological Survey Land Carbon Program); U.S. Geological Survey's Pacific Island Ecosystems Research Center; U.S. Forest Service's Institute of Pacific Islands Forestry; University of Hawaii at Manoa, Department of Natural Resources & Environmental Management (NREM), College of Tropical Agriculture and Human Resources (CTAHR)",
+  "description": "The CAH Land Cover Map was produced to serve as a base map for estimating current and future carbon stocks for the main Hawaiian Islands as part of the U.S. Geological Survey's national carbon assessment. The CAH General Map units were used to calculate current carbon stocks and the CAH Biome units were used as a starting point for projecting future distribution of the major plant communities from which potential future carbon stocks were calculated. While there have been many maps produced that depict vegetation for the state of Hawai‘i only a few of these display land cover for all of the main Hawaiian Islands, and most of those that were created before the year 2000 have very generalized units or are somewhat inaccurate as a result of more recent land use changes or due to poor resolution (both spatial and spectral) in the imagery that was used to produce the map. Some of the more detailed and accurate maps include the Hawai‘i GAP Analysis (HI-GAP) Land Cover map (Gon et al. 2006), the NOAA C-CAP Land Cover map (NOAA National Ocean Service Coastal Services Center 2012), and the more recently released Hawai‘i LANDFIRE EVT Land Cover map (U.S. Geological Survey 2009). However, all"
+ },
+ "cah_habitat": {
+  "name": "Carbon Assessment of Hawaii - Habitat Status (Zoom in to draw; Layer may draw slowly)",
+  "theme": "vegetation",
+  "role": "Carbon Assessment of Hawaii habitat status",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/17",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 7004,
+  "bytes": 5690037,
+  "sha256": "4e1ad91a253e282518f022d06b8dcdc67cda1bc3880d17a76f0fcf34f108cd08",
+  "file": "vector/cah_habitat.geojson",
+  "attribution": "Zhiliang Zhu (U.S. Geological Survey Land Carbon Program); U.S. Geological Survey's Pacific Island Ecosystems Research Center; U.S. Forest Service's Institute of Pacific Islands Forestry; University of Hawaii at Manoa, Department of Natural Resources & Environmental Management (NREM), College of Tropical Agriculture and Human Resources (CTAHR)",
+  "description": "This layer depicts the status, or degree of disturbance, to plant communities on the main Hawaiian Islands. The CAH Land Cover Map was produced to serve as a base map for estimating current and future carbon stocks for the main Hawaiian Islands as part of the U.S. Geological Survey's national carbon assessment. Several layers were used to create this version (v 3.4). The original HabQual layer was developed by Jon Price and Jim Jacobi based on the mapped land cover units from the Hawaii GAP analysis program (Gon et al. 2006). This map was revised by combining data on land use and the “Bare” category from the NOAA C-CAP 2005 map (NOAA National Ocean Service Coastal Services Center 2012), and adding road corridors to the heavily disturbed category based on the Tiger Roads layer (United States Census Bureau 2014). Additionally, corrections were made to this version of the map by visually inspecting previously mapped units and comparing them to recent high-resolution imagery including WorldView 2 multi-spectral imagery and to very-high resolution RGB imagery obtained from Pictometry Online (Pictometery International 2014). Changes were made to the map using the program GRID Editor deve"
+ },
+ "lulc1976": {
+  "name": "Land Use / Land Cover (1976)",
+  "theme": "landuse",
+  "role": "USGS GIRAS land use / land cover 1976",
+  "url": "https://geodata.hawaii.gov/arcgis/rest/services/LandUseLandCover/MapServer/11",
+  "where": "1=1",
+  "envelope3750": [
+   701363,
+   2293595,
+   728610,
+   2315848
+  ],
+  "retrieved": "2026-12-27",
+  "features": 51,
+  "bytes": 357017,
+  "sha256": "f228a0aff1904b1f9e1f054aaec650eb334b56de37a1c1e03c22a6cf8fcf1a51",
+  "file": "vector/lulc1976.geojson",
+  "attribution": "Hawaii Statewide GIS Program",
+  "description": "Land Use Land Cover of main Hawaiian Islands as of 1976 Source: 1:100,000 1976 Digital GIRAS (Geographic Information Retrieval and Analysis) files. Land Use and Land Cover (LULC) data consists of historical land use and land cover classification data that was based primarily on the manual interpretation of 1970's and 1980's aerial photography. Secondary sources included land use maps and surveys. There are 21 possible categories of cover type. The spatial resolution for all LULC files will depend on the format and feature type. Files in GIRAS format will have a minimum polygon area of 10 acres (4 hectares) with a minimum width of 660 feet (200 meters) for manmade features. Non-urban or natural features have a minimum polygon area of 40 acres (16 hectares) with a minimum width of 1320 feet (400 meters). Files in CTG format will have a resolution of 30 meters. Note: May 2024 - Hawaii Statewide GIS Program staff removed extraneous fields that had been added as part of 2016 GIS database conversion and were no longer needed. For additional information, please refer to https://files.hawaii.gov/dbedt/op/gis/data/lulc.pdfor contact Hawaii Statewide GIS Program, Office of Planning and Susta"
+ },
+ "owner/community_plan": {
+  "title": "Lānaʻi Community Plan 2016 with Ordinance 4343, Bill 67 (2016) front matter and map book",
+  "suppliedAs": "owner's Drive Transfer folder, LanaiCP_Bill4Ordinance_202508191929081650.pdf",
+  "file": "docs/community-plan/LanaiCP_Bill4Ordinance_202508191929081650.pdf",
+  "bytes": 17787393,
+  "sha256": "6626c5fae723958fda38c4e3dd70178ab6506d65c4ed985d31a9bf34db2d334e",
+  "retrieved": "2026-12-27"
+ },
+ "nrcs/ssurgo_hi": {
+  "title": "NRCS SSURGO, Hawaii SQLite GeoPackage",
+  "url": "https://nrcs.app.box.com/index.php?rm=box_download_shared_file&vanity_name=soils&file_id=f_2517014764730",
+  "page": "https://nrcs.app.box.com/v/soils/file/2517014764730",
+  "file": "soil/ssurgo_hi/archive/SQLite_SSURGO_HI.7z",
+  "bytes": 45226569,
+  "sha256": "304568799f0149e675d809e6a091a5c031ee952957e4fbe1189819fb874948d1",
+  "retrieved": "2026-12-27",
+  "published": "2026-10-01 (archive _ReadMe.txt)",
+  "surveyArea": "HI970 version 21, established 09/11/2026 17:06:14",
+  "scale": "1:24000"
+ }
+}

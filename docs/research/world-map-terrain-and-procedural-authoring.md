@@ -2,9 +2,7 @@
 
 ## Status
 
-Current planning context; non-authoritative.
-
-This is likely to become important when the paused product roadmap resumes.
+Historical authoring context with the spatial/terrain direction updated by [metric scene and authored terrain patches](metric-scene-and-terrain-2026-12-19.md) (2026-12-20). Non-authoritative. The new note supersedes the earlier sprite/tile-first terrain assumption and the proposed roadmap dependency on M049; semantic authoring, deterministic generation and structural inspection principles below remain relevant.
 
 ## Question
 
@@ -196,7 +194,7 @@ World/map authoring should consume approved presentation content through the can
 
 Do not let map files bind arbitrarily to raw asset-home paths or workbench-session state.
 
-M049's promoted-content consumption/rebuild closure is therefore an important technical predecessor for serious audiovisual map integration.
+M049 was previously considered a technical predecessor for audiovisual map integration. Reassess it under the new asset bench integration direction; it is not an approved prerequisite. Terrain uses general metric elevation with constrained/derived bench-produced terrain patches and ordinary flat material regions. Geographic heightfield constraints may drive selection during authoring, but resolved patch surfaces define physical ground. Use shared sprite composition rather than a dedicated geometry renderer. Vegetation is a separate simulation concern, not baked terrain relief; use discrete material boundaries rather than a combinatorial autotile system.
 
 ## Likely future planning split
 
@@ -233,6 +231,6 @@ Treat as historical examples rather than commitments:
 
 ## Freshness
 
-Reconstructed through 2026-12-10.
+Reconstructed through 2026-12-10; forward terrain direction reconciled 2026-12-20.
 
 Revalidate before planning the next terrain/world-generation feature milestone.

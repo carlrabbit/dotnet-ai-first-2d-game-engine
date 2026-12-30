@@ -1,0 +1,330 @@
+{
+ "scene": "settlement",
+ "region": "gardens",
+ "inputs": {
+  "atlas": "90d390dd4a36698f27666b82dd254ff7806e19043ac9ced9cfc8d07477f715f1",
+  "assets": {
+   "road_ns": "9e3cdb4e8269e513aa7675ab047d1e866a9f5aae942c1c248ee18c70a760fa9d",
+   "ground_grass_400": "84ebe96eb90d54f882e44ed1ae828173c94454f889ab01ca89033ad202246115",
+   "walk_ns": "a5dd0803b7752ce22bde25f9440e49a989070ad7838953b5e378b8d53ed0fa91",
+   "ground_grass_b": "00e15d51239ef80ee3b3adf8c6eb995e7946e736d5e433331bf529085eabe41f",
+   "ground_grass_d": "d3da7a5737f110a25e6ce0b5f4423388a4c68f5265010862aa2fba126804f114",
+   "pad_400": "095ab5c3866019f87e6a9d73a567322b1220f4054377504dd3a5ea5fa565ead9",
+   "ground_grass_a": "9c55f38ef129b259f945a2c0c0a43bf63ed73ba4aef9c94582c61d1ee08ec43a",
+   "terrace_400": "b8fd487e0d05b352152ff4ede60d19a1cbe730f109c55b4cb40fc0f6850ee38e",
+   "stair_paved_100": "f4dc2b91f10faa5d062438695497ef6da92bea37442b25122a7d8f126450521a",
+   "wall_straight": "93bc0c45f143c2168815bdb55024db6b129e4184b8a28f4677993e6674554368",
+   "shrub_dry_b": "7985e51e0ce812a3c8fe2b1ce7cb174f826873c470fc008faa505314011a240d",
+   "tree_shade": "7865f59390f34c8e37a7992d49a08e2539482c2a4bf9c6f08bdc002cf92fa5b7",
+   "shrub_dry_a": "1f4e886a5502e41b3a5aa0389136ac922d2e2f983a6f47b03389fbd5b2a5ae49",
+   "grass_dry_b": "4d2e276cbb294961144f06221cc2156740e2e71fda74908952b7bdfb4d65396e",
+   "grass_dry_a": "1fd6dc7c887df9d1165ca23ea4d5bc08b0ecb78b7156103e91df3d10f8b5a0bd"
+  }
+ },
+ "placements": [
+  {
+   "id": "gardens/shrub-00",
+   "asset": "shrub_dry_b",
+   "u": 75.5,
+   "n": 27.5,
+   "y": 0,
+   "base": "bb47f2a927ec924d"
+  },
+  {
+   "id": "gardens/shrub-01",
+   "asset": "shrub_dry_a",
+   "u": 75.5,
+   "n": 36.5,
+   "y": 0,
+   "base": "77fafd3551f4c8a9"
+  },
+  {
+   "id": "gardens/shrub-02",
+   "asset": "shrub_dry_b",
+   "u": 89,
+   "n": 19,
+   "y": 0,
+   "base": "ce1e9752462a10dc"
+  },
+  {
+   "id": "gardens/shrub-03",
+   "asset": "shrub_dry_a",
+   "u": 67,
+   "n": 25.5,
+   "y": 0,
+   "base": "28c66890525860fc"
+  },
+  {
+   "id": "gardens/shrub-04",
+   "asset": "shrub_dry_b",
+   "u": 81,
+   "n": 36,
+   "y": 0,
+   "base": "85f1a3c15d03e79b"
+  },
+  {
+   "id": "gardens/shrub-05",
+   "asset": "shrub_dry_a",
+   "u": 65,
+   "n": 18.5,
+   "y": 0,
+   "base": "c35948b31def39a6"
+  },
+  {
+   "id": "gardens/shrub-06",
+   "asset": "shrub_dry_b",
+   "u": 78,
+   "n": 19,
+   "y": 0,
+   "base": "69634ae6dc40f547"
+  },
+  {
+   "id": "gardens/shrub-07",
+   "asset": "shrub_dry_a",
+   "u": 88.5,
+   "n": 37.5,
+   "y": 0,
+   "base": "f9e8944c72ed512e"
+  },
+  {
+   "id": "gardens/tuft-00",
+   "asset": "grass_dry_b",
+   "u": 81.5,
+   "n": 25,
+   "y": 0,
+   "base": "8c6b9443434e9c78"
+  },
+  {
+   "id": "gardens/tuft-01",
+   "asset": "grass_dry_a",
+   "u": 84.5,
+   "n": 25.5,
+   "y": 0,
+   "base": "04ba39dfa62347f3"
+  },
+  {
+   "id": "gardens/tuft-02",
+   "asset": "grass_dry_b",
+   "u": 66.5,
+   "n": 37.5,
+   "y": 0,
+   "base": "664c9deb4924f891"
+  },
+  {
+   "id": "gardens/tuft-03",
+   "asset": "grass_dry_a",
+   "u": 80.5,
+   "n": 18.5,
+   "y": 0,
+   "base": "cadc4dd86127670e"
+  },
+  {
+   "id": "gardens/tuft-04",
+   "asset": "grass_dry_b",
+   "u": 66.5,
+   "n": 18.5,
+   "y": 0,
+   "base": "1b9ff0c01a2cfda6"
+  },
+  {
+   "id": "gardens/tuft-05",
+   "asset": "grass_dry_a",
+   "u": 73,
+   "n": 23.5,
+   "y": 0,
+   "base": "5eefb75102a82098"
+  },
+  {
+   "id": "gardens/tuft-06",
+   "asset": "grass_dry_b",
+   "u": 77.5,
+   "n": 27.5,
+   "y": 0,
+   "base": "88f9f7532f5b899b"
+  },
+  {
+   "id": "gardens/tuft-07",
+   "asset": "grass_dry_a",
+   "u": 67,
+   "n": 34.5,
+   "y": 0,
+   "base": "b3e5d7a7e1736def"
+  },
+  {
+   "id": "gardens/tuft-08",
+   "asset": "grass_dry_b",
+   "u": 63.5,
+   "n": 22,
+   "y": 0,
+   "base": "a26d308783275866"
+  },
+  {
+   "id": "gardens/tuft-09",
+   "asset": "grass_dry_a",
+   "u": 88.5,
+   "n": 23.5,
+   "y": 0,
+   "base": "37299d9faa1523f6"
+  },
+  {
+   "id": "gardens/tuft-10",
+   "asset": "grass_dry_b",
+   "u": 78,
+   "n": 31.5,
+   "y": 0,
+   "base": "a7f05401741f7ebb"
+  },
+  {
+   "id": "gardens/tuft-11",
+   "asset": "grass_dry_a",
+   "u": 64.5,
+   "n": 25,
+   "y": 0,
+   "base": "b3e505dfab82ca10"
+  },
+  {
+   "id": "gardens/tuft-12",
+   "asset": "grass_dry_b",
+   "u": 89.5,
+   "n": 28.5,
+   "y": 0,
+   "base": "d60c382ecc154fc9"
+  },
+  {
+   "id": "gardens/tuft-13",
+   "asset": "grass_dry_a",
+   "u": 86,
+   "n": 37.5,
+   "y": 0,
+   "base": "784e57997de2ba8a"
+  },
+  {
+   "id": "gardens/tuft-14",
+   "asset": "grass_dry_b",
+   "u": 88,
+   "n": 35,
+   "y": 0,
+   "base": "c480c478e736e997"
+  },
+  {
+   "id": "gardens/tuft-15",
+   "asset": "grass_dry_a",
+   "u": 84,
+   "n": 18.5,
+   "y": 0,
+   "base": "1ef842fdeb8216d0"
+  },
+  {
+   "id": "gardens/tuft-16",
+   "asset": "grass_dry_b",
+   "u": 79,
+   "n": 29,
+   "y": 0,
+   "base": "f83bae2823975e1f"
+  },
+  {
+   "id": "gardens/tuft-17",
+   "asset": "grass_dry_a",
+   "u": 65,
+   "n": 29,
+   "y": 0,
+   "base": "35c1ad8463ee51a1"
+  },
+  {
+   "id": "gardens/tuft-18",
+   "asset": "grass_dry_b",
+   "u": 87,
+   "n": 25.5,
+   "y": 0,
+   "base": "ce5072461c92d87d"
+  },
+  {
+   "id": "gardens/tuft-19",
+   "asset": "grass_dry_a",
+   "u": 79.5,
+   "n": 36.5,
+   "y": 0,
+   "base": "f2fc7c8dff53e089"
+  },
+  {
+   "id": "gardens/tuft-20",
+   "asset": "grass_dry_b",
+   "u": 73,
+   "n": 19,
+   "y": 0,
+   "base": "314cb4bb8b315990"
+  },
+  {
+   "id": "gardens/tuft-21",
+   "asset": "grass_dry_a",
+   "u": 67.5,
+   "n": 31.5,
+   "y": 0,
+   "base": "470c710813ae8064"
+  },
+  {
+   "id": "gardens/tuft-22",
+   "asset": "grass_dry_b",
+   "u": 89.5,
+   "n": 25.5,
+   "y": 0,
+   "base": "5b23259a53962f9b"
+  },
+  {
+   "id": "gardens/tuft-23",
+   "asset": "grass_dry_a",
+   "u": 69,
+   "n": 26.5,
+   "y": 0,
+   "base": "1df672fa3e530dc8"
+  },
+  {
+   "id": "gardens/tuft-24",
+   "asset": "grass_dry_b",
+   "u": 68,
+   "n": 20,
+   "y": 0,
+   "base": "b813c68e81e9ff28"
+  },
+  {
+   "id": "gardens/tuft-25",
+   "asset": "grass_dry_a",
+   "u": 86,
+   "n": 33,
+   "y": 0,
+   "base": "27c3b1b5691f3c4d"
+  },
+  {
+   "id": "gardens/tuft-26",
+   "asset": "grass_dry_b",
+   "u": 73.5,
+   "n": 26,
+   "y": 0,
+   "base": "f19acebecd2ff7fd"
+  },
+  {
+   "id": "gardens/tuft-27",
+   "asset": "grass_dry_a",
+   "u": 72.5,
+   "n": 32,
+   "y": 0,
+   "base": "e3e9ffb4edfccd94"
+  },
+  {
+   "id": "gardens/tuft-28",
+   "asset": "grass_dry_b",
+   "u": 86.5,
+   "n": 30,
+   "y": 0,
+   "base": "a8ac05a781499d9c"
+  },
+  {
+   "id": "gardens/tuft-29",
+   "asset": "grass_dry_a",
+   "u": 63,
+   "n": 31.5,
+   "y": 0,
+   "base": "becc5445575458d1"
+  }
+ ]
+}

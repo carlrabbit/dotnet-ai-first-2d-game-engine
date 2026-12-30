@@ -12,6 +12,40 @@ M029 adds persistent provider-side workbench sessions, explicit text-stream and 
 
 This document indexes planned and completed implementation milestones.
 
+## Greenfield milestones
+
+| ID | Document | State |
+|---|---|---|
+| M054 | [Extended-2D Multimedia Foundation](milestones/MILESTONE-054-extended-2d-multimedia-foundation.md) | Complete |
+| M055 | [Appearance and Animation Composition](milestones/MILESTONE-055-appearance-animation-composition.md) | Complete |
+| M056 | [Simulation Core: State Authority, Mutation and Execution Coordination](milestones/MILESTONE-056-simulation-core-state-and-execution.md) | Complete |
+| M057 | [Transparent Sprite and Effect Rendering](milestones/MILESTONE-057-transparent-sprite-effects.md) | Complete |
+| M058 | [Semantic time and temporal execution](milestones/MILESTONE-058-semantic-time-and-temporal-execution.md) | Complete |
+| M059 | [Physical Scene Foundation](milestones/MILESTONE-059-physical-scene-foundation.md) | Complete |
+| M060 | [Capability composition](milestones/MILESTONE-060-capability-composition.md) | Complete |
+| M061 | [Activity execution](milestones/MILESTONE-061-activity-execution.md) | Complete |
+| M062 | [Terrain runtime consumption and planar world semantics](milestones/MILESTONE-062-terrain-runtime-consumption.md) | Complete |
+| M063 | [Geography Bench](milestones/MILESTONE-063-geography-bench.md) | Ready |
+| M064 | [Navigation and movement](milestones/MILESTONE-064-navigation-and-movement.md) | Complete |
+| M065 | [Needs and motivational state](milestones/MILESTONE-065-needs.md) | Complete |
+| M066 | [Generic sparse relationship storage](milestones/MILESTONE-066-relationship-storage.md) | Complete |
+| M067 | [Knowledge and perception](milestones/MILESTONE-067-knowledge-and-perception.md) | Complete |
+
+| M068 | [Items, resources and inventory](milestones/MILESTONE-068-items-resources-inventory.md) | Complete |
+
+## Planned open milestones
+
+| ID | Topic | State |
+|---|---|---|
+| M069 | [Game-authored reservations and coordination](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Planned — technical proposal, not ready |
+| M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Complete |
+| M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
+| M072 | [Dynamic navigation, destination regions and crowd movement](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Planned — technical investigation pending, not ready |
+
+M069: Reservations coordinate cooperating decision-makers; they do not constrain authoritative domain mutations or guarantee feasibility. Game-authored acquisition, release, invalidation, suspension and expiration policies reuse existing typed relationships, atomic operations, activity Holding and semantic scheduling. Current scope: exclusive subjects and currently available quantities/capacity; no future capacity booking or interpersonal participation reservations. Competitive races remain valid. Demonstrate and characterize game-authored coordination, including atomic multi-claim acquisition, lifecycle, ordinary world changes and allocation/storage costs. No dedicated reservation subsystem; justify any missing primitive by concrete evidence. M070 leads implementation and establishes the unreserved baseline; M069 extends its scenarios with coordination. M070 is complete through A2; M069 remains planned, not ready. M071 remains orthogonal.
+
+M072 extends M064 and revisits the M070 settlement with actor collision enabled. Collision-disabled M070 evidence isolates decision-making; it does not qualify autonomous crowd movement. M072 covers destination regions, dynamic avoidance/recovery, congestion-aware routing and estimates, and activity/plan integration. M069 coordination remains independent.
+
 ## Current milestone documents
 
 | Milestone | Document | Status | Notes |

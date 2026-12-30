@@ -1,0 +1,370 @@
+[
+ {
+  "id": "A",
+  "name": "Hulopoʻe – Mānele coast",
+  "at": "19350,4750",
+  "radius": 600,
+  "kind": "coastal transition",
+  "measured": {
+   "local_m": [
+    19350,
+    4750
+   ],
+   "radius_m": 600,
+   "land_km2": 0.758,
+   "elevation_m": [
+    1,
+    51
+   ],
+   "elevation": "0-50 m 100%, 50-200 m 0%",
+   "slope": "3-8° (gentle) 56%, 0-3° (flat) 29%, 8-15° (rolling) 12%, 15-30° (steep) 3%",
+   "moisture": "Arid 98%, not mapped by this source 2%",
+   "geology": "Sand and gravel 35%, Cinder and spatter 30%, Lava flows 25%, Fossiliferous breccia 9%",
+   "slud": "Urban 98%, Conservation 2%, not mapped by this source 0%",
+   "alum1980": "not recorded as pineapple 100%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "not mapped by this source 99%, E 1%",
+   "alish": "not mapped by this source 100%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 100%",
+   "cah_general": "Alien Dry Forest 51%, Developed 26%, Bare Ground 13%, Alien Dry Grassland 9%",
+   "cah_biome": "Dry Forest 51%, Developed 26%, Not Vegetated 13%, Dry Grassland 9%",
+   "cah_habitat": "Heavily Disturbed 53%, Native / Alien Mix 38%, Bare or <5% Vegetation 6%, not mapped by this source 3%",
+   "lulc1976": "Evergreen forest land 58%, Shrub and brush rangeland 36%, not mapped by this source 6%",
+   "soil_texture": "Very or extremely stony 80%, Sand or sandy loam 17%, Silty clay 3%, outside soil survey 0%",
+   "soil_capability": "7 unsuited; grazing and similar 98%, 8 no commercial plant production 2%, outside soil survey 0%",
+   "nearestRoad": {
+    "m": 52.096412524733125,
+    "label": "HULOPOE BEACH PARK ACCESS ROAD"
+   },
+   "nearestStream": {
+    "m": 257.4231926418768,
+    "label": "Hulopoe"
+   }
+  }
+ },
+ {
+  "id": "B",
+  "name": "Kaumālapaʻu harbor and cliffs",
+  "at": "Kaumalapau Harbor",
+  "radius": 500,
+  "kind": "working coast / cliff",
+  "measured": {
+   "local_m": [
+    9117,
+    9670
+   ],
+   "radius_m": 500,
+   "land_km2": 0.363,
+   "elevation_m": [
+    0,
+    90
+   ],
+   "elevation": "0-50 m 66%, 50-200 m 34%",
+   "slope": "8-15° (rolling) 42%, 15-30° (steep) 40%, 3-8° (gentle) 15%, >30° (cliff) 3%",
+   "moisture": "Arid 96%, not mapped by this source 4%",
+   "geology": "Lava flows 94%, Fossiliferous breccia 5%, not mapped by this source 1%",
+   "slud": "Urban 61%, Rural 23%, Conservation 17%, not mapped by this source 0%",
+   "alum1980": "not recorded as pineapple 100%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "not mapped by this source 61%, E 39%",
+   "alish": "not mapped by this source 100%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 89%, Game management area 11%",
+   "cah_general": "Alien Dry Forest 55%, Bare Ground 17%, Developed 17%, Alien Dry Shrub 6%",
+   "cah_biome": "Dry Forest 55%, Not Vegetated 17%, Developed 17%, Dry Shrubland 6%",
+   "cah_habitat": "Native / Alien Mix 79%, Heavily Disturbed 11%, not mapped by this source 8%, Bare or <5% Vegetation 2%",
+   "lulc1976": "Shrub and brush rangeland 75%, Commercial and services 13%, Residential 8%, not mapped by this source 4%",
+   "soil_texture": "Very or extremely stony 75%, Silty clay 23%, outside soil survey 2%",
+   "soil_capability": "7 unsuited; grazing and similar 98%, outside soil survey 2%",
+   "nearestRoad": {
+    "m": 204.96314537781095,
+    "label": "KAUMALAPAU HARBOR ACCESS ROAD"
+   },
+   "nearestStream": {
+    "m": 182.2470663120418,
+    "label": "Kaumalapau Gl"
+   }
+  }
+ },
+ {
+  "id": "C",
+  "name": "Lōpā – east shore",
+  "at": "Loko Lōpā",
+  "radius": 600,
+  "kind": "low windward shore, fishpond",
+  "measured": {
+   "local_m": [
+    27981,
+    11650
+   ],
+   "radius_m": 600,
+   "land_km2": 0.584,
+   "elevation_m": [
+    1,
+    72
+   ],
+   "elevation": "0-50 m 88%, 50-200 m 12%",
+   "slope": "8-15° (rolling) 46%, 3-8° (gentle) 35%, 0-3° (flat) 17%, 15-30° (steep) 2%",
+   "moisture": "Arid 100%",
+   "geology": "Lava flows 79%, Sand and gravel 19%, not mapped by this source 2%",
+   "slud": "Urban 72%, Agricultural 18%, Rural 7%, Conservation 2%",
+   "alum1980": "not recorded as pineapple 100%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "not mapped by this source 74%, D 23%, E 3%",
+   "alish": "not mapped by this source 81%, Other 19%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 100%",
+   "cah_general": "Alien Dry Forest 76%, Alien Dry Shrub 15%, Developed 4%, Bare Ground 2%",
+   "cah_biome": "Dry Forest 76%, Dry Shrubland 15%, Developed 4%, Not Vegetated 2%",
+   "cah_habitat": "Native / Alien Mix 92%, Heavily Disturbed 5%, Bare or <5% Vegetation 3%",
+   "lulc1976": "Evergreen forest land 51%, Mixed rangeland 49%, not mapped by this source 0%",
+   "soil_texture": "Very or extremely stony 74%, Sand or sandy loam 18%, Clay loam 8%, Silty clay 1%",
+   "soil_capability": "7 unsuited; grazing and similar 92%, 4 very severe limitations 8%, outside soil survey 0%",
+   "nearestRoad": {
+    "m": 103.2414175424622,
+    "label": "KEOMUKU BEACH TRAIL (4WD)"
+   },
+   "nearestStream": {
+    "m": 111.92232528995547,
+    "label": ""
+   }
+  }
+ },
+ {
+  "id": "D",
+  "name": "Maunalei Gulch mouth, north shore",
+  "at": "Maunalei Gulch",
+  "radius": 600,
+  "kind": "alluvial coast at a gulch mouth",
+  "measured": {
+   "local_m": [
+    20032,
+    22727
+   ],
+   "radius_m": 600,
+   "land_km2": 0.919,
+   "elevation_m": [
+    1,
+    57
+   ],
+   "elevation": "0-50 m 96%, 50-200 m 4%",
+   "slope": "0-3° (flat) 48%, 3-8° (gentle) 37%, 8-15° (rolling) 10%, 15-30° (steep) 5%",
+   "moisture": "Arid 100%, not mapped by this source 0%",
+   "geology": "Sand and gravel 64%, Lava flows 32%, Consolidated sand 4%, not mapped by this source 0%",
+   "slud": "Agricultural 61%, Rural 37%, Conservation 2%",
+   "alum1980": "not recorded as pineapple 100%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "E 100%",
+   "alish": "not mapped by this source 67%, Other 33%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 67%, Game management area 33%",
+   "cah_general": "Alien Dry Forest 83%, Developed 8%, Alien Dry Shrub 3%, Alien Dry Grassland 3%",
+   "cah_biome": "Dry Forest 83%, Developed 8%, Dry Shrubland 3%, Dry Grassland 3%",
+   "cah_habitat": "Native / Alien Mix 91%, Heavily Disturbed 7%, Bare or <5% Vegetation 2%, not mapped by this source 0%",
+   "lulc1976": "Evergreen forest land 99%, not mapped by this source 1%",
+   "soil_texture": "Silty clay 37%, Very or extremely stony 30%, Sand or sandy loam 30%, Bedrock 3%",
+   "soil_capability": "7 unsuited; grazing and similar 65%, 4 very severe limitations 32%, 8 no commercial plant production 3%, outside soil survey 0%",
+   "nearestRoad": {
+    "m": 13.744961650204388,
+    "label": "KEOMUKU HIGHWAY"
+   },
+   "nearestStream": {
+    "m": 118.36661844738234,
+    "label": "Maunalei Gl"
+   }
+  }
+ },
+ {
+  "id": "E",
+  "name": "Dry slope by Hii Flats trail",
+  "at": "18876,12244",
+  "radius": 300,
+  "kind": "rocky hillside near a road",
+  "measured": {
+   "local_m": [
+    18876,
+    12244
+   ],
+   "radius_m": 300,
+   "land_km2": 0.282,
+   "elevation_m": [
+    420,
+    573
+   ],
+   "elevation": "400-600 m 100%",
+   "slope": "15-30° (steep) 58%, >30° (cliff) 20%, 8-15° (rolling) 14%, 3-8° (gentle) 7%",
+   "moisture": "Moderately Dry 100%",
+   "geology": "Lava flows 99%, Sand and gravel 1%",
+   "slud": "Agricultural 100%",
+   "alum1980": "not recorded as pineapple 98%, Pineapple 2%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "E 77%, D 22%, C 1%",
+   "alish": "not mapped by this source 81%, Unique 19%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 100%",
+   "cah_general": "Alien Dry Shrub 70%, Alien Dry Grassland 19%, Developed 6%, Alien Dry Forest 5%",
+   "cah_biome": "Dry Shrubland 70%, Dry Grassland 19%, Developed 6%, Dry Forest 5%",
+   "cah_habitat": "Native / Alien Mix 96%, Heavily Disturbed 4%",
+   "lulc1976": "Shrub and brush rangeland 82%, Cropland and pasture 16%, Evergreen forest land 2%",
+   "soil_texture": "Silty clay 95%, Silty clay loam 5%",
+   "soil_capability": "7 unsuited; grazing and similar 93%, 8 no commercial plant production 5%, 3 severe limitations 2%, 4 very severe limitations 1%",
+   "nearestRoad": {
+    "m": 292.017244879973,
+    "label": "HII FLATS TRAIL (4WD)"
+   },
+   "nearestStream": {
+    "m": 93.573413240297,
+    "label": "Kapohaku Gl"
+   }
+  }
+ },
+ {
+  "id": "F",
+  "name": "Kōʻele – north edge of Lānaʻi City",
+  "at": "16550,15100",
+  "radius": 600,
+  "kind": "settlement preparation",
+  "measured": {
+   "local_m": [
+    16550,
+    15100
+   ],
+   "radius_m": 600,
+   "land_km2": 1.131,
+   "elevation_m": [
+    494,
+    555
+   ],
+   "elevation": "400-600 m 100%",
+   "slope": "3-8° (gentle) 49%, 0-3° (flat) 44%, 8-15° (rolling) 6%, 15-30° (steep) 1%",
+   "moisture": "Moderately Dry 100%",
+   "geology": "Lava flows 73%, Sand and gravel 27%",
+   "slud": "Urban 70%, Rural 20%, Agricultural 10%",
+   "alum1980": "not recorded as pineapple 78%, Pineapple 22%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 81%, Pineapple 1937 19%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "not mapped by this source 64%, C 22%, D 14%, E 0%",
+   "alish": "Unique 52%, not mapped by this source 48%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 100%",
+   "cah_general": "Developed 53%, Alien Dry Grassland 24%, Alien Dry Forest 17%, Alien Dry Shrub 5%",
+   "cah_biome": "Developed 53%, Dry Grassland 24%, Dry Forest 17%, Dry Shrubland 5%",
+   "cah_habitat": "Heavily Disturbed 86%, Native / Alien Mix 13%, Bare or <5% Vegetation 1%, Native Dominated 0%",
+   "lulc1976": "Other urban or built-up 39%, Cropland and pasture 30%, Residential 20%, Other agricultural land 6%",
+   "soil_texture": "Silty clay 50%, Clay 44%, Silty clay loam 6%",
+   "soil_capability": "3 severe limitations 96%, 6 generally unsuited to cultivation 4%",
+   "nearestRoad": {
+    "m": 134.11052787843195,
+    "label": "KEOMUKU HIGHWAY"
+   },
+   "nearestStream": {
+    "m": 61.226771055429374,
+    "label": "Paliamano Gl"
+   }
+  }
+ },
+ {
+  "id": "G",
+  "name": "Pālāwai Basin",
+  "at": "Pālāwai Basin",
+  "radius": 900,
+  "kind": "former plantation fields",
+  "measured": {
+   "local_m": [
+    16803,
+    9998
+   ],
+   "radius_m": 900,
+   "land_km2": 2.546,
+   "elevation_m": [
+    334,
+    359
+   ],
+   "elevation": "200-400 m 100%",
+   "slope": "0-3° (flat) 94%, 3-8° (gentle) 6%",
+   "moisture": "Very Dry 100%",
+   "geology": "Sand and gravel 92%, Lava flows 8%",
+   "slud": "Agricultural 100%",
+   "alum1980": "Pineapple 100%",
+   "pineapple1937": "Pineapple 1937 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "D 74%, C 18%, not mapped by this source 9%",
+   "alish": "Unique 100%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "no reserve recorded 100%",
+   "cah_general": "Alien Dry Grassland 89%, Alien Dry Forest 6%, Developed 5%, Alien Dry Shrub 0%",
+   "cah_biome": "Dry Grassland 89%, Dry Forest 6%, Developed 5%, Dry Shrubland 0%",
+   "cah_habitat": "Heavily Disturbed 100%",
+   "lulc1976": "Cropland and pasture 100%",
+   "soil_texture": "Clay 53%, Silty clay loam 47%",
+   "soil_capability": "3 severe limitations 53%, 4 very severe limitations 47%",
+   "nearestRoad": {
+    "m": 1205.5251760521528,
+    "label": "MANELE ROAD"
+   },
+   "nearestStream": {
+    "m": 481.22612041544045,
+    "label": "Kalulu"
+   }
+  }
+ },
+ {
+  "id": "H",
+  "name": "Kānepuʻu uplands",
+  "at": "Kānepuʻu",
+  "radius": 600,
+  "kind": "dry upland / preserve",
+  "measured": {
+   "local_m": [
+    9942,
+    19084
+   ],
+   "radius_m": 600,
+   "land_km2": 1.131,
+   "elevation_m": [
+    509,
+    542
+   ],
+   "elevation": "400-600 m 100%",
+   "slope": "0-3° (flat) 77%, 3-8° (gentle) 22%, 8-15° (rolling) 1%",
+   "moisture": "Very Dry 99%, Moderately Dry 1%",
+   "geology": "Lava flows 100%",
+   "slud": "Conservation 100%",
+   "alum1980": "not recorded as pineapple 100%",
+   "pineapple1937": "not recorded as pineapple (layer QA incomplete) 100%",
+   "ag2015": "no commercial crop recorded 100%",
+   "ag2020": "no commercial crop recorded 100%",
+   "lsb": "D 57%, E 43%",
+   "alish": "not mapped by this source 62%, Other 38%",
+   "vegetation": "not surveyed (unknown) 100%",
+   "reserves": "Game management area 83%, TNC preserve 17%",
+   "cah_general": "Alien Dry Shrub 46%, Alien Dry Forest 38%, Bare Ground 9%, Developed 5%",
+   "cah_biome": "Dry Shrubland 46%, Dry Forest 38%, Not Vegetated 9%, Developed 5%",
+   "cah_habitat": "Native / Alien Mix 48%, Bare or <5% Vegetation 48%, Heavily Disturbed 3%, Native Dominated 1%",
+   "lulc1976": "Shrub and brush rangeland 60%, Herbaceous rangeland 35%, Evergreen forest land 4%",
+   "soil_texture": "Silty clay 100%",
+   "soil_capability": "7 unsuited; grazing and similar 53%, 3 severe limitations 47%",
+   "nearestRoad": {
+    "m": 469.8118358225628,
+    "label": "POLIHUA ROAD (4WD)"
+   },
+   "nearestStream": {
+    "m": 580.5574721305265,
+    "label": ""
+   }
+  }
+ }
+]

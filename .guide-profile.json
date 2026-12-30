@@ -25,7 +25,11 @@
       "version": "1.3.0",
       "scopes": [
         {
-          "kind": "repository"
+          "kind": "component",
+          "ids": [
+            "legacy-artifact-runtime",
+            "greenfield-artifact-tooling"
+          ]
         }
       ]
     },
@@ -36,7 +40,8 @@
         {
           "kind": "component",
           "ids": [
-            "engine-libraries"
+            "engine-libraries",
+            "greenfield-engine-libraries"
           ]
         }
       ]
@@ -67,7 +72,7 @@
     "humanReview": "milestone-scoped"
   },
   "engineeringCommands": {
-    "canonicalInterface": "eng",
+    "canonicalInterface": "scope-specific: direct dotnet for greenfield; eng for legacy",
     "implementation": "repository-specific",
     "supportedLaunchers": [
       "bash",
@@ -104,9 +109,9 @@
       "1.3.0"
     ],
     "humanReviewModel": "milestone-scoped-completion-gate",
-    "validationExecutionModel": "direct-or-resumable-sharded",
-    "engineeringCommandModel": "thin-launchers-over-tested-dotnet-host",
-    "consumerValidationModel": "representative-current-artifact-through-consumer-entrypoint-when-distribution-changes"
+    "validationExecutionModel": "focused-direct-greenfield; existing-legacy-contracts-retained",
+    "engineeringCommandModel": "direct-dotnet-greenfield; legacy-thin-launchers-retained",
+    "consumerValidationModel": "release-qualification-of-supported-distribution; earlier-when-material"
   },
   "ordinaryImplementationAgents": {
     "mustRead": false,
@@ -121,6 +126,7 @@
     "Project truth remains in README.md, AGENTS.md, docs/, eng/, source, tests, authored project data, and completed repository-local review records.",
     "Human review is owned by one milestone, gates only that milestone, and becomes immutable historical evidence when completed.",
     "Completed milestones and reviews remain historical evidence and are not reopened for guide adoption.",
-    "Pinned local snapshot governs planning; project implementation authority remains in milestone and referenced operative documents. Existing suite receipts establish success only for the suites that require them."
+    "Pinned local snapshot governs planning; project implementation authority remains in milestone and referenced operative documents. Existing suite receipts establish success only for the suites that require them.",
+    "Semantic scopes and operative engineering policy are defined in docs/ENGINEERING.md and docs/greenfield/engineering.md. Capability-provider remains appropriate for the source-integrated engine; revisit when actual game products mature. No new public distribution or compatibility surface is implied."
   ]
 }

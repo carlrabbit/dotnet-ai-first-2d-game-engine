@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Small reference compositions, not game subsystems, and their discovery command. Headless. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine.Gameplay/Engine.Gameplay.csproj" />
+    <ProjectReference Include="../Engine.Navigation/Engine.Navigation.csproj" />
+    <ProjectReference Include="../Engine.Planning/Engine.Planning.csproj" />
+    <ProjectReference Include="../Engine.Search/Engine.Search.csproj" />
+  </ItemGroup>
+</Project>

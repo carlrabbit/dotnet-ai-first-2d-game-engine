@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Authoritative plans and their commitment to activities. Nothing lower references it. -->
+  <ItemGroup>
+    <ProjectReference Include="../Engine.Search/Engine.Search.csproj" />
+    <ProjectReference Include="../Engine.Gameplay/Engine.Gameplay.csproj" />
+    <ProjectReference Include="../Engine.Simulation/Engine.Simulation.csproj" />
+  </ItemGroup>
+</Project>
