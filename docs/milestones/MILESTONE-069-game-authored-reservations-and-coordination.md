@@ -7,6 +7,19 @@
 
 M069 absorbs M072. The shared settlement composition is an engine validation fixture, not Farm-Punk product development. Jointly author test extensions while keeping logical coordination and physical navigation independent. M071 remains separate. Neither reservation admission nor physical occupancy implies the other. Preserve unreserved competition and collision-enabled navigation without reservations.
 
+## Agreed architectural direction — dynamic navigation conditions (2026-12-30)
+
+Generalize the navigation architecture around execution in a dynamically changing world, not the congestion incident that motivated M072. Congestion remains a concrete implementation and validation requirement, not a dedicated architectural subsystem.
+
+- Distinguish structural reachability from dynamic spatial and traversal conditions. Classification follows navigation semantics, not expected obstacle lifetime.
+- Extend traversal evaluation and journey estimation to account for dynamic availability, expected duration, additional costs and qualified uncertainty. Unknown delay is not known zero. Route selection and gameplay planning can consume these evaluations.
+- Support engine-derived physical observations and game-authored traversal condition providers without embedding gameplay reasons in navigation. Keep this scoped to traversal, not general world prediction.
+- Provide adaptive movement execution when assumptions change: immediate avoidance, partial progress, waiting, destination reselection, local detours, route replacement and qualified outcomes. Navigation adapts execution of an intention; gameplay decision-making owns changes to that intention. Preserve movement receipt, activity run and plan revision during internal adaptation.
+- Treat movement arbitration and authored preferences independently of logical reservations. Crowd movement, collision avoidance, fairness and congestion remain concrete requirements and validation cases.
+- Generalize capability contracts without expanding implementation scope to every illustrative dynamic condition. Moving objects, intermittent connections, environmental cost changes and temporary access restrictions illustrate the abstraction; their full implementation is not newly authorized.
+
+Revised open architecture discussion headings: A02 physical occupancy and dynamic spatial conditions; A03 adaptive movement execution; A04 execution adaptation and semantic escalation; A05 dynamic traversal evaluation and journey estimation; A10 movement arbitration and authored preferences; A11 structural and dynamic navigation conditions; A12 dynamic-world navigation and coordination validation. Other architectural proposals remain open. Technical algorithm and API choices remain pending.
+
 ## Planning work remaining
 
 - Reproduce M070 collision failure; jointly design physically feasible interaction geometry and controlled comparisons with reservations and collision independently enabled/disabled.
