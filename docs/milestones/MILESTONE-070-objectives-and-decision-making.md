@@ -1,7 +1,7 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** delivered, awaiting planner review
+**State:** ready — amendment A1
 **Type:** feature
 
 ## Implementation responsibility
@@ -177,6 +177,40 @@ Reconciled duplicated and superseded discussion into one contract. Source checks
 ## Documentation and completion
 
 At delivery update concise operative planning/search authoring contract, Simulation sequence/coalescing/handoff and relevant domain/activity/navigation contracts, engineering/architecture/spec indexes and commands. Preserve existing invariant evidence and document measurable limitations; separate broader sync. Completion note after execution records outcomes, consequential deviations, validation/results and deferred qualification.
+
+
+## Amendment A1 — post-delivery corrections (2026-12-30)
+
+**State:** ready; owner authorized correction. Preserve the delivered capability, existing AC/DOC meanings and unaffected evidence. The first delivery reported 726 passing tests, clean Release build, incomplete recurring allocation target and connection-estimate defect. Planner source review identified additional generic search and activation risks. This amendment adds the independently deliverable generic search continuation/uncertainty contract (AC-15); remaining repairs reopen existing obligations. No M069/M071, crowd navigation, persistence, Linux or controlled GC-pause qualification expansion.
+
+### F01 — semantic route preservation (AC-04)
+
+Inspect the actual route construction, simplification and movement consumption. A collinear same-context connection exit must not disappear as a semantic traversal boundary. Preserve connection entry/exit identity and ordering independently of geometric simplification (explicit protected waypoints or separate semantic segments as justified); do not disable all simplification. Estimate each crossing exactly once, with its authored duration, and ordinary movement segments using existing speed policy; missing/invalid duration or malformed/incomplete crossing is unknown, not zero or a guessed walking time. Check actual movement compatibility, including cross-context and consecutive connections. Focused real route regression: collinear same-context crossing with nonzero duration, unknown duration, ordinary simplifiable points and route ending at crossing boundary; compare expected segment sum and unchanged traversal behavior.
+
+### F02 — search continuation and uncertainty (AC-06, AC-15)
+
+Current SearchEngine.Start/Settle release accepted goals immediately. Make accepted solution and expansion terminality separate authored decisions; preserve terminal goal behavior for existing domains, but allow accepted root/successor to update incumbent and remain expandable when policy permits. StopAtFirst remains explicit; sound bound pruning uses solution comparison, not frontier rank. Retain history/branch ownership and apply depth/frontier/history/beam budgets to continued expansion without losing an already accepted incumbent. Add explicit unknown successor disposition or equivalent typed qualification, separate from definite refusal and overflow; propagate unknown discovery/projection facts relevant to the evaluated problem into the result. Distinguish exhaustive exploration of modeled alternatives from justified infeasibility/optimality under incomplete knowledge; a found incumbent remains usable with qualification. Do not equate every irrelevant unknown world fact with uncertainty. Author controls semantic relevance; no global hypothetical world. Verify best-first and beam against independent small exhaustive oracle: accepted root improvable, accepted nonroot improvable, terminal goal, first acceptable, valid bound, depth cutoff, unknown-only and incumbent plus unknown alternative. Confirm cleanup and reconstruction; review actual reference domain mapping of unknown/refused/overflow.
+
+### F03 — deferred activation lifecycle (AC-08, AC-09)
+
+Inspect Activation.cs, Group.Begin/End/CleanUp, lifecycle delivery and PlanCommitment. Enforce actor incarnation, pending revision, awaited group/run identity and terminal transition at activation boundary; a stale notice, unrelated group with same run number, or unrelated intervening activity must not activate/advance the wrong plan. Define explicit refusal/recovery for an obsolete awaited run; do not roll back already committed cleanup. Retain shared typed activation validation for immediate/deferred starts. Replace per-activity pending parameter stores with reusable runtime/compiler-managed typed slots by parameter type unless source evidence demonstrates an equally bounded, authoritative alternative; consumed/discarded/superseded parameters must not accumulate per actor per historical activity. Preserve rollback, typed isolation, high-water revision and entity cleanup. Verify actual actor destruction with outstanding pending activation and reuse (including queued stale notice), cross-group supersession, same/different parameter types, blocked cleanup and retry, refused deferred start and no stale advancement. Measure retained slots under repeated activity/type churn. No private mutable authority.
+
+### F04 — nonblocking bounded evaluator admission (AC-11, AC-12, AC-13)
+
+DecisionMaking.cs currently calls SemaphoreSlim.Wait inside admitted producers. Inspect coordinator window/group/wave semantics and HandoffPipeline ownership. Bound admitted producer work to available evaluator leases or use explicit nonblocking lease refusal with durable retry and bounded redispatch. Prefer deterministic cohorts/waves with capacity-aware admission; preserve useful parallelism, separate ordered consumer commitment, no lost reasons/actors, no busy spin or same-instant retry storm, no independent scheduler or blocking coordinator worker. Ensure tickets/leases settle on refusal/fault/budget pause and resume, and newer requests are not erased by older results. Verify real coordinator with more actors than leases, skewed evaluator work, 1/4 leases, producer/consumer fault, budget pause/resume and independent rejection; compare controlled results and ordering, count retries, outstanding slots and high water.
+
+### F05 — allocation and characterization (AC-14)
+
+Attribute staged 26–68 B/step and reactive 10/282/113 B/period allocations with actual process-wide evidence including worker threads; isolate journal/capacity growth from steady recurring garbage, inspection arrays, selected evidence and creation. Correct avoidable recurring allocations; target zero after initialization/reserve as original contract. Any unavoidable exception must be isolated, quantified and justified, not averaged away. Show stable retained capacity/high-water under repeated work and churn; do not exchange GC for unbounded storage. First-commit 4.5–7.5 KB/actor is not a zero target; characterize reuse rather than eliminate necessary initialization. Ensure ordinary decisions do not use allocating Consider inspection path. Reconcile original workload: 500 clones, 100 survivors, reactive 100/500/1000; comparable direct per-request/batched/staged 1/4 shapes after warm-up, at least 100 complete cohort reconsiderations or 10,000 attempts per deliberative shape and 100 representative reactive periods per population; include skewed evaluator and separate fault/churn characterization. Record completed work, simulated duration, allocations, retained capacities and counters; timings diagnostic. Reuse valid earlier index/algorithm evidence where unchanged; no unnecessary timing matrix.
+
+### Acceptance and delivery
+
+- **AC-15:** Authored accepted-goal continuation and explicit relevant unknown-result qualification, with generic search correctness and actual domain consumption as F02 specifies.
+- Reopened AC-04, AC-06, AC-08, AC-09, AC-11, AC-12, AC-13, AC-14 and DOC-01 retain their original meanings; close against focused repairs above and current evidence.
+- Update operative decision-making, navigation, activity, simulation and affected engineering contracts to actual behavior; retain limitations that genuinely remain. Reconcile ledger and milestone index, return for planner review; do not merge.
+- Run focused regressions during repair, one final Release solution build and affected Simulation/Gameplay/Navigation/Search/Planning suites; rerun affected Decision benchmarks and integrated characterization. Reuse unaffected evidence. Record exact commands/results and measured limitations. Existing Windows executor/SDK and source-integrated projects suffice; no new dependencies or external artifacts required.
+
+**Planner readiness review:** source evidence from Journey.cs, SearchEngine.cs, Activation.cs, DecisionMaking.cs and delivered ledger/measurements supports these corrections. F03/F04 are material risks and deviations, not proven failures in every case; implementer must verify causal mechanism and may choose a better bounded design consistent with intent. F02 continuation is an explicit contract refinement, not a requirement to expand all goals. No unresolved owner decision; focused tests and existing benchmark command provide credible verification. Planner has not executed Windows validation.
 
 ## Completion note
 
