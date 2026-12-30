@@ -195,8 +195,14 @@ public sealed partial class DecisionWorld
 
         for (var p = 0; p < view.PlaceCount; p++)
         {
-            for (var g = 0; g < view.GoodCount && view.Opportunities < 32; g++)
+            for (var g = 0; g < view.GoodCount; g++)
             {
+                if (view.Opportunities == 32)
+                {
+                    view.Overflows++;
+                    break;
+                }
+
                 var listed = view.Place[p] == decider.Pantry && view.Goal == DecisionGoal.Supply && g == 0;
                 if (TryBelieve(context, actor, decider.Settlement, Subject(view.Place[p], view.Good[g]), out var amount) &&
                     (amount > 0 || listed) && view.Stock.TryKnow(view.Place[p], view.Good[g], amount))
@@ -226,9 +232,21 @@ public sealed partial class DecisionWorld
         SimContext context, Evaluator evaluator, EntityId actor, EntityId settlement, PlaceGood subject)
     {
         var view = evaluator.View;
-        if (view.PlaceCount == DecisionView.Places || view.IndexOfGood(_goodIds[subject.Good]) < 0 ||
-            view.Place.AsSpan(0, view.PlaceCount).Contains(subject.Place) || !context.IsAlive(subject.Place))
+        view.Facts++;
+        if (view.IndexOfGood(_goodIds[subject.Good]) < 0 || !context.IsAlive(subject.Place))
         {
+            return;
+        }
+
+        if (view.Place.AsSpan(0, view.PlaceCount).Contains(subject.Place))
+        {
+            view.Duplicates++;
+            return;
+        }
+
+        if (view.PlaceCount == DecisionView.Places)
+        {
+            view.Overflows++;
             return;
         }
 

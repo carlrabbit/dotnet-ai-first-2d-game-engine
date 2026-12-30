@@ -1,7 +1,7 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** ready
+**State:** delivered, awaiting planner review
 **Type:** feature
 
 ## Implementation responsibility
@@ -177,3 +177,7 @@ Reconciled duplicated and superseded discussion into one contract. Source checks
 ## Documentation and completion
 
 At delivery update concise operative planning/search authoring contract, Simulation sequence/coalescing/handoff and relevant domain/activity/navigation contracts, engineering/architecture/spec indexes and commands. Preserve existing invariant evidence and document measurable limitations; separate broader sync. Completion note after execution records outcomes, consequential deviations, validation/results and deferred qualification.
+
+## Completion note
+
+Delivered on 2026-12-30 (Windows, SDK 10.0.404) and awaiting planner review. Operative contract: [decision-making](../greenfield/decision-making.md). Evidence, deviations and open items: `.execution/M070.md`. Deferred: coordination (M069), crowd avoidance, Linux and GC-pause qualification, persistence.

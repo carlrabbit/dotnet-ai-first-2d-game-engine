@@ -101,6 +101,10 @@ game.Clock.Execute(game.Light.Switch, new SwitchLight(who, true));
 game.Clock.AdvanceBy(SimulationDuration.FromSeconds(3));               // the torch's battery: 94
 ```
 
+## Indexed discovery
+
+`catalog.Identities` enumerates without allocating. `DefinitionIndex<TDefinition, TKey>` is a frozen key-to-ID table built from authored selectors, so added definitions take part without changing the discovering policy. `Reservoir` `TryTake` and `TryAccept` apply the checked transfer arithmetic to detached values.
+
 ## Performance
 
 Declared hot paths: definition lookup, unobserved composed commands, synthesis start and completion, the light drain. Target: no recurring managed allocation after warm-up and capacity establishment. Setup, catalog construction, description and export allocate freely. Evidence on 2026-12-26 (Windows 11, i7-8650U, SDK 10.0.404, runtime 10.0.15, workstation concurrent GC, shared machine; timing is diagnostic only):

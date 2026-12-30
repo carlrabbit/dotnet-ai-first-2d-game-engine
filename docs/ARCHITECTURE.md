@@ -17,6 +17,7 @@ This document indexes structural design documents for the engine.
 - [Relationship storage](greenfield/relationships.md): sparse typed associations as one more store of the simulation core.
 - [Knowledge and perception](greenfield/knowledge-perception.md): knowledge as relationships, sensing over the spatial index and static content, evaluation apart from acquisition.
 - [Items, resources and inventory](greenfield/inventory.md): one location relationship, sparse stock and optional policies composed over the core.
+- [Objectives and decision-making](greenfield/decision-making.md): detached search and projections outside authority, revision-checked commitment inside it; `Engine.Search` and `Engine.Planning` are optional.
 
 ## Current architecture documents
 

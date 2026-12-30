@@ -144,7 +144,7 @@ public sealed partial class DecisionWorld
         }
 
         var result = evaluator.Search();
-        Count(result, evaluator.View.RouteQueries);
+        Count(result, evaluator.View);
         if (!result.Found)
         {
             Interlocked.Increment(ref Counters.NoPlan);
@@ -153,13 +153,16 @@ public sealed partial class DecisionWorld
         return result.Found;
     }
 
-    private void Count(in SearchResult<long> result, int routes)
+    private void Count(in SearchResult<long> result, DecisionView view)
     {
+        Interlocked.Add(ref Counters.Facts, view.Facts);
+        Interlocked.Add(ref Counters.Duplicates, view.Duplicates);
+        Interlocked.Add(ref Counters.Overflows, view.Overflows);
         Interlocked.Increment(ref Counters.Evaluations);
         Interlocked.Add(ref Counters.Found, result.Found ? 1 : 0);
         Interlocked.Add(ref Counters.Expansions, result.Counters.Expansions);
         Interlocked.Add(ref Counters.Attempts, result.Counters.Attempts);
-        Interlocked.Add(ref Counters.RouteQueries, routes);
+        Interlocked.Add(ref Counters.RouteQueries, view.RouteQueries);
     }
 
     private void Commit(SimContext context, in Proposal<DecisionAction> proposal, DecisionGoal goal)
@@ -251,23 +254,36 @@ public sealed partial class DecisionWorld
             });
         Clock.AddFixedStep(dispatch, SimulationDuration.FromMilliseconds(100), SimulationInstant.Zero);
 
+        // Producers only read, so the scheduler may run a whole batch at once: they wait for an evaluator rather
+        // than give their slot up. A holder waits for nothing else, so this cannot deadlock.
+        var free = new SemaphoreSlim(Options.Leases);
         var producer = Clock.Handle(produce, Operation.Define<ProduceRequest, CommitResult>(
             "decision.evaluate",
             AccessSet.Union(_gatherAccess, AccessSet.Of(Access.Read(Wanting))),
             (context, request) =>
             {
-                if (!context.IsAlive(request.Actor) || !context.Read(Wanting).TryGet(request.Actor, out var reasons) ||
-                    !_evaluators.TryLease(out var lease))
+                if (!context.IsAlive(request.Actor) || !context.Read(Wanting).TryGet(request.Actor, out var reasons))
                 {
                     return new(CommitStatus.NoChange, 0, null);
                 }
 
-                using (lease)
+                free.Wait();
+                try
                 {
-                    var evaluator = lease.Value;
-                    var found = Evaluate(context, request.Actor, reasons, evaluator, out var header);
-                    handoff.TryPublish(
-                        context, request.Ticket, in header, evaluator.Plan.AsSpan(0, found ? evaluator.Length : 0));
+                    if (_evaluators.TryLease(out var lease))
+                    {
+                        using (lease)
+                        {
+                            var evaluator = lease.Value;
+                            var found = Evaluate(context, request.Actor, reasons, evaluator, out var header);
+                            handoff.TryPublish(
+                                context, request.Ticket, in header, evaluator.Plan.AsSpan(0, found ? evaluator.Length : 0));
+                        }
+                    }
+                }
+                finally
+                {
+                    free.Release();
                 }
 
                 return new(CommitStatus.NoChange, 0, null);
@@ -373,7 +389,8 @@ public sealed partial class DecisionWorld
                 Movement.Acquire.Access,
                 Movement.Destination.Access,
                 Movement.Current.Access,
-                AccessSet.Of(Access.Read(Zombies), Access.Read(Deciders), Access.Read(Goods.Bodies))),
+                AccessSet.Of(
+                    Access.Read(Zombies), Access.Read(Deciders), Access.Read(Goods.Bodies), Access.Write(Chasing))),
             (context, _) =>
             {
                 var spatial = context.Spatial(Goods.Bodies);
@@ -389,6 +406,13 @@ public sealed partial class DecisionWorld
                             continue;
                         }
 
+                        var goal = new NavPoint(Navigation.Content.Context("ground"), found.Position.X, found.Position.Z);
+                        if (context.Read(Chasing).TryGet(id, out var chased) &&
+                            Math.Abs(chased.X - goal.X) <= 50 && Math.Abs(chased.Z - goal.Z) <= 50)
+                        {
+                            break;
+                        }
+
                         var receipt = Movement.Current.Invoke(context, id);
                         if (receipt.Token == 0)
                         {
@@ -396,8 +420,8 @@ public sealed partial class DecisionWorld
                             receipt = Movement.Current.Invoke(context, id);
                         }
 
-                        var goal = new NavPoint(Navigation.Content.Context("ground"), found.Position.X, found.Position.Z);
                         Movement.Destination.Invoke(context, new MoveDestination(receipt, goal));
+                        context.Write(Chasing).Set(id, goal);
                         break;
                     }
                 }

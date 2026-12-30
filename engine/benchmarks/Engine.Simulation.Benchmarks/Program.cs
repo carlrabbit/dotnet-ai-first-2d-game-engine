@@ -23,6 +23,8 @@ using Engine.Simulation.Benchmarks;
 //   --filter '*PerceptionBenchmarks*' --job short   one sensory period and composed sight lines
 //   inventory [--out file.json]               inventory work counts, warmed allocation and retention
 //   --filter '*Inventory*' --job short         stock lookup and transfer, containment moves, conversions
+//   decision [--out file.json]                decision cohorts, reactive hordes, index and churn counts
+//   --filter '*Decision*' --job short          gather and search, sequence, coalescing and handoff
 if (args.Length > 0 && args[0] == "sustained")
 {
     return Sustained.Run(args[1..]);
@@ -76,6 +78,11 @@ if (args.Length > 0 && args[0] == "perception")
 if (args.Length > 0 && args[0] == "inventory")
 {
     return InventoryCharacterization.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "decision")
+{
+    return DecisionCharacterization.Run(args[1..]);
 }
 
 var representative = args.Length > 0 && args[0] == "representative";

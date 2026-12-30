@@ -45,6 +45,7 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Geography Bench](../../engine/benches/geography/GEOGRAPHY.md): offline geographic authoring over the reference atlas and produced asset catalog, export v3, commands and limits (M063). Developer tooling under `engine/benches/geography`; not a runtime dependency.
 - [Knowledge and perception](knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content, commands and measured limits (M067).
 - [Items, resources and inventory](inventory.md): item authoring, stock and collections, containment, mass and access policies, pickup and drop, destruction, commands and measured limits (M068).
+- [Objectives and decision-making](decision-making.md): bounded search, detached projections, plans, commitment, gather/evaluate/commit composition, commands and measured limits (M070).
 
 ## Scratchpads (owner-agreed 2026-12-29)
 

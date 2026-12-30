@@ -98,6 +98,32 @@ public sealed class DefinitionCatalog<TDefinition>
     /// <summary>The ids in authored order.</summary>
     public IEnumerable<DefinitionId<TDefinition>> Ids => Enumerable.Range(1, Count).Select(slot => new DefinitionId<TDefinition>(_catalog, slot));
 
+    /// <summary>The same identities in the same order, enumerated without allocating.</summary>
+    public IdentitySequence Identities => new(_catalog, Count);
+
+    public readonly struct IdentitySequence
+    {
+        private readonly int _catalog;
+        private readonly int _count;
+
+        internal IdentitySequence(int catalog, int count) => (_catalog, _count) = (catalog, count);
+
+        public Enumerator GetEnumerator() => new(_catalog, _count);
+
+        public struct Enumerator
+        {
+            private readonly int _catalog;
+            private readonly int _count;
+            private int _slot;
+
+            internal Enumerator(int catalog, int count) => (_catalog, _count, _slot) = (catalog, count, 0);
+
+            public readonly DefinitionId<TDefinition> Current => new(_catalog, _slot);
+
+            public bool MoveNext() => _slot < _count && ++_slot > 0;
+        }
+    }
+
     /// <summary>The id of an authored name, for authoring and setup.</summary>
     public DefinitionId<TDefinition> IdOf(string name) =>
         _slots.TryGetValue(name, out var slot)

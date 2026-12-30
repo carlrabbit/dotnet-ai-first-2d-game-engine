@@ -99,6 +99,11 @@ public sealed class DecisionView
     public int RouteQueries;
     public int Opportunities;
 
+    /// <summary>Retained facts read, ones naming what was already listed, and ones that did not fit.</summary>
+    public int Facts;
+    public int Duplicates;
+    public int Overflows;
+
     public EntityId[] Place { get; } = new EntityId[Places];
 
     /// <summary>Microseconds from the start (row 0) or from place i (row i + 1) to each place.</summary>
@@ -123,6 +128,7 @@ public sealed class DecisionView
         Actor = default;
         Goal = DecisionGoal.None;
         (Energy, Kitchen, Pantry, PlaceCount, GoodCount, RecipeCount, RouteQueries, Opportunities) = (0, -1, -1, 0, 0, 0, 0, 0);
+        (Facts, Duplicates, Overflows) = (0, 0, 0);
         Stock.Clear();
         Mass.Clear();
     }

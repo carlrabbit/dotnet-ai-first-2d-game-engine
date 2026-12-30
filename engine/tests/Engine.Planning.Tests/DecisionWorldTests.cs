@@ -142,16 +142,50 @@ public class DecisionWorldTests
     public async Task Hunger_interrupts_work_and_the_work_is_taken_up_again()
     {
         var village = new Village(new DecisionOptions());
-        var pantry = village.World.SpawnPlace(3200, 3200);
+        var world = village.World;
+        var pantry = world.SpawnPlace(3200, 3200);
         village.Stock(pantry, "water", 0);
         village.Stock(village.Well, "water", 6);
         village.Stock(village.Store, "meal", 1);
         var clone = village.Clone(2000, 2000, hunger: 5, pantry: pantry);
-        village.World.Run(1.5);
-        await Assert.That(Kinds(village.World.Remaining(clone))).Contains(DecisionActionKind.Put);
+        world.Run(1.5);
+        await Assert.That(Kinds(world.Remaining(clone))).Contains(DecisionActionKind.Put);
+        var work = world.Plan(clone).Revision;
 
-        village.World.Run(120);
-        await Assert.That(village.World.Amount(pantry, "water")).IsGreaterThanOrEqualTo(2);
+        world.Clock.Setup(context =>
+        {
+            var hunger = context.Write(world.Hunger.Store);
+            hunger.Set(clone, hunger.Get(clone) with { Value = 70, Since = context.Now });
+            return true;
+        });
+        world.Run(1.5);
+        await Assert.That(world.Plan(clone).Revision).IsGreaterThan(work);
+        await Assert.That(Kinds(world.Remaining(clone))).Contains(DecisionActionKind.Eat);
+        await Assert.That(world.Amount(pantry, "water")).IsEqualTo(0);
+
+        world.Run(120);
+        await Assert.That(world.HungerOf(clone)).IsLessThan(DecisionWorld.Starving);
+        await Assert.That(world.Amount(pantry, "water")).IsGreaterThanOrEqualTo(2);
+    }
+
+    [Test]
+    public async Task Two_survivors_race_for_one_meal_and_the_loser_looks_again()
+    {
+        var village = new Village();
+        var world = village.World;
+        world.Put(village.Store, "meal", 1);
+        var near = world.SpawnSurvivor(2900, 2000, hunger: 40);
+        var far = world.SpawnSurvivor(1900, 2000, hunger: 40);
+        world.Run(0.6);
+        world.Ask(near);
+        world.Ask(far);
+        world.Run(0.05);
+        await Assert.That(world.Counters.Accepted).IsEqualTo(2);
+        world.Run(30);
+        await Assert.That(world.Plan(near).Status).IsEqualTo(PlanStatus.Completed);
+        await Assert.That(world.Plan(far).Status).IsEqualTo(PlanStatus.Invalidated);
+        await Assert.That(world.HungerOf(far)).IsGreaterThan(40);
+        await Assert.That(world.Consider(far).Result.Found).IsFalse();
     }
 
     [Test]

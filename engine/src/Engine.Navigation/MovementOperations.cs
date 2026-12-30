@@ -63,12 +63,12 @@ public sealed partial class MovementService
             }
 
             var still = length == 0;
-            return Change(context, args.Receipt, exact: false, (mover, now) => Requested(mover, now) with
+            return Change(context, args.Receipt, exact: false, (args, still, length), static (s, mover, now) => Requested(mover, now) with
             {
-                Intent = still ? MovementIntent.None : MovementIntent.Direction,
-                Status = still ? MovementStatus.Idle : MovementStatus.Active,
-                DirectionX = still ? 0 : args.X / length,
-                DirectionZ = still ? 0 : args.Z / length,
+                Intent = s.still ? MovementIntent.None : MovementIntent.Direction,
+                Status = s.still ? MovementStatus.Idle : MovementStatus.Active,
+                DirectionX = s.still ? 0 : s.args.X / s.length,
+                DirectionZ = s.still ? 0 : s.args.Z / s.length,
 
                 // A new intent keeps no residue of the old one.
                 FractionX = 0,
@@ -76,18 +76,18 @@ public sealed partial class MovementService
             });
         });
         Destination = Composed.Atomic<MoveDestination>("movement.destination", ControlAccess, (context, args) =>
-            Change(context, args.Receipt, exact: false, (mover, now) => Requested(mover, now) with
+            Change(context, args.Receipt, exact: false, args.Goal, static (goal, mover, now) => Requested(mover, now) with
             {
                 Intent = MovementIntent.Destination,
                 Status = MovementStatus.Active,
-                Goal = args.Goal,
+                Goal = goal,
                 FractionX = 0,
                 FractionZ = 0,
             }));
         Cancel = Composed.Atomic<MovementReceipt>("movement.cancel", ControlAccess, (context, receipt) =>
         {
             // Cancelling is the outcome of this request, not a new one.
-            var result = Change(context, receipt, exact: true, (mover, now) => mover.Terminal
+            var result = Change(context, receipt, exact: true, 0, static (_, mover, now) => mover.Terminal
                 ? mover
                 : Started(mover, now) with
                 {
@@ -171,8 +171,9 @@ public sealed partial class MovementService
     private static bool Names(in MovementReceipt receipt, in Mover mover) =>
         mover.Token == receipt.Token && mover.Request == receipt.Request && mover.Status != MovementStatus.Released;
 
-    private Decision Change(
-        SimContext context, MovementReceipt receipt, bool exact, Func<Mover, SimulationInstant, Mover> change)
+    // The arguments travel as a value, so that a request allocates no closure.
+    private Decision Change<TState>(
+        SimContext context, MovementReceipt receipt, bool exact, TState state, Func<TState, Mover, SimulationInstant, Mover> change)
     {
         if (!context.IsAlive(receipt.Actor) || !context.Read(Movers).TryGet(receipt.Actor, out var mover) ||
             mover.Token != receipt.Token || (exact && mover.Request != receipt.Request) || mover.Status == MovementStatus.Released ||
@@ -181,7 +182,7 @@ public sealed partial class MovementService
             return Decision.Reject(MovementRejection.Stale);
         }
 
-        context.Write(Movers).Set(receipt.Actor, change(mover, context.Now));
+        context.Write(Movers).Set(receipt.Actor, change(state, mover, context.Now));
         return Decision.Commit;
     }
 

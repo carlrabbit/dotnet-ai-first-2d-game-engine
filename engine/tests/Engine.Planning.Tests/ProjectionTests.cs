@@ -29,6 +29,28 @@ public class ProjectionTests
     }
 
     [Test]
+    public async Task Identities_enumerate_in_order_without_allocating()
+    {
+        var catalog = new DecisionWorld(new DecisionOptions { Triggers = false }).Recipes;
+        var listed = new List<DefinitionId<DecisionRecipe>>();
+        foreach (var id in catalog.Identities)
+        {
+            listed.Add(id);
+        }
+
+        await Assert.That(listed.SequenceEqual(catalog.Ids)).IsTrue();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var count = 0;
+        foreach (var id in catalog.Identities)
+        {
+            count += catalog[id].OutputAmount;
+        }
+
+        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0);
+        await Assert.That(count).IsGreaterThan(0);
+    }
+
+    [Test]
     public async Task Detached_stock_refuses_what_is_unknown_spent_or_does_not_fit_and_changes_nothing()
     {
         var goods = new GoodsWorld(GoodsModules.Standard.Append(DecisionContent.Goods));

@@ -105,6 +105,8 @@ An exception is a fault. The rest of the group, which conflicts with nothing in 
 
 To repeat failed work, the host repairs state and schedules it again.
 
+Coalesced semantic requests and the bounded handoff build on scheduled requests; see [simulation](simulation.md).
+
 ## Cost, capacity and limits
 
 Peeking is O(1) per source; scheduling, cancelling and rescheduling are O(log n) in an indexed binary heap. Finding the next instant and each group is linear in the number of periodic systems and queues, plus a conflict check of each eligible source against those before it; neither depends on the number of pending requests. Warmed, unobserved advancement, scheduling churn and due execution allocate nothing (`TemporalAllocationTests`).

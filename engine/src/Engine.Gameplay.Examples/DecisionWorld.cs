@@ -67,7 +67,13 @@ public sealed class DecisionCounters
     public long Expansions;
     public long Attempts;
     public long RouteQueries;
+    public long Facts;
+    public long Duplicates;
+    public long Overflows;
     public long StepsStarted;
+
+    /// <summary>Lifecycle notices delivered to the one consumer of the composition.</summary>
+    public long Notices;
 }
 
 internal readonly record struct StagedHeader(EntityId Actor, long Revision, int Cursor, DecisionGoal Goal);
@@ -111,6 +117,7 @@ public sealed partial class DecisionWorld
         Intents = world.RegisterComponent<PlanIntent>("decision.intents");
         Zombies = world.RegisterComponent<Zombie>("decision.zombies");
         Wanting = world.RegisterComponent<ulong>("decision.wanting");
+        Chasing = world.RegisterComponent<NavPoint>("decision.chasing");
         Energy = Reservoir.Register(world, "decision.energy");
         Personal = world.RegisterRelationship<EntityId, PlaceGood, Known<StockFact>>(
             "decision.knows", EndpointPolicy.Live, EndpointPolicy.Domain);
@@ -186,6 +193,9 @@ public sealed partial class DecisionWorld
 
     public ComponentStore<ulong> Wanting { get; }
 
+    /// <summary>Where a zombie was last sent.</summary>
+    public ComponentStore<NavPoint> Chasing { get; }
+
     public ComponentStore<Reservoir> Energy { get; }
 
     public RelationshipStore<EntityId, PlaceGood, Known<StockFact>> Personal { get; }
@@ -232,6 +242,7 @@ public sealed partial class DecisionWorld
         {
             context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
             context.Write(Zombies).Add(id, new Zombie(_zombies.Count));
+            context.Write(Chasing).Add(id, new NavPoint(Navigation.Content.Context("ground"), -1_000, -1_000));
             return true;
         });
         _zombies.Add(id);

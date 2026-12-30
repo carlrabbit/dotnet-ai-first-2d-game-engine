@@ -127,6 +127,10 @@ var later = needs.Clock.Execute(needs.Hunger.Predict, new ThresholdQuery(one, 70
 
 Access is per store. Operations of different needs do not conflict and may run at the same time; `NeedConcurrencyTests` shows two inside their operations at once under real admission. Operations writing one need serialize, also for different characters. An activity group takes the union of its graphs' access.
 
+## Detached projection
+
+`NeedProjector` captures a need into a value and advances, evaluates, satisfies and changes conditions on it without touching the live need, sharing its validated calculations. A refusal leaves the projection unchanged. See [decision-making](decision-making.md).
+
 ## Performance
 
 Declared hot paths: unobserved reads, estimates, satisfaction, condition changes, holds and composed commands. Target: no recurring managed allocation after warm-up. Setup, description and export allocate. Time passing costs nothing per character.

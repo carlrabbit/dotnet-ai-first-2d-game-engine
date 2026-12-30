@@ -144,6 +144,10 @@ The second rule is conservative. An accepted path was judged only against commit
 
 A run holds movement once. A second `Acquire` while it does is refused with `movement.held` and changes nothing, so movement scopes of one run cannot nest or overlap; forked branches that both move fail the activity, and cleanup releases what was acquired. Scopes one after another are fine. For the same reason the public `Release` refuses (`movement.held`) control that a live run holds. Movement is owned by the actor's run: ending, suspended or stale runs do not move at once. `ActivityRoot.Changed` and `ActivityGroup.RootClaim`/`TryReadRoot` were added for this; an actor's run counter refuses to wrap.
 
+## Journey estimates
+
+`EstimateCoarse` (straight line at the profile speed) and `EstimateRoute` (route segments, material speeds and caller-supplied connection durations) return a `Journey` naming its basis. An unknown connection duration makes the duration unknown; strategic cost is not time. Call them while gathering, not from a search. Execution still plans and validates actual movement. Limitation: simplification can drop a collinear same-context connection exit point.
+
 ## Measurements
 
 Windows 11, 8 logical processors, .NET 10.0.15, Release, shared machine. Times are diagnostic. "Uniform" is the 32 m region implementation at `6defcdb`; "A01" is `acfb789`; both measured with the same workloads.

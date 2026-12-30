@@ -17,6 +17,7 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Relationship storage](greenfield/relationships.md): directed pairs, endpoint lifecycle, whole-store access, transactions and relationship evidence for `engine/` work only.
 - [Knowledge and perception](greenfield/knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content and observation hand over for `engine/` work only.
 - [Items, resources and inventory](greenfield/inventory.md): item representations, containment, transfer, mass and access policies, placement and destruction for `engine/` work only.
+- [Objectives and decision-making](greenfield/decision-making.md): discovery, projections, bounded search, retained plans and commitment for `engine/` work only.
 
 ## Current spec documents
 

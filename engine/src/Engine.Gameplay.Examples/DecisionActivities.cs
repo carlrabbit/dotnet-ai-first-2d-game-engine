@@ -164,6 +164,7 @@ public sealed partial class DecisionWorld
             AccessSet.Union(progress.Access, ObserveAccess, Reconsider.RequestAccess),
             (context, notice) =>
             {
+                Interlocked.Increment(ref Counters.Notices);
                 if (notice.Kind != ActivityNoticeKind.Terminated || !context.IsAlive(notice.Actor))
                 {
                     return new(CommitStatus.NoChange, 0, null);

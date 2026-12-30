@@ -113,6 +113,12 @@ Trusted low-level `DestroyEntity` is not gameplay removal. It runs no cleanup; a
 
 Terminating a character-bound activity does not cancel domain processes. The fertilizing machine keeps running.
 
+### Lifecycle notices and pending activation
+
+`group.Observe(factory, after)` delivers `ActivityNotice` (started, suspended, resumed, ending, terminated, cleanup blocked) with group, actor and run to an operation admitted on its own, through a queue of that group. A rolled-back transition publishes nothing. Each run terminates once; a handler may still fail, so keep authoritative state to reconcile from and check the run.
+
+`runtime.Deferrable(activity)`, before sealing, gives a typed `DeferredActivation`. `Reserve` records one pending activation per actor across all groups, awaiting the group, actor and run being ended; superseding is explicit and raises its revision. A direct `Start` is rejected while one is outstanding. After the awaited run terminates, `Activate` revalidates, starts and consumes it in one scope; `Discard` removes it by revision. Blocked cleanup keeps it until `Retry` settles. If the start is refused, the earlier cancellation stays and the caller records or discards the pending activation separately; nothing retries in the same instant by itself.
+
 ## Waits and notifications
 
 Each wait has its own wakeup in the group's request queue; a handler checks actor, branch and request handle, so a replaced or cancelled wakeup has no effect. There is no global polling.

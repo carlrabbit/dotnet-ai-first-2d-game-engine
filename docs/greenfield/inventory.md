@@ -132,6 +132,10 @@ Reasons are the constants of `InventoryRejection` (`inventory.*`) and `MassRejec
 - **Farm-Punk** (`FarmHomestead`): the selected recipe initializes its own reservoirs and their mass; a blocked output, by room or by carry limit, stays the terminal `OutputBlocked`; product is packed into stock; a member reports depot stock as shared knowledge. Two collectors can act on one report and only what is really there moves. Stale knowledge authorizes nothing.
 - **Zombie Survival** (`GoodsWorld`, `SurvivalLight`): scavenging into nested containers, and a flashlight attached to the hand role. The `Equipment` component and its scan over all holders are gone; a destroyed light frees the hand. Unequipping switches the light off and stows it with the holder if the holder accepts it, otherwise releases it.
 
+## Detached projection
+
+`StockBaseline` and `MassBaseline` project known holdings and carried weight with sparse per-branch deltas. Missing is unknown, not empty. Live and projected capacity use the same net arithmetic. See [decision-making](decision-making.md).
+
 ## Performance
 
 Hot paths: stock lookup and transfer, entry removal and addition, containment moves, capacity checks. Target: no recurring managed allocation after warm-up and established capacity. Entity creation, exclusive conversions and observation evidence are accounted separately.
