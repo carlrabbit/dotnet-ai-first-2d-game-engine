@@ -506,7 +506,8 @@ internal sealed class CompleteNode<TState> : Node<TState>
     {
         cursor.Write(context, cursor.Read(context) with { Phase = BranchPhase.Done, Wake = default });
         var roots = context.Write(cursor.Group.Roots);
-        roots.Set(cursor.Actor, roots.Get(cursor.Actor) with { Status = ActivityStatus.Completed });
+        roots.Set(cursor.Actor, roots.Get(cursor.Actor) with { Status = ActivityStatus.Completed, Outcome = ActivityStatus.Completed });
+        cursor.Group.Publish(context, cursor.Actor, ActivityNoticeKind.Terminated);
         return Decision.Commit;
     }
 }

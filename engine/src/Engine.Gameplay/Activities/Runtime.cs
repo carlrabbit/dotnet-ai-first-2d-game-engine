@@ -8,7 +8,7 @@ namespace Engine.Gameplay.Activities;
 /// need their notifiers, add activities, then <see cref="Seal"/> once. It holds no activity state of its own:
 /// that is in the world's stores, and everything here is definitions, slot assignment and operations.
 /// </summary>
-public sealed class ActivityRuntime
+public sealed partial class ActivityRuntime
 {
     private readonly List<ActivityGroup> _groups = [];
     private readonly ReadOnlyCollection<ActivityGroup> _groupsView;
@@ -93,6 +93,11 @@ public sealed class ActivityRuntime
         }
 
         _sealed = new Sealed(this);
+        SealActivation();
+        foreach (var group in _groups)
+        {
+            group.HandleNotices();
+        }
     }
 
     /// <summary>
@@ -102,6 +107,26 @@ public sealed class ActivityRuntime
     public CommitResult Recover(EntityId actor) => Clock.Fault is null
         ? Clock.Execute(Operations.Recover, actor)
         : new CommitResult(CommitStatus.Rejected, 0, ActivityRejection.Faulted);
+
+    /// <summary>What reading which activity an actor is busy with needs.</summary>
+    public AccessSet StatusAccess() => AccessSet.Of([.. _groups.Select(g => g.RootClaim)]);
+
+    /// <summary>
+    /// Everything that starting, cancelling, deferring and activating any activity may touch, for an operation
+    /// that composes them. Meaningful once every activity, notice consumer and deferral is composed.
+    /// </summary>
+    public AccessSet ControlAccess() => AccessSet.Union(
+    [
+        .. _groups.Select(g => g.StartAccess()),
+        .. _groups.Select(g => g.LifecycleAccess()),
+        _pending is null
+            ? AccessSet.None
+            : AccessSet.Of([Access.Structure(_pending), .. _adapters.Select(a => a.Parameters)]),
+    ]);
+
+    /// <summary>The activity that has the actor busy: running, suspended or ending.</summary>
+    public bool TryReadActive(SimContext context, EntityId actor, out ActivityGroup group, out ActivityRoot root) =>
+        TryBusy(context, actor, out group, out root);
 
     /// <summary>Discovery of every compiled graph, from the compiled tables and the real operations.</summary>
     public ActivityCatalog Describe() => ActivityCatalog.From(this);

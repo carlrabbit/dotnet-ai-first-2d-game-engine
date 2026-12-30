@@ -64,7 +64,8 @@ public readonly record struct ActivityRoot(
     long Tickets,
     long Acquisitions,
     uint Run,
-    SimulationInstant Changed);
+    SimulationInstant Changed,
+    long Transitions = 0);
 
 /// <summary>Position and wait of one statically assigned branch.</summary>
 /// <param name="Node">Index into the graph's node table.</param>
@@ -114,6 +115,15 @@ public static class ActivityRejection
 {
     public const string NoActor = "activity.no-actor";
     public const string Busy = "activity.busy";
+
+    /// <summary>A pending activation is outstanding; a direct start must not pass it.</summary>
+    public const string Pending = "activity.pending";
+
+    /// <summary>The pending activation, its awaited run or its revision is not the one named.</summary>
+    public const string Superseded = "activity.superseded";
+
+    /// <summary>A deferred start was asked for an actor with nothing to wait for.</summary>
+    public const string NotBusy = "activity.not-busy";
     public const string Inactive = "activity.inactive";
     public const string NotRunning = "activity.not-running";
     public const string NotSuspended = "activity.not-suspended";

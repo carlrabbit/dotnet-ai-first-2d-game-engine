@@ -33,14 +33,22 @@ public sealed class Activity<TState>
         Group.StartAccess(),
         (context, start) =>
         {
-            var begun = Group.Begin(context, Compiled, start.Actor);
-            if (begun.RejectionReason is null)
-            {
-                context.Write(((StateSlot<TState>)Group.RootState(Compiled)).Store).Set(start.Actor, start.Parameters);
-            }
-
-            return begun;
+            var waiting = Group.Runtime.Waiting(context, start.Actor);
+            return waiting ? Decision.Reject(ActivityRejection.Pending) : Begin(context, start);
         });
+
+    /// <summary>The start itself; activation of a pending start uses it after its own checks.</summary>
+    internal Decision Begin(SimContext context, ActivityStart<TState> start)
+    {
+        var begun = Group.Begin(context, Compiled, start.Actor);
+        if (begun.RejectionReason is null)
+        {
+            context.Write(((StateSlot<TState>)Group.RootState(Compiled)).Store).Set(start.Actor, start.Parameters);
+            Group.Publish(context, start.Actor, ActivityNoticeKind.Started);
+        }
+
+        return begun;
+    }
 }
 
 /// <summary>
@@ -80,11 +88,13 @@ public sealed class ActivityGroup
     private readonly List<Slot> _slots = [];
     private readonly List<CompiledActivity> _compiled = [];
     private readonly List<Action> _sealing = [];
+    private readonly List<(Func<Operation<ActivityNotice, CommitResult>> Consumer, WorkSource[] After, RequestQueue<ActivityNotice> Queue)> _consumers = [];
     private Operation<ActivityWake, CommitResult>? _advance;
 
     internal ActivityGroup(ActivityRuntime runtime, string name)
     {
         Runtime = runtime;
+        Index = runtime.AllGroups.Count;
         Name = name;
         Roots = runtime.World.RegisterComponent<ActivityRoot>($"{name}.activity");
         Branches = [runtime.World.RegisterComponent<ActivityBranch>($"{name}.branch.0")];
@@ -93,6 +103,9 @@ public sealed class ActivityGroup
     }
 
     public string Name { get; }
+
+    /// <summary>Its position in the runtime, which notices and pending activations name it by.</summary>
+    public int Index { get; }
 
     public ActivityNotifier Notifier { get; }
 
@@ -167,6 +180,7 @@ public sealed class ActivityGroup
                 .. Branches.Select(Access.Write),
                 .. _slots.Select(s => Access.Write(s.Untyped)),
                 Access.Structure(Queue),
+                .. NoticeClaims,
             ]),
             .. _compiled.SelectMany(OperationAccess),
         ]);
@@ -187,8 +201,10 @@ public sealed class ActivityGroup
             .. Branches.Select(Access.Structure),
             .. _slots.Select(s => Access.Structure(s.Untyped)),
             Access.Structure(Queue),
+            .. NoticeClaims,
         ]),
         AccessSet.Of([.. Runtime.Groups.Where(g => g != this).Select(g => Access.Write(g.Roots))]),
+        Runtime.PendingReadAccess(),
     ]);
 
     /// <summary>What suspending, resuming, cancelling, retrying and recovering may touch.</summary>
@@ -200,6 +216,7 @@ public sealed class ActivityGroup
             .. Branches.Select(Access.Write),
             .. _slots.Select(s => Access.Write(s.Untyped)),
             Access.Structure(Queue),
+            .. NoticeClaims,
         ]),
         .. _compiled.SelectMany(OperationAccess),
     ]);
@@ -211,6 +228,54 @@ public sealed class ActivityGroup
         .. _slots.Select(s => Access.Read(s.Untyped)),
         Access.Read(Queue),
     ]);
+
+    /// <summary>
+    /// Has every lifecycle transition of this group delivered to a consumer, as a request at the instant of
+    /// the transition, scheduled in the transition's own commit. Configure before sealing; the consumer is
+    /// built at the end of sealing, when the access it may need is known. Delivery runs as a separate admitted
+    /// operation and consumes the request whatever it returns, so a consumer must be idempotent and able to
+    /// reconcile from <see cref="TryReadRoot"/>.
+    /// </summary>
+    public void Observe(Func<Operation<ActivityNotice, CommitResult>> consumer, params WorkSource[] after)
+    {
+        ArgumentNullException.ThrowIfNull(consumer);
+        ArgumentNullException.ThrowIfNull(after);
+        Runtime.CheckOpen(null);
+        var queue = Runtime.Clock.RegisterRequests<ActivityNotice>($"{Name}.notice.{_consumers.Count}");
+        _consumers.Add((consumer, after, queue));
+    }
+
+    internal void HandleNotices()
+    {
+        foreach (var (consumer, after, queue) in _consumers)
+        {
+            Runtime.Clock.Handle(queue, consumer(), after);
+        }
+    }
+
+    private IEnumerable<Claim> NoticeClaims => _consumers.Select(c => Access.Structure(c.Queue));
+
+    /// <summary>Tells every consumer of one transition, inside the transition's scope.</summary>
+    internal void Publish(SimContext context, EntityId actor, ActivityNoticeKind kind)
+    {
+        if (_consumers.Count == 0)
+        {
+            return;
+        }
+
+        var roots = context.Write(Roots);
+        var root = roots.Get(actor);
+        root = root with { Transitions = root.Transitions + 1 };
+        roots.Set(actor, root);
+        var notice = new ActivityNotice(
+            Index, actor, root.Run, kind,
+            kind is ActivityNoticeKind.Ending or ActivityNoticeKind.Terminated ? root.Outcome : root.Status,
+            root.Transitions, context.Now);
+        foreach (var (_, _, queue) in _consumers)
+        {
+            context.Write(queue).Schedule(context.Now, notice);
+        }
+    }
 
     internal Slot RootState(CompiledActivity activity) => _keyed[("state", activity.StateType, 0)];
 
@@ -284,7 +349,7 @@ public sealed class ActivityGroup
         var roots = context.Write(Roots);
         var had = roots.TryGet(actor, out var root);
         root = new ActivityRoot(
-            activity.Index, ActivityStatus.Running, ActivityStatus.None, 0, 0, 0, default, root.Tickets, root.Acquisitions, root.Run + 1, context.Now);
+            activity.Index, ActivityStatus.Running, ActivityStatus.None, 0, 0, 0, default, root.Tickets, root.Acquisitions, root.Run + 1, context.Now, root.Transitions);
         if (had)
         {
             roots.Set(actor, root);
@@ -461,11 +526,12 @@ public sealed class ActivityGroup
 
             if (latest is null)
             {
-                context.Atomic((Roots, actor), static (scope, s) =>
+                context.Atomic((Group: this, Roots, actor), static (scope, s) =>
                 {
                     var roots = scope.Write(s.Roots);
                     var root = roots.Get(s.actor);
                     roots.Set(s.actor, root with { Status = root.Outcome, Blocker = 0, Cleanup = default });
+                    s.Group.Publish(scope, s.actor, ActivityNoticeKind.Terminated);
                     return Decision.Commit;
                 });
                 return default;
@@ -484,10 +550,11 @@ public sealed class ActivityGroup
             var released = context.Atomic((latest, actor), static (scope, s) => s.latest.Settle(scope, s.actor));
             if (released.Status == CommitStatus.Rejected)
             {
-                context.Atomic((Roots, actor, Code: Runtime.Intern(released.Reason!)), static (scope, s) =>
+                context.Atomic((Group: this, Roots, actor, Code: Runtime.Intern(released.Reason!)), static (scope, s) =>
                 {
                     var roots = scope.Write(s.Roots);
                     roots.Set(s.actor, roots.Get(s.actor) with { Blocker = s.Code, Cleanup = default });
+                    s.Group.Publish(scope, s.actor, ActivityNoticeKind.CleanupBlocked);
                     return Decision.Commit;
                 });
                 return Refused(released.Reason!);
@@ -542,6 +609,7 @@ public sealed class ActivityGroup
             Cleanup = default,
             Changed = context.Now,
         });
+        Publish(context, actor, held ? ActivityNoticeKind.Ending : ActivityNoticeKind.Terminated);
         return held;
     }
 
@@ -595,6 +663,7 @@ public sealed class ActivityGroup
 
         var roots = context.Write(Roots);
         roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Suspended, Changed = context.Now });
+        Publish(context, actor, ActivityNoticeKind.Suspended);
         return Decision.Commit;
     }
 
@@ -631,6 +700,7 @@ public sealed class ActivityGroup
 
         var roots = context.Write(Roots);
         roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Running, Changed = context.Now });
+        Publish(context, actor, ActivityNoticeKind.Resumed);
         return Decision.Commit;
     }
 
