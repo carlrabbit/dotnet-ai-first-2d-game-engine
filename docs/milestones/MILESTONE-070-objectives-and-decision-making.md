@@ -1,7 +1,7 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** amendment A1 delivered — awaiting planner review
+**State:** ready — amendment A2
 **Type:** feature
 
 ## Implementation responsibility
@@ -211,6 +211,33 @@ Attribute staged 26–68 B/step and reactive 10/282/113 B/period allocations wit
 - Run focused regressions during repair, one final Release solution build and affected Simulation/Gameplay/Navigation/Search/Planning suites; rerun affected Decision benchmarks and integrated characterization. Reuse unaffected evidence. Record exact commands/results and measured limitations. Existing Windows executor/SDK and source-integrated projects suffice; no new dependencies or external artifacts required.
 
 **Planner readiness review:** source evidence from Journey.cs, SearchEngine.cs, Activation.cs, DecisionMaking.cs and delivered ledger/measurements supports these corrections. F03/F04 are material risks and deviations, not proven failures in every case; implementer must verify causal mechanism and may choose a better bounded design consistent with intent. F02 continuation is an explicit contract refinement, not a requirement to expand all goals. No unresolved owner decision; focused tests and existing benchmark command provide credible verification. Planner has not executed Windows validation.
+
+
+## Amendment A2 — authoritative plan lifecycle (2026-12-30)
+
+**State:** ready; owner authorized correction after final critical review. A1 remains accepted outside the affected plan lifecycle surfaces. Preserve M072 ownership of crowd navigation.
+
+### F06 — stale commitment and plan state identity (AC-08)
+
+PlanStore.Invalidate and Clear currently preserve publication revision; Invalidate also preserves cursor, so a detached proposal can pass CommitBody's revision/cursor check after authoritative withdrawal. Introduce a distinct per-actor commitment stamp (recommended monotonic logical state revision in PlanHeader), or an equivalent authoritative token with identical semantics. Keep publication revision as stable identity for the published action sequence, activity correlation and future M069 commitment-scoped obligations. Capture the token in gather, carry through direct/staged detached proposal and check it in the admitted atomic commitment before validation or effects. Advance the token on meaningful publication, progression, binding, invalidation, clearing and authored lifecycle changes; no-op and rejected/rolled-back changes do not advance it. Preserve high-water across clear while actor lives; incarnation checks remain mandatory. Define checked exhaustion rather than wraparound. Do not rely on a global world revision or unrelated mutations. Fresh decisions after withdrawal remain legal. A newer reconsideration request is not automatically an authoritative withdrawal; game policy owns that choice.
+
+Inspect Progress/AbandonBody as well: any follow-up refusal recording must still match the exact plan and pending/run identity whose attempt failed, not invalidate an unrelated active plan. Preserve atomic publication/start, deferred cleanup and stale notification behavior. Regressions: gather then invalidate at unchanged cursor, clear at cursor zero, replace/advance/bind, stale actor reuse, rejected mutation and fresh proposal; verify direct and staged paths, no effects on rejected proposal, unchanged publication identity during progression, duplicate/stale notice and deferred refusal recovery.
+
+### F07 — authored progression policy (AC-16)
+
+PlanCommitment currently maps Completed directly to advance and other terminal outcomes to invalidate. Add an optional typed game-authored policy at the matching terminal notice boundary, with default behavior unchanged. Recommended enum/result: Advance, Repeat, Reconsider, Finish, Invalidate, Retain (inactive/suspended intent without bound run); names and precise representation may be refined. Policy sees admitted SimContext, actor, current action/header and actual terminal notice; declare its access through executor/policy composition. A completed search activity that found nothing must be able to request reconsideration rather than advance. Repeat revalidates and starts a fresh run of the same action; never reuses a terminal run or advances cursor. Finish marks the plan completed without pretending unexecuted actions ran; document cursor semantics. Reconsider preserves inspectable history, removes obsolete binding and allows authored scheduling (reuse coalesced requests, no mandatory planner clock); define explicit state and recovery for retained plans, including revision-checked resume or replacement, and ensure inactive plans cannot progress from stale notices. If two outcomes share a representation, document the distinction in policy and scheduling rather than inventing redundant states. Failed/cancelled activities may be retried or retained by policy, but no automatic unbounded same-instant retry loop; require explicit later reconsideration for repeated failures or a demonstrably bounded authored policy. No changes to activity outcome semantics or universal objective lifecycle. All policy effects and plan mutations obey existing atomic scopes; on rejected next start, record refusal separately with identity checks. Deferred activation of a replacement remains distinct from progression of the previous run. Tests: default behavior, completed-but-unsatisfied action, repeat with new run, early finish, retain and resume/replacement, failed/cancelled authored response, stale/duplicate notices, refusal rollback. Demonstrate one actual game-authored policy using real activities, not only mocked callbacks.
+
+### F08 — PlanStore representation protection (AC-08)
+
+Inspect consumers of public Actions and Headers. Hide mutable backing stores from ordinary external callers; provide read/inspection methods, admission claims and supported revision-checked mutations, including capacity preparation and measurement where currently used. Do not weaken native SequenceStore or ComponentStore generally. Maintain active plan/sequence/cursor/binding consistency across publish, advance, bind, invalidate, clear, retain/resume and destruction. Reject invalid lifecycle transitions without partial mutation. Keep the existing source-integrated authoring model; no security boundary against reflection or deliberately bypassing low-level simulation internals is required. Review actual callers and update tests/benchmarks/examples; verify public API cannot independently mutate plan backing storage, and focused lifecycle invariant tests cover invalid operations. Avoid recurring allocations or unnecessary structural changes.
+
+### Acceptance and delivery
+
+- **AC-16:** Optional game-authored terminal progression policy with default compatibility, explicit lifecycle/identity semantics, atomic validation and real activity integration as F07 specifies.
+- Reopen AC-08, AC-14 and DOC-01 for F06/F08 and affected validation/documentation; AC-09 remains accepted unless actual changes require reopening. Preserve AC-15 and A1 evidence.
+- Focused Planning regressions, affected Gameplay/Simulation tests if touched, final Release solution build and Planning suite. Rerun affected Decision plan/commit benchmarks and a warmed representative direct/staged recurring check (allocation and completed work); no full population matrix or search/nav rerun unless changed dependencies justify it. Record commands/results and limitations. Update operative decision-making contract and affected activity/simulation docs only as needed. Return for planner review; do not merge.
+
+**Planner readiness review:** source inspection of Commitment.cs and PlanStore.cs establishes the stale-token gap and public backing-store exposure; executable reproduction remains implementer work. Progression policy is an authorized extension, not a proven original defect. Recommended stamp and policy shape are refinable engineering choices; preserve identity, bounded execution and atomicity. Existing Windows executor and tests suffice. No new dependencies, external artifacts or unresolved owner decisions.
 
 ## Completion note
 
