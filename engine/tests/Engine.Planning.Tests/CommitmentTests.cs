@@ -113,3 +113,31 @@ public class CommitmentTests
         await Assert.That((shop.Header.Status, shop.Status)).IsEqualTo((PlanStatus.Invalidated, ActivityStatus.Completed));
     }
 }
+
+public class StaleIncarnationTests
+{
+    [Test]
+    public async Task A_notice_of_a_destroyed_actor_changes_nothing_for_the_one_that_reuses_its_index()
+    {
+        var shop = new Workshop();
+        shop.Propose(new Job(1, 1));
+        shop.Change(s => s with { RefuseRelease = true });
+        shop.Run(0.5);
+        await Assert.That(shop.Propose(new Job(7, 1)).Outcome).IsEqualTo(CommitmentOutcome.Deferred);
+        var run = shop.Header.Run;
+        var old = shop.Actor;
+        var next = shop.Clock.Setup(context =>
+        {
+            context.DestroyEntity(old);
+            var id = context.CreateEntity();
+            context.Write(shop.Shops).Add(id, default);
+            return id;
+        });
+        await Assert.That(next.Index).IsEqualTo(old.Index);
+        var notice = new ActivityNotice(shop.Group.Index, old, run, ActivityNoticeKind.Terminated, ActivityStatus.Completed, 9, shop.Clock.Now);
+        await Assert.That(shop.Clock.Execute(shop.Commitment.OnNotice, notice).Status).IsEqualTo(CommitStatus.NoChange);
+        shop.Run(3);
+        var started = shop.Clock.Setup(context => shop.Runtime.TryReadPending(context, next, out _));
+        await Assert.That(started).IsFalse();
+    }
+}

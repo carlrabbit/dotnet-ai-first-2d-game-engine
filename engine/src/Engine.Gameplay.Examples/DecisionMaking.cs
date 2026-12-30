@@ -127,7 +127,7 @@ public sealed partial class DecisionWorld
     {
         Plans.TryRead(context, actor, out var plan);
         var active = plan.Status == PlanStatus.Active;
-        header = new(actor, plan.Revision, plan.Cursor, DecisionGoal.None);
+        header = new(actor, plan.Revision, plan.Cursor, DecisionGoal.None, 0);
         if (active && (reasons & ReconsiderReason.Urgent) == 0)
         {
             return false;
@@ -147,7 +147,7 @@ public sealed partial class DecisionWorld
         Count(result, evaluator.View);
         if (!result.Found)
         {
-            Interlocked.Increment(ref Counters.NoPlan);
+            Interlocked.Increment(ref result.Conclusive ? ref Counters.NoPlan : ref Counters.Inconclusive);
         }
 
         return result.Found;
@@ -196,11 +196,26 @@ public sealed partial class DecisionWorld
     }
 
     // Staged: asks are collected, a dispatch hands out slots, producers evaluate read only and consumers commit.
+    // No execution ever waits for an evaluator: there is one producer queue per evaluator, each of which the
+    // coordinator runs one request at a time, so no more producers are admitted together than can be served.
     private void ComposeStaged(AccessSet commit)
     {
         var handoff = _handoff = new(Clock.World, Batch, 8);
-        var produce = Clock.RegisterRequests<ProduceRequest>("decision.produce");
+        var lanes = Options.Leases;
+        var produce = new RequestQueue<ProduceRequest>[lanes];
+        for (var lane = 0; lane < lanes; lane++)
+        {
+            produce[lane] = Clock.RegisterRequests<ProduceRequest>($"decision.produce.{lane}");
+        }
+
         var consume = Clock.RegisterRequests<ProduceRequest>("decision.commit");
+        var cursor = Clock.World.RegisterComponent<int>("decision.cursor");
+        var dispatcher = Clock.Setup(context =>
+        {
+            var id = context.CreateEntity();
+            context.Write(cursor).Add(id, 0);
+            return id;
+        });
 
         Clock.Handle(Reconsider.Queue, Composed.Atomic<CoalescedRequest>(
             "decision.collect",
@@ -212,11 +227,11 @@ public sealed partial class DecisionWorld
                     var wanting = context.Write(Wanting);
                     if (wanting.TryGet(request.Owner, out var already))
                     {
-                        wanting.Set(request.Owner, already | reasons);
+                        wanting.Set(request.Owner, new(already.Reasons | reasons, already.Asked + 1));
                     }
                     else
                     {
-                        wanting.Add(request.Owner, reasons);
+                        wanting.Add(request.Owner, new(reasons, 1));
                     }
                 }
 
@@ -226,16 +241,25 @@ public sealed partial class DecisionWorld
         var due = new EntityId[Batch];
         var dispatch = Composed.Atomic<PeriodicTick>(
             "decision.dispatch",
-            AccessSet.Of(Access.Structure(Wanting), Access.Structure(produce), Access.Structure(consume)),
+            AccessSet.Of(
+            [
+                Access.Read(Wanting), Access.Write(cursor), Access.Structure(consume), .. produce.Select(Access.Structure),
+            ]),
             (context, _) =>
             {
-                var wanting = context.Write(Wanting);
+                var wanting = context.Read(Wanting);
+                var next = context.Read(cursor).Get(dispatcher);
                 var count = 0;
-                foreach (var actor in _deciders)
+
+                // Round the actors from where the last batch ended, so that none is passed over for ever.
+                var start = next;
+                for (var i = 0; i < _deciders.Count && count < Batch; i++)
                 {
-                    if (count < Batch && wanting.Has(actor))
+                    var index = (start + i) % _deciders.Count;
+                    if (wanting.Has(_deciders[index]))
                     {
-                        due[count++] = actor;
+                        due[count++] = _deciders[index];
+                        next = index + 1;
                     }
                 }
 
@@ -246,48 +270,26 @@ public sealed partial class DecisionWorld
 
                 for (var i = 0; i < count && handoff.TryAssign(batch, out var ticket); i++)
                 {
-                    context.Write(produce).Schedule(context.Now, new ProduceRequest(ticket, due[i]));
+                    context.Write(produce[i % lanes]).Schedule(context.Now, new ProduceRequest(ticket, due[i]));
                     context.Write(consume).Schedule(context.Now, new ProduceRequest(ticket, due[i]));
+                    Interlocked.Increment(ref Counters.Dispatched);
                 }
 
+                context.Write(cursor).Set(dispatcher, next);
                 return Decision.Commit;
             });
         Clock.AddFixedStep(dispatch, SimulationDuration.FromMilliseconds(100), SimulationInstant.Zero);
 
-        // Producers only read, so the scheduler may run a whole batch at once: they wait for an evaluator rather
-        // than give their slot up. A holder waits for nothing else, so this cannot deadlock.
-        var free = new SemaphoreSlim(Options.Leases);
-        var producer = Clock.Handle(produce, Operation.Define<ProduceRequest, CommitResult>(
-            "decision.evaluate",
-            AccessSet.Union(_gatherAccess, AccessSet.Of(Access.Read(Wanting))),
-            (context, request) =>
-            {
-                if (!context.IsAlive(request.Actor) || !context.Read(Wanting).TryGet(request.Actor, out var reasons))
-                {
-                    return new(CommitStatus.NoChange, 0, null);
-                }
-
-                free.Wait();
-                try
-                {
-                    if (_evaluators.TryLease(out var lease))
-                    {
-                        using (lease)
-                        {
-                            var evaluator = lease.Value;
-                            var found = Evaluate(context, request.Actor, reasons, evaluator, out var header);
-                            handoff.TryPublish(
-                                context, request.Ticket, in header, evaluator.Plan.AsSpan(0, found ? evaluator.Length : 0));
-                        }
-                    }
-                }
-                finally
-                {
-                    free.Release();
-                }
-
-                return new(CommitStatus.NoChange, 0, null);
-            }));
+        var producers = new WorkSource[lanes];
+        for (var lane = 0; lane < lanes; lane++)
+        {
+            // Writing the lane is what makes the queue take one request at a time.
+            var claim = Clock.World.RegisterComponent<byte>($"decision.lane.{lane}");
+            producers[lane] = Clock.Handle(produce[lane], Operation.Define<ProduceRequest, CommitResult>(
+                $"decision.evaluate.{lane}",
+                AccessSet.Union(_gatherAccess, AccessSet.Of(Access.Read(Wanting), Access.Write(claim))),
+                (context, request) => Produce(context, handoff, request)));
+        }
 
         var buffer = new DecisionAction[8];
         Clock.Handle(
@@ -297,15 +299,27 @@ public sealed partial class DecisionWorld
                 AccessSet.Union(commit, AccessSet.Of(Access.Structure(Wanting))),
                 (context, request) =>
                 {
-                    // A slot that offers nothing leaves the actor wanting, for the next dispatch.
+                    // A slot that offers nothing leaves the actor wanting, for a later dispatch.
                     if (handoff.TryTake(context, request.Ticket, out var header, buffer, out var count) != HandoffStatus.Taken)
                     {
+                        Interlocked.Increment(ref Counters.Retried);
                         return Decision.Commit;
                     }
 
+                    Interlocked.Increment(ref Counters.Taken);
+                    Options.Probe?.Invoke(DecisionStage.Apply, request.Actor);
                     if (context.IsAlive(request.Actor))
                     {
-                        context.Write(Wanting).Remove(request.Actor);
+                        // An ask that arrived after this evaluation read them stays.
+                        var wanting = context.Write(Wanting);
+                        if (wanting.TryGet(request.Actor, out var want))
+                        {
+                            if (want.Asked == header.Asked)
+                            {
+                                wanting.Remove(request.Actor);
+                            }
+                        }
+
                         if (count != 0)
                         {
                             var proposal = new Proposal<DecisionAction>(
@@ -316,7 +330,46 @@ public sealed partial class DecisionWorld
 
                     return Decision.Commit;
                 }),
-            producer);
+            producers);
+    }
+
+    private CommitResult Produce(SimContext context, HandoffPipeline<StagedHeader, DecisionAction> handoff, ProduceRequest request)
+    {
+        if (!context.IsAlive(request.Actor) || !context.Read(Wanting).TryGet(request.Actor, out var want))
+        {
+            return new(CommitStatus.NoChange, 0, null);
+        }
+
+        if (!_evaluators.TryLease(out var lease))
+        {
+            Interlocked.Increment(ref Counters.LeaseRefusals);
+            return new(CommitStatus.Rejected, 0, "decision.evaluators");
+        }
+
+        using (lease)
+        {
+            var busy = Interlocked.Increment(ref Counters.EvaluatorsBusy);
+            for (var seen = Counters.EvaluatorHighWater; busy > seen;)
+            {
+                var found = Interlocked.CompareExchange(ref Counters.EvaluatorHighWater, busy, seen);
+                seen = found == seen ? busy : found;
+            }
+
+            try
+            {
+                var evaluator = lease.Value;
+                var found = Evaluate(context, request.Actor, want.Reasons, evaluator, out var header);
+                header = header with { Asked = want.Asked };
+                handoff.TryPublish(context, request.Ticket, in header, evaluator.Plan.AsSpan(0, found ? evaluator.Length : 0));
+                Options.Probe?.Invoke(DecisionStage.Evaluate, request.Actor);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref Counters.EvaluatorsBusy);
+            }
+        }
+
+        return new(CommitStatus.NoChange, 0, null);
     }
 
     private Operation<PeriodicTick, CommitResult> DefineTriggers() => Composed.Atomic<PeriodicTick>(

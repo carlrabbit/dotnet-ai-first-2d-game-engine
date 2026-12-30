@@ -86,6 +86,7 @@ public sealed partial class DecisionWorld
         ReadOnlySpan<int> roots = [Array.IndexOf(_goodIds, root)];
         evaluator.Traversal.Run(roots, new GoodGraph(this));
         var order = evaluator.Traversal.Order;
+        view.Overflows += Math.Max(0, order.Length - DecisionView.Goods);
         for (var i = order.Length - 1; i >= 0 && view.GoodCount < DecisionView.Goods; i--)
         {
             var good = _goodIds[order[i]];
@@ -102,6 +103,7 @@ public sealed partial class DecisionWorld
             {
                 if (view.RecipeCount == DecisionView.Recipes)
                 {
+                    view.Overflows++;
                     break;
                 }
 
@@ -204,8 +206,11 @@ public sealed partial class DecisionWorld
                 }
 
                 var listed = view.Place[p] == decider.Pantry && view.Goal == DecisionGoal.Supply && g == 0;
-                if (TryBelieve(context, actor, decider.Settlement, Subject(view.Place[p], view.Good[g]), out var amount) &&
-                    (amount > 0 || listed) && view.Stock.TryKnow(view.Place[p], view.Good[g], amount))
+                if (!TryBelieve(context, actor, decider.Settlement, Subject(view.Place[p], view.Good[g]), out var amount))
+                {
+                    view.Unknowns++;
+                }
+                else if ((amount > 0 || listed) && view.Stock.TryKnow(view.Place[p], view.Good[g], amount))
                 {
                     view.Opportunities++;
                 }
@@ -223,7 +228,7 @@ public sealed partial class DecisionWorld
                     0,
                     new NavPoint(Navigation.Content.Context("ground"), at.X, at.Z),
                     new NavPoint(Navigation.Content.Context("ground"), next.X, next.Z));
-                view.Travel[((from + 1) * DecisionView.Places) + to] = journey.Duration.Microseconds;
+                view.Travel[((from + 1) * DecisionView.Places) + to] = journey.IsKnown ? journey.Duration.Microseconds : -1;
             }
         }
     }
@@ -261,23 +266,37 @@ public sealed partial class DecisionWorld
     {
         var view = evaluator.View;
         var index = view.Place.AsSpan(0, view.PlaceCount).IndexOf(place);
-        if (index >= 0 || view.PlaceCount == DecisionView.Places || view.RouteQueries == DecisionView.Places)
+        if (index >= 0)
         {
             return index;
+        }
+
+        if (view.PlaceCount == DecisionView.Places || view.RouteQueries == DecisionView.Places)
+        {
+            view.Overflows++;
+            return -1;
         }
 
         var bodies = context.Read(Goods.Bodies);
         var start = PointOf(context, view.Actor);
         var goal = PointOf(context, place);
         view.RouteQueries++;
-        if (Navigation.Find(context, 0, start, goal, evaluator.Query) != RouteStatus.Success)
+        var status = Navigation.Find(context, 0, start, goal, evaluator.Query);
+        if (status != RouteStatus.Success)
         {
+            // No way there is a fact; not being able to tell is not.
+            if (status is not (RouteStatus.Unreachable or RouteStatus.InvalidGoal or RouteStatus.NoDomain))
+            {
+                view.Unknowns++;
+            }
+
             return -1;
         }
 
         var journey = Movement.EstimateRoute(0, start, evaluator.Query.Waypoints, default(NoConnectionDurations));
         if (!journey.IsKnown)
         {
+            view.Unknowns++;
             return -1;
         }
 

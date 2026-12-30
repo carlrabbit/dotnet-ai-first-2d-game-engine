@@ -122,6 +122,9 @@ public static class ActivityRejection
     /// <summary>The pending activation, its awaited run or its revision is not the one named.</summary>
     public const string Superseded = "activity.superseded";
 
+    /// <summary>The awaited run is no longer the one that ended last: the reservation can only be discarded.</summary>
+    public const string Obsolete = "activity.obsolete";
+
     /// <summary>A deferred start was asked for an actor with nothing to wait for.</summary>
     public const string NotBusy = "activity.not-busy";
     public const string Inactive = "activity.inactive";

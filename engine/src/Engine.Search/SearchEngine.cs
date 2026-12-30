@@ -103,7 +103,8 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
             var complete = termination == SearchTermination.Exhausted && !_lossy &&
                 _counters.DepthCut == 0 && _counters.Overflows == 0;
             return new SearchResult<TScore>(
-                _found, termination, complete, _score, _found ? _depths[_incumbent] : 0, _counters);
+                _found, termination, complete, _score, _found ? _depths[_incumbent] : 0, _counters,
+                domain.HasUnknowns || _counters.Unknown != 0);
         }
         finally
         {
@@ -198,6 +199,13 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
             return;
         }
 
+        if (disposition == SuccessorDisposition.Unknown)
+        {
+            _counters.Unknown++;
+            Discard(child, SearchEventKind.Unknown, depth);
+            return;
+        }
+
         var state = _workspace.Read(child);
         if (disposition == SuccessorDisposition.Refuse || !_domain.IsViable(state))
         {
@@ -208,6 +216,9 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
 
         var score = _domain.Score(state);
         var goal = _domain.IsGoal(state) && _domain.Accepts(state);
+
+        // A solution is offered whatever happens to its path; only going on from it costs depth and frontier.
+        var expand = !goal || (!_options.StopAtFirst && _domain.ContinuesPast(state));
         var keyed = false;
         var replace = -1;
         var shadowed = false;
@@ -252,16 +263,18 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
             return;
         }
 
-        if (!goal && depth >= _options.MaxDepth)
+        var cut = expand && depth >= _options.MaxDepth;
+        if (cut && !goal)
         {
             _counters.DepthCut++;
             _workspace.Release(child);
             return;
         }
 
-        var frontier = new Frontier(0, child, goal ? default : _domain.Rank(state), _ordinal);
+        var frontier = new Frontier(0, child, expand && !cut ? _domain.Rank(state) : default, _ordinal);
         var beam = _options.Strategy == SearchStrategy.Beam;
-        if (!goal && beam && _next.Count == Capacity.Beam && !_next.IsBetterThanTop(frontier))
+        var outranked = expand && !cut && beam && _next.Count == Capacity.Beam && !_next.IsBetterThanTop(frontier);
+        if (outranked && !goal)
         {
             _lossy = true;
             _counters.BeamPruned++;
@@ -276,7 +289,8 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
             return;
         }
 
-        if (!goal && !beam && _best.Count == Capacity.Frontier)
+        var full = expand && !cut && !beam && _best.Count == Capacity.Frontier;
+        if (full && !goal)
         {
             _stopped = SearchTermination.Frontier;
             _workspace.Release(child);
@@ -323,8 +337,33 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
         {
             _trace?.Add(SearchEventKind.Goal, history, depth);
             Offer(score, history);
-            _workspace.Release(child);
-            return;
+            if (!expand)
+            {
+                _workspace.Release(child);
+                return;
+            }
+
+            // Recorded as a solution, but not going to be expanded: it must not count as visited.
+            if (cut || outranked || full)
+            {
+                if (cut)
+                {
+                    _counters.DepthCut++;
+                }
+                else if (outranked)
+                {
+                    _lossy = true;
+                    _counters.BeamPruned++;
+                }
+                else
+                {
+                    _stopped = SearchTermination.Frontier;
+                }
+
+                Forget(history);
+                _workspace.Release(child);
+                return;
+            }
         }
 
         _trace?.Add(SearchEventKind.Admitted, history, depth);
@@ -391,8 +430,11 @@ public sealed class SearchEngine<TDomain, TScalar, TAction, TScore, TKey> : Sear
         {
             _trace?.Add(SearchEventKind.Goal, 0, 0);
             Offer(_domain.Score(state), 0);
-            _workspace.Release(root);
-            return;
+            if (_options.StopAtFirst || !_domain.ContinuesPast(state))
+            {
+                _workspace.Release(root);
+                return;
+            }
         }
 
         if (_options.Deduplicate && _domain.TryKey(state, out var key))

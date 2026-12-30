@@ -104,6 +104,12 @@ public sealed class DecisionView
     public int Duplicates;
     public int Overflows;
 
+    /// <summary>
+    /// Facts this problem needs and the actor does not have: a relevant good at a known place with no belief
+    /// about it, or a known place whose way could not be told. Places nobody knows of are not counted.
+    /// </summary>
+    public int Unknowns;
+
     public EntityId[] Place { get; } = new EntityId[Places];
 
     /// <summary>Microseconds from the start (row 0) or from place i (row i + 1) to each place.</summary>
@@ -128,7 +134,7 @@ public sealed class DecisionView
         Actor = default;
         Goal = DecisionGoal.None;
         (Energy, Kitchen, Pantry, PlaceCount, GoodCount, RecipeCount, RouteQueries, Opportunities) = (0, -1, -1, 0, 0, 0, 0, 0);
-        (Facts, Duplicates, Overflows) = (0, 0, 0);
+        (Facts, Duplicates, Overflows, Unknowns) = (0, 0, 0, 0);
         Stock.Clear();
         Mass.Clear();
     }
@@ -174,6 +180,9 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
     public static readonly long PutTime = 200_000;
     private const long EnergyCost = 1_000_000;
 
+    /// <summary>Missing beliefs, and anything gathered that did not fit, leave the answer open.</summary>
+    public bool HasUnknowns => view.Unknowns > 0 || view.Overflows > 0;
+
     public void Initialize(BranchWriter<DecisionState> root) => root.Scalar = new DecisionState { At = -1, Energy = view.Energy };
 
     public void Expand(BranchView<DecisionState> parent, SearchExpansion<DecisionState, DecisionAction> expansion)
@@ -215,7 +224,14 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
                 if (p != at && Useful(parent.Slot, p) &&
                     expansion.TryBegin(new(DecisionActionKind.Walk, view.Place[p], default, default, 0), out var child))
                 {
-                    child.Scalar.Elapsed += view.Travel[((at + 1) * DecisionView.Places) + p];
+                    var travel = view.Travel[((at + 1) * DecisionView.Places) + p];
+                    if (travel < 0)
+                    {
+                        expansion.Unknown();
+                        continue;
+                    }
+
+                    child.Scalar.Elapsed += travel;
                     child.Scalar.At = p;
                     child.Scalar.Walked = true;
                     expansion.Admit();
@@ -296,10 +312,10 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
             return;
         }
 
-        if (view.Stock.TryTransfer(branches.Stock, child.Slot, here, view.Actor, view.Good[good], amount) is { } refused ||
-            view.Mass.TryChange(branches.Mass, child.Slot, view.Actor, amount * view.UnitMass[good], default, 0) is not null)
+        if ((view.Stock.TryTransfer(branches.Stock, child.Slot, here, view.Actor, view.Good[good], amount) ??
+            view.Mass.TryChange(branches.Mass, child.Slot, view.Actor, amount * view.UnitMass[good], default, 0)) is { } refused)
         {
-            expansion.Refuse();
+            Discard(expansion, refused);
             return;
         }
 
@@ -318,12 +334,17 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
             return;
         }
 
-        if (child.Scalar.Energy < recipe.Energy ||
-            !Change(child.Slot, recipe.First, -recipe.FirstAmount) ||
-            !Change(child.Slot, recipe.Second, -recipe.SecondAmount) ||
-            !Change(child.Slot, recipe.Output, recipe.OutputAmount))
+        if (child.Scalar.Energy < recipe.Energy)
         {
             expansion.Refuse();
+            return;
+        }
+
+        if ((Change(child.Slot, recipe.First, -recipe.FirstAmount) ??
+            Change(child.Slot, recipe.Second, -recipe.SecondAmount) ??
+            Change(child.Slot, recipe.Output, recipe.OutputAmount)) is { } refused)
+        {
+            Discard(expansion, refused);
             return;
         }
 
@@ -343,9 +364,9 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
             return;
         }
 
-        if (!Change(child.Slot, view.Good[0], -1))
+        if (Change(child.Slot, view.Good[0], -1) is { } refused)
         {
-            expansion.Refuse();
+            Discard(expansion, refused);
             return;
         }
 
@@ -364,9 +385,9 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
             return;
         }
 
-        if (view.Stock.TryTransfer(branches.Stock, child.Slot, view.Actor, here, view.Good[0], amount) is not null)
+        if (view.Stock.TryTransfer(branches.Stock, child.Slot, view.Actor, here, view.Good[0], amount) is { } refused)
         {
-            expansion.Refuse();
+            Discard(expansion, refused);
             return;
         }
 
@@ -375,16 +396,37 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
         expansion.Admit();
     }
 
-    private bool Change(int slot, DefinitionId<GoodsDefinition> good, long amount)
+    // Not knowing, not fitting and not possible are three different answers.
+    private static void Discard(SearchExpansion<DecisionState, DecisionAction> expansion, string reason)
     {
-        var index = view.IndexOfGood(good);
+        if (reason == ProjectionRejection.Unknown)
+        {
+            expansion.Unknown();
+        }
+        else if (reason == ProjectionRejection.Scratch)
+        {
+            expansion.Overflow();
+        }
+        else
+        {
+            expansion.Refuse();
+        }
+    }
+
+    private string? Change(int slot, DefinitionId<GoodsDefinition> good, long amount)
+    {
         if (amount == 0)
         {
-            return true;
+            return null;
         }
 
-        return index >= 0 &&
-            view.Stock.TryChange(branches.Stock, slot, view.Actor, good, amount) is null &&
-            view.Mass.TryChange(branches.Mass, slot, view.Actor, amount * view.UnitMass[index], default, 0) is null;
+        var index = view.IndexOfGood(good);
+        if (index < 0)
+        {
+            return ProjectionRejection.Unknown;
+        }
+
+        return view.Stock.TryChange(branches.Stock, slot, view.Actor, good, amount) ??
+            view.Mass.TryChange(branches.Mass, slot, view.Actor, amount * view.UnitMass[index], default, 0);
     }
 }

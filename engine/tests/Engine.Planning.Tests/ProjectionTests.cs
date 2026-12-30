@@ -124,13 +124,8 @@ public class ProjectionTests
         await Assert.That(projector.TryAdvance(ref copy, new SimulationInstant(-1))).IsEqualTo(NeedRejection.Time);
     }
 
-    private sealed class Crossing(SimulationDuration? duration) : IConnectionDurations
-    {
-        public SimulationDuration? Duration(int connection) => duration;
-    }
-
     [Test]
-    public async Task A_journey_is_timed_coarse_or_along_a_route_and_is_unknown_without_a_crossing_time()
+    public async Task A_journey_is_timed_coarse_or_along_a_route_and_an_undefined_crossing_is_unknown()
     {
         var world = new DecisionWorld(new DecisionOptions { Triggers = false });
         var ground = world.Navigation.Content.Context("ground");
@@ -139,11 +134,14 @@ public class ProjectionTests
         await Assert.That((coarse.Basis, coarse.Length, coarse.Duration.Microseconds))
             .IsEqualTo((JourneyBasis.Coarse, 500d, 2_500_000L));
 
-        RouteWaypoint[] route = [new(ground, 300, 100, 0), new(ground, 900, 900, -1), new(ground, 900, 1100, -1)];
-        var timed = world.Movement.EstimateRoute(0, from, route, new Crossing(SimulationDuration.FromSeconds(3)));
+        RouteWaypoint[] route = [new(ground, 300, 100, -1), new(ground, 300, 300, -1)];
+        var timed = world.Movement.EstimateRoute(0, from, route, default(NoConnectionDurations));
         await Assert.That((timed.Basis, timed.Length, timed.Duration.Microseconds))
-            .IsEqualTo((JourneyBasis.Route, 400d, 5_000_000L));
-        await Assert.That(world.Movement.EstimateRoute(0, from, route, default(NoConnectionDurations)).IsKnown).IsFalse();
+            .IsEqualTo((JourneyBasis.Route, 400d, 2_000_000L));
+
+        // A crossing the content does not define is not guessed at.
+        RouteWaypoint[] unknown = [new(ground, 300, 100, 0), new(ground, 900, 900, -1)];
+        await Assert.That(world.Movement.EstimateRoute(0, from, unknown, default(NoConnectionDurations)).IsKnown).IsFalse();
     }
 
     [Test]

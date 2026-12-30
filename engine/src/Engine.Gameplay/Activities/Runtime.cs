@@ -121,7 +121,7 @@ public sealed partial class ActivityRuntime
         .. _groups.Select(g => g.LifecycleAccess()),
         _pending is null
             ? AccessSet.None
-            : AccessSet.Of([Access.Structure(_pending), .. _adapters.Select(a => a.Parameters)]),
+            : AccessSet.Of([Access.Structure(_pending), .. ParameterClaims]),
     ]);
 
     /// <summary>The activity that has the actor busy: running, suspended or ending.</summary>

@@ -3,8 +3,9 @@ using Engine.Simulation;
 namespace Engine.Gameplay.Activities;
 
 /// <summary>
-/// The one activation of an actor that waits for its current activity to finish. The typed parameters are in
-/// the activity's own pending store. A consumed or discarded one stays as the high water of its revision.
+/// The one activation of an actor that waits for its current activity to finish. Its parameters are held only
+/// while it is outstanding, in a store shared by every deferrable activity of the same parameter type. A
+/// consumed or discarded record stays as the high water of its revision.
 /// </summary>
 /// <param name="Actor">The actor and incarnation that reserved it.</param>
 /// <param name="Group">The target's group.</param>
@@ -39,9 +40,44 @@ internal interface IPendingAdapter
 {
     AccessSet StartAccess { get; }
 
-    Claim Parameters { get; }
+    IPendingParameters Parameters { get; }
 
     Decision Begin(SimContext context, EntityId actor);
+}
+
+/// <summary>The pending parameters of one type: at most one record per actor with an outstanding activation.</summary>
+internal interface IPendingParameters
+{
+    Claim Structure { get; }
+
+    Claim Read { get; }
+
+    void Remove(SimContext context, EntityId actor);
+
+    int Count(SimContext context);
+}
+
+internal sealed class PendingParameters<TState>(ComponentStore<TState> store) : IPendingParameters
+    where TState : unmanaged
+{
+    public ComponentStore<TState> Store => store;
+
+    public Claim Structure => Access.Structure(store);
+
+    public Claim Read => Access.Read(store);
+
+    public void Remove(SimContext context, EntityId actor) => context.Write(store).Remove(actor);
+
+    public int Count(SimContext context)
+    {
+        var count = 0;
+        foreach (var _ in context.Read(store))
+        {
+            count++;
+        }
+
+        return count;
+    }
 }
 
 /// <summary>Deferred starting of one activity, with its parameters held typed until then.</summary>
@@ -49,7 +85,7 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
     where TState : unmanaged
 {
     private readonly Activity<TState> _activity;
-    private readonly ComponentStore<TState> _parameters;
+    private readonly PendingParameters<TState> _parameters;
     private readonly int _index;
     private Operation<DeferredStart<TState>, CommitResult>? _reserve;
 
@@ -57,8 +93,7 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
     {
         _activity = activity;
         _index = index;
-        var runtime = activity.Group.Runtime;
-        _parameters = runtime.World.RegisterComponent<TState>($"activity.pending.{activity.Name}");
+        _parameters = activity.Group.Runtime.ParametersOf<TState>();
     }
 
     /// <summary>
@@ -70,15 +105,17 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
 
     AccessSet IPendingAdapter.StartAccess => _activity.Group.StartAccess();
 
-    Claim IPendingAdapter.Parameters => Access.Structure(_parameters);
+    IPendingParameters IPendingAdapter.Parameters => _parameters;
 
     Decision IPendingAdapter.Begin(SimContext context, EntityId actor)
     {
-        if (!context.Read(_parameters).TryGet(actor, out var parameters))
+        if (!context.Read(_parameters.Store).TryGet(actor, out var parameters))
         {
             return Decision.Reject(ActivityRejection.Superseded);
         }
 
+        // The record goes with the reservation; a refused start restores both.
+        _parameters.Remove(context, actor);
         return _activity.Begin(context, new ActivityStart<TState>(actor, parameters));
     }
 
@@ -89,7 +126,7 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
             $"activity.defer.{_activity.Name}",
             AccessSet.Union(
             [
-                AccessSet.Of([Access.Structure(runtime.PendingStore), Access.Structure(_parameters)]),
+                AccessSet.Of([Access.Structure(runtime.PendingStore), .. runtime.ParameterClaims]),
                 AccessSet.Of([.. runtime.AllGroups.Select(g => g.RootClaim)]),
             ]),
             (context, start) =>
@@ -111,6 +148,12 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
                     return Decision.Reject(ActivityRejection.Pending);
                 }
 
+                // A superseded reservation of another type leaves no record behind.
+                if (had && previous.Outstanding)
+                {
+                    runtime.Adapter(previous.Activity).Parameters.Remove(context, start.Actor);
+                }
+
                 var next = new PendingActivation(
                     start.Actor, _activity.Group.Index, _index, previous.Revision + 1, true, awaited.Index, root.Run, start.Correlation);
                 if (had)
@@ -122,7 +165,7 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
                     pending.Add(start.Actor, next);
                 }
 
-                var parameters = context.Write(_parameters);
+                var parameters = context.Write(_parameters.Store);
                 if (parameters.Has(start.Actor))
                 {
                     parameters.Set(start.Actor, start.Parameters);
@@ -141,17 +184,50 @@ public sealed partial class ActivityRuntime
 {
     private readonly List<IPendingAdapter> _adapters = [];
     private readonly List<Action> _sealingAdapters = [];
+    private readonly Dictionary<Type, IPendingParameters> _parameters = [];
     private ComponentStore<PendingActivation>? _pending;
     private Operation<PendingReference, CommitResult>? _activate;
     private Operation<PendingReference, CommitResult>? _discard;
+
+    internal IEnumerable<Claim> ParameterClaims => _parameters.Values.Select(p => p.Structure);
+
+    internal IPendingAdapter Adapter(int index) => _adapters[index];
+
+    internal PendingParameters<TState> ParametersOf<TState>()
+        where TState : unmanaged
+    {
+        if (!_parameters.TryGetValue(typeof(TState), out var parameters))
+        {
+            parameters = new PendingParameters<TState>(World.RegisterComponent<TState>($"activity.pending.{typeof(TState).FullName}"));
+            _parameters.Add(typeof(TState), parameters);
+        }
+
+        return (PendingParameters<TState>)parameters;
+    }
+
+    /// <summary>What <see cref="CountPendingParameters"/> needs.</summary>
+    public AccessSet PendingParameterAccess() => AccessSet.Of([.. _parameters.Values.Select(p => p.Read)]);
+
+    /// <summary>Parameter records held now: one for each actor with an outstanding activation, whatever its type.</summary>
+    public int CountPendingParameters(SimContext context)
+    {
+        var count = 0;
+        foreach (var parameters in _parameters.Values)
+        {
+            count += parameters.Count(context);
+        }
+
+        return count;
+    }
 
     internal ComponentStore<PendingActivation> PendingStore =>
         _pending ?? throw new ActivityException("activity.deferral", "No activity is deferrable.");
 
     /// <summary>
-    /// Starts the pending activation and consumes it in one scope. Refused while the actor is busy, when the
-    /// awaited run is not finished or when the revision is not the outstanding one; a refused start leaves the
-    /// reservation as it was.
+    /// Starts the pending activation and consumes it in one scope. Refused when the revision is not the
+    /// outstanding one, while the awaited run is not finished, when it is no longer the last run of its group
+    /// (<see cref="ActivityRejection.Obsolete"/>: withdraw it with <see cref="Discard"/>), and when the start
+    /// itself is refused. A refusal leaves the reservation as it was.
     /// </summary>
     public Operation<PendingReference, CommitResult> Activate =>
         _activate ?? throw new ActivityException("activity.unsealed", "Seal a runtime with a deferrable activity first.");
@@ -218,15 +294,26 @@ public sealed partial class ActivityRuntime
             "activity.activate",
             AccessSet.Union(
             [
-                AccessSet.Of([Access.Structure(_pending), .. _adapters.Select(a => a.Parameters)]),
+                AccessSet.Of([Access.Structure(_pending), .. ParameterClaims]),
                 .. _adapters.Select(a => a.StartAccess),
             ]),
             (context, named) =>
             {
-                if (!TryReadPending(context, named.Actor, out var pending) || !pending.Outstanding ||
-                    pending.Revision != named.Revision)
+                if (!TryOutstanding(context, named, out var pending))
                 {
                     return Decision.Reject(ActivityRejection.Superseded);
+                }
+
+                // The awaited run, of this incarnation and group, must be the one that ended.
+                if (!context.Read(_groups[pending.AwaitedGroup].Roots).TryGet(named.Actor, out var awaited) ||
+                    awaited.Run != pending.AwaitedRun || awaited.Status == ActivityStatus.None)
+                {
+                    return Decision.Reject(ActivityRejection.Obsolete);
+                }
+
+                if (awaited.Status is not (ActivityStatus.Completed or ActivityStatus.Failed or ActivityStatus.Cancelled))
+                {
+                    return Decision.Reject(ActivityRejection.Busy);
                 }
 
                 context.Write(_pending).Set(named.Actor, pending with { Outstanding = false });
@@ -234,17 +321,21 @@ public sealed partial class ActivityRuntime
             });
         _discard = Composed.Atomic<PendingReference>(
             "activity.discard",
-            AccessSet.Of(Access.Write(_pending)),
+            AccessSet.Of([Access.Write(_pending), .. ParameterClaims]),
             (context, named) =>
             {
-                if (!TryReadPending(context, named.Actor, out var pending) || !pending.Outstanding ||
-                    pending.Revision != named.Revision)
+                if (!TryOutstanding(context, named, out var pending))
                 {
                     return Decision.Reject(ActivityRejection.Superseded);
                 }
 
                 context.Write(_pending).Set(named.Actor, pending with { Outstanding = false });
+                _adapters[pending.Activity].Parameters.Remove(context, named.Actor);
                 return Decision.Commit;
             });
     }
+
+    private bool TryOutstanding(SimContext context, PendingReference named, out PendingActivation pending) =>
+        TryReadPending(context, named.Actor, out pending) && pending.Outstanding && pending.Actor == named.Actor &&
+        pending.Revision == named.Revision;
 }

@@ -122,3 +122,132 @@ public class PendingActivationTests
         await Assert.That(Pending().AwaitedGroup).IsEqualTo(hands.Index);
     }
 }
+
+public class PendingParameterTests
+{
+    // One activity that can be refused release, and four that may be deferred behind it: two share a type.
+    private sealed class Stage
+    {
+        public Stage()
+        {
+            var world = new SimulationWorld();
+            Clock = world.Coordinate();
+            Runtime = new ActivityRuntime(Clock);
+            var hands = Runtime.AddGroup("hands");
+            var feet = Runtime.AddGroup("feet");
+            Held = world.RegisterComponent<int>("held");
+            var touch = AccessSet.Of(Access.Structure(Held));
+            var take = Composed.Atomic<EntityId>("take", touch, (context, actor) =>
+            {
+                context.Write(Held).Add(actor, 1);
+                return Decision.Commit;
+            });
+            var give = Composed.Atomic<EntityId>("give", touch, (context, actor) =>
+            {
+                if (Stuck)
+                {
+                    return Decision.Reject("stuck");
+                }
+
+                context.Write(Held).Remove(actor);
+                return Decision.Commit;
+            });
+            Carry = hands.Add(Activity.Define<int>("carry", body => body.Holding(
+                take, static (actor, _) => actor, give, static (actor, _) => actor,
+                kept => kept.Wait(static (_, _) => SimulationDuration.FromSeconds(10)))));
+            var count = hands.Add(Activity.Define<int>("count", body => body.Wait(static (_, _) => SimulationDuration.FromSeconds(5))));
+            var sort = hands.Add(Activity.Define<int>("sort", body => body.Wait(static (_, _) => SimulationDuration.FromSeconds(5))));
+            var walk = feet.Add(Activity.Define<long>("walk", body => body.Wait(static (_, _) => SimulationDuration.FromSeconds(5))));
+            Count = Runtime.Deferrable(count);
+            Sort = Runtime.Deferrable(sort);
+            Walk = Runtime.Deferrable(walk);
+            Runtime.Seal();
+        }
+
+        public SimulationCoordinator Clock { get; }
+
+        public ActivityRuntime Runtime { get; }
+
+        public ComponentStore<int> Held { get; }
+
+        public Activity<int> Carry { get; }
+
+        public DeferredActivation<int> Count { get; }
+
+        public DeferredActivation<int> Sort { get; }
+
+        public DeferredActivation<long> Walk { get; }
+
+        public bool Stuck { get; set; } = true;
+
+        public int Parameters => Clock.Execute(
+            Operation.Define<int, int>("parameters", Runtime.PendingParameterAccess(), (context, _) => Runtime.CountPendingParameters(context)), 0);
+
+        public EntityId Busy()
+        {
+            var actor = Clock.Setup(context => context.CreateEntity());
+            Clock.Execute(Carry.Start, new ActivityStart<int>(actor, 1));
+            Clock.AdvanceBy(SimulationDuration.FromSeconds(1));
+            Clock.Execute(Runtime.Cancel, actor);
+            Clock.AdvanceBy(SimulationDuration.Zero);
+            return actor;
+        }
+
+        public PendingActivation Pending(EntityId actor) => Clock.Setup(context =>
+        {
+            Runtime.TryReadPending(context, actor, out var pending);
+            return pending;
+        });
+
+        public string? Activate(EntityId actor) =>
+            Clock.Execute(Runtime.Activate, new PendingReference(actor, Pending(actor).Revision)).Reason;
+    }
+
+    [Test]
+    public async Task Superseding_across_types_holds_one_record_and_consumption_or_discard_frees_it()
+    {
+        var stage = new Stage();
+        var actor = stage.Busy();
+        for (var round = 0; round < 20; round++)
+        {
+            stage.Clock.Execute(stage.Count.Reserve, new DeferredStart<int>(actor, round, 1, true));
+            stage.Clock.Execute(stage.Sort.Reserve, new DeferredStart<int>(actor, round, 2, true));
+            await Assert.That(stage.Parameters).IsEqualTo(1);
+            stage.Clock.Execute(stage.Walk.Reserve, new DeferredStart<long>(actor, round, 3, true));
+            await Assert.That(stage.Parameters).IsEqualTo(1);
+        }
+
+        // Not while the awaited run still holds its obligation.
+        await Assert.That(stage.Activate(actor)).IsEqualTo(ActivityRejection.Busy);
+        await Assert.That(stage.Pending(actor).Outstanding).IsTrue();
+
+        var revision = stage.Pending(actor).Revision;
+        await Assert.That(stage.Clock.Execute(stage.Runtime.Discard, new PendingReference(actor, revision)).IsCommitted).IsTrue();
+        await Assert.That(stage.Parameters).IsEqualTo(0);
+
+        stage.Clock.Execute(stage.Count.Reserve, new DeferredStart<int>(actor, 7, 4, false));
+        stage.Stuck = false;
+        stage.Clock.Execute(stage.Runtime.Retry, actor);
+        stage.Clock.AdvanceBy(SimulationDuration.Zero);
+        await Assert.That(stage.Activate(actor)).IsNull();
+        await Assert.That((stage.Parameters, stage.Pending(actor).Revision)).IsEqualTo((0, revision + 1));
+    }
+
+    [Test]
+    public async Task A_destroyed_actor_leaves_nothing_behind_and_its_reused_index_starts_clean()
+    {
+        var stage = new Stage();
+        var actor = stage.Busy();
+        stage.Clock.Execute(stage.Walk.Reserve, new DeferredStart<long>(actor, 1, 1, false));
+        var reference = new PendingReference(actor, stage.Pending(actor).Revision);
+        stage.Clock.Setup(context => context.DestroyEntity(actor));
+        await Assert.That(stage.Parameters).IsEqualTo(0);
+
+        stage.Stuck = false;
+        var next = stage.Busy();
+        await Assert.That(next.Index).IsEqualTo(actor.Index);
+        await Assert.That(stage.Pending(next).Revision).IsEqualTo(0);
+        await Assert.That(stage.Clock.Execute(stage.Runtime.Activate, reference).Reason).IsEqualTo(ActivityRejection.Superseded);
+        await Assert.That(stage.Clock.Execute(stage.Runtime.Discard, reference).Reason).IsEqualTo(ActivityRejection.Superseded);
+    }
+}

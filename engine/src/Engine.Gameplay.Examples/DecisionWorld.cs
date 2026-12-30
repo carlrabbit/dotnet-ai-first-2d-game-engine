@@ -50,6 +50,12 @@ public sealed record DecisionOptions(
     /// <summary>Authored in addition to <see cref="DecisionContent.Recipes"/>.</summary>
     public IReadOnlyList<RecipeText> MoreRecipes { get; init; } = [];
 
+    /// <summary>
+    /// Called inside each staged execution, while it holds its lease or its slot. For injecting slow or failing
+    /// work when verifying the handoff.
+    /// </summary>
+    public Action<DecisionStage, EntityId>? Probe { get; init; }
+
     /// <summary>Whether the world asks by itself when idle or hungry. Off, only explicit asks and plan ends do.</summary>
     public bool Triggers { get; init; } = true;
 }
@@ -63,7 +69,11 @@ public sealed class DecisionCounters
     public long Deferred;
     public long Refused;
     public long Obsolete;
+    /// <summary>No plan, and knowledge and search were enough to say there is none.</summary>
     public long NoPlan;
+
+    /// <summary>No plan, but something relevant was unknown or left unexplored.</summary>
+    public long Inconclusive;
     public long Expansions;
     public long Attempts;
     public long RouteQueries;
@@ -74,9 +84,32 @@ public sealed class DecisionCounters
 
     /// <summary>Lifecycle notices delivered to the one consumer of the composition.</summary>
     public long Notices;
+
+    /// <summary>Staged slots handed out, and results consumed.</summary>
+    public long Dispatched;
+    public long Taken;
+
+    /// <summary>Slots that offered nothing; their actors stay wanting and are dispatched again later.</summary>
+    public long Retried;
+
+    /// <summary>Evaluations that found no free evaluator; the lanes are meant to keep this at zero.</summary>
+    public long LeaseRefusals;
+
+    public int EvaluatorsBusy;
+    public int EvaluatorHighWater;
 }
 
-internal readonly record struct StagedHeader(EntityId Actor, long Revision, int Cursor, DecisionGoal Goal);
+internal readonly record struct StagedHeader(EntityId Actor, long Revision, int Cursor, DecisionGoal Goal, long Asked);
+
+/// <summary>The reasons an actor waits to be evaluated for; <paramref name="Asked"/> rises with every ask.</summary>
+public readonly record struct Want(ulong Reasons, long Asked);
+
+/// <summary>The two halves of a staged decision.</summary>
+public enum DecisionStage
+{
+    Evaluate,
+    Apply,
+}
 
 internal readonly record struct ProduceRequest(SlotTicket Ticket, EntityId Actor);
 
@@ -116,7 +149,7 @@ public sealed partial class DecisionWorld
         Deciders = world.RegisterComponent<Decider>("decision.deciders");
         Intents = world.RegisterComponent<PlanIntent>("decision.intents");
         Zombies = world.RegisterComponent<Zombie>("decision.zombies");
-        Wanting = world.RegisterComponent<ulong>("decision.wanting");
+        Wanting = world.RegisterComponent<Want>("decision.wanting");
         Chasing = world.RegisterComponent<NavPoint>("decision.chasing");
         Energy = Reservoir.Register(world, "decision.energy");
         Personal = world.RegisterRelationship<EntityId, PlaceGood, Known<StockFact>>(
@@ -191,7 +224,7 @@ public sealed partial class DecisionWorld
 
     public ComponentStore<Zombie> Zombies { get; }
 
-    public ComponentStore<ulong> Wanting { get; }
+    public ComponentStore<Want> Wanting { get; }
 
     /// <summary>Where a zombie was last sent.</summary>
     public ComponentStore<NavPoint> Chasing { get; }

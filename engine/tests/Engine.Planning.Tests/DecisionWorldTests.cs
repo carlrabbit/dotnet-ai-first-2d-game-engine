@@ -210,6 +210,32 @@ public class DecisionWorldTests
     }
 
     [Test]
+    public async Task Missing_beliefs_leave_no_plan_inconclusive_and_known_emptiness_concludes_it()
+    {
+        var village = new Village();
+        var world = village.World;
+        world.Report(village.Settlement, village.Store, "water", 1);
+        var clone = village.Clone();
+        var open = world.Consider(clone).Result;
+        await Assert.That((open.Found, open.Complete, open.Uncertain, open.Conclusive)).IsEqualTo((false, true, true, false));
+        world.Ask(clone);
+        world.Run(0.05);
+        await Assert.That((world.Counters.Inconclusive, world.Counters.NoPlan)).IsEqualTo((1L, 0L));
+
+        // Every relevant good at every place it knows is now believed about: there is no way.
+        foreach (var place in (EntityId[])[village.Kitchen, village.Store])
+        {
+            foreach (var good in (string[])["meal", "grain", "flour", "water"])
+            {
+                world.Report(village.Settlement, place, good, place == village.Store && good == "water" ? 1 : 0);
+            }
+        }
+
+        var closed = world.Consider(clone).Result;
+        await Assert.That((closed.Found, closed.Conclusive)).IsEqualTo((false, true));
+    }
+
+    [Test]
     public async Task Staged_evaluation_reaches_the_same_outcome_as_direct()
     {
         var outcomes = new List<(long, long, PlanStatus)>();

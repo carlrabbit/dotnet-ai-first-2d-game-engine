@@ -77,7 +77,10 @@ public sealed partial class NavigationService
         return true;
     }
 
-    /// <summary>Removes the points a leg boundary left in the middle of a straight stretch.</summary>
+    /// <summary>
+    /// Removes the points a leg boundary left in the middle of a straight stretch. A connection's entry and the
+    /// exit that follows it are where the route leaves and rejoins walking: both stay, whatever their shape.
+    /// </summary>
     private static void Simplify(List<RouteWaypoint> points, NavPoint start)
     {
         var kept = 0;
@@ -86,7 +89,7 @@ public sealed partial class NavigationService
         for (var i = 0; i < points.Count; i++)
         {
             var point = points[i];
-            if (i + 1 < points.Count && point.Connection < 0 && point.Context == context && points[i + 1].Context == context &&
+            if (i + 1 < points.Count && point.Connection < 0 && (kept == 0 || points[kept - 1].Connection < 0) && point.Context == context && points[i + 1].Context == context &&
                 Geometry2.PointSegment(point.X, point.Z, x, z, points[i + 1].X, points[i + 1].Z) < 1e-6)
             {
                 continue;

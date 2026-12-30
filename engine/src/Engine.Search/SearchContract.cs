@@ -92,6 +92,10 @@ public record struct SearchCounters
     public int Stale;
     public int DepthCut;
     public int Overflows;
+
+    /// <summary>Successors whose possibility the gathered knowledge could not decide.</summary>
+    public int Unknown;
+
     public int History;
     public int FrontierHighWater;
     public int BranchHighWater;
@@ -99,8 +103,10 @@ public record struct SearchCounters
 }
 
 /// <summary>
-/// What a search found and why it stopped. <see cref="Complete"/> means the whole space within the depth
-/// limit was covered without loss: only then is a missing solution proof of none, and the incumbent the best.
+/// What a search found and why it stopped. <see cref="Complete"/> means every modeled alternative within the
+/// depth limit was covered without loss. <see cref="Uncertain"/> means knowledge relevant to the problem was
+/// missing. Only when <see cref="Conclusive"/> is a missing solution proof of none, and the incumbent the best.
+/// A found incumbent is usable either way.
 /// </summary>
 public readonly record struct SearchResult<TScore>(
     bool Found,
@@ -108,8 +114,12 @@ public readonly record struct SearchResult<TScore>(
     bool Complete,
     TScore Score,
     int PlanLength,
-    SearchCounters Counters)
-    where TScore : unmanaged;
+    SearchCounters Counters,
+    bool Uncertain)
+    where TScore : unmanaged
+{
+    public bool Conclusive => Complete && !Uncertain;
+}
 
 /// <summary>
 /// The authored meaning of a search. Every member is a synchronous, side effect free function of detached
@@ -130,6 +140,18 @@ public interface ISearchDomain<TScalar, TAction, TScore, TKey>
 
     /// <summary>A further condition a goal state must meet to be a solution.</summary>
     bool Accepts(BranchView<TScalar> state) => true;
+
+    /// <summary>
+    /// Whether a solution is still expanded, because something beyond it may be better. False ends the path
+    /// there. Asked only of accepted goal states.
+    /// </summary>
+    bool ContinuesPast(BranchView<TScalar> state) => false;
+
+    /// <summary>
+    /// True when the gathered input lacks a fact that could change the outcome of this problem. The domain
+    /// decides what is relevant; asked once per run.
+    /// </summary>
+    bool HasUnknowns => false;
 
     /// <summary>A sound intermediate constraint: false only when no continuation can be a solution.</summary>
     bool IsViable(BranchView<TScalar> state) => true;
@@ -184,6 +206,7 @@ internal enum SuccessorDisposition
     Admit,
     Refuse,
     Overflow,
+    Unknown,
 }
 
 /// <summary>
@@ -210,6 +233,11 @@ public readonly ref struct SearchExpansion<TScalar, TAction>
 
     /// <summary>The child did not fit its scratch storage: the search is no longer complete.</summary>
     public void Overflow() => _host.Settle(SuccessorDisposition.Overflow);
+
+    /// <summary>
+    /// A fact the action needs is not known: it is neither offered nor ruled out, and the result is uncertain.
+    /// </summary>
+    public void Unknown() => _host.Settle(SuccessorDisposition.Unknown);
 }
 
 public enum SearchTraceLevel
@@ -233,6 +261,7 @@ public enum SearchEventKind
     BeamPruned,
     Stale,
     Stopped,
+    Unknown,
 }
 
 /// <summary><see cref="History"/> is the state concerned or, for a discarded successor, its parent.</summary>
