@@ -5,5 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Engine.Gameplay/Engine.Gameplay.csproj" />
+    <ProjectReference Include="../Engine.Navigation/Engine.Navigation.csproj" />
+    <ProjectReference Include="../Engine.Planning/Engine.Planning.csproj" />
+    <ProjectReference Include="../Engine.Search/Engine.Search.csproj" />
   </ItemGroup>
 </Project>

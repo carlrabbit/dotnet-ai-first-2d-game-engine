@@ -1,0 +1,350 @@
+using System.Text.Json;
+using Engine.Gameplay.Activities;
+using Engine.Gameplay.Items;
+using Engine.Gameplay.Needs;
+using Engine.Gameplay.Perception;
+using Engine.Navigation;
+using Engine.Planning;
+using Engine.Search;
+using Engine.Simulation;
+
+namespace Engine.Gameplay.Examples;
+
+public readonly record struct DecisionPlace(bool Kitchen);
+
+/// <summary>What an actor is by role: the kitchen it may use, the pantry it works for, its settlement.</summary>
+public readonly record struct Decider(EntityId Kitchen, EntityId Pantry, EntityId Settlement);
+
+public readonly record struct PlanIntent(DecisionGoal Goal);
+
+public readonly record struct Zombie(int Index);
+
+/// <param name="Good">The position of the definition in the goods catalog: an endpoint is limited to 16 bytes.</param>
+public readonly record struct PlaceGood(EntityId Place, int Good);
+
+public readonly record struct StockFact(long Amount) : IComparable<StockFact>
+{
+    public int CompareTo(StockFact other) => Amount.CompareTo(other.Amount);
+}
+
+public readonly record struct DecisionStep(EntityId Actor, DecisionAction Action);
+
+public readonly record struct CookJob(DecisionAction Action, SimulationDuration Duration);
+
+/// <summary>Why an actor is asked to think again.</summary>
+public static class ReconsiderReason
+{
+    public const ulong Idle = 1;
+    public const ulong Urgent = 2;
+    public const ulong PlanEnded = 4;
+    public const ulong Observed = 8;
+    public const ulong Retry = 16;
+}
+
+/// <param name="Strategy">How every evaluation searches.</param>
+/// <param name="Staged">Evaluate in one stage and commit in a later one, through a bounded handoff.</param>
+/// <param name="Leases">Evaluators that may work at once.</param>
+public sealed record DecisionOptions(
+    SearchStrategy Strategy = SearchStrategy.BestFirst, bool Staged = false, int Leases = 1, bool Bound = false)
+{
+    /// <summary>Authored in addition to <see cref="DecisionContent.Recipes"/>.</summary>
+    public IReadOnlyList<RecipeText> MoreRecipes { get; init; } = [];
+
+    /// <summary>Whether the world asks by itself when idle or hungry. Off, only explicit asks and plan ends do.</summary>
+    public bool Triggers { get; init; } = true;
+}
+
+/// <summary>Cumulative evidence of the evaluations of one world.</summary>
+public sealed class DecisionCounters
+{
+    public long Evaluations;
+    public long Found;
+    public long Accepted;
+    public long Deferred;
+    public long Refused;
+    public long Obsolete;
+    public long NoPlan;
+    public long Expansions;
+    public long Attempts;
+    public long RouteQueries;
+    public long StepsStarted;
+}
+
+internal readonly record struct StagedHeader(EntityId Actor, long Revision, int Cursor, DecisionGoal Goal);
+
+internal readonly record struct ProduceRequest(SlotTicket Ticket, EntityId Actor);
+
+/// <summary>
+/// The compact decision composition: clones and survivors decide what to fetch, cook, eat and supply from what
+/// each knows, and carry it out by real movement, stock transfers, energy use and hunger. Zombies only perceive
+/// and move: they have no plan and no search workspace.
+/// </summary>
+public sealed partial class DecisionWorld
+{
+    public const byte Seen = 2;
+    public const double Hungry = 20;
+    public const double Starving = 60;
+    public const double MealNutrition = 60;
+    public const long SupplyTarget = 2;
+    public const int Batch = 64;
+
+    private readonly List<EntityId> _deciders = [];
+    private readonly List<EntityId> _zombies = [];
+    private readonly DefinitionId<ResourceDefinition> _energy;
+    private readonly DefinitionId<GoodsDefinition>[] _goodIds;
+
+    public DecisionWorld(DecisionOptions? options = null)
+    {
+        Options = options ?? new DecisionOptions();
+        Goods = new GoodsWorld(GoodsModules.Standard.Append(DecisionContent.Goods));
+        _energy = Goods.Resources.IdOf("charge");
+        _goodIds = [.. Goods.Catalog.Ids];
+        Recipes = new DefinitionCatalog<DecisionRecipe>(
+            DecisionContent.Recipes.Concat(Options.MoreRecipes).Select(Recipe),
+            recipe => DecisionRecipe.Validate(recipe, Goods.Catalog));
+        ByOutput = new(Recipes, recipe => recipe.Output);
+
+        Clock = Goods.Clock;
+        var world = Clock.World;
+        Places = world.RegisterComponent<DecisionPlace>("decision.places");
+        Deciders = world.RegisterComponent<Decider>("decision.deciders");
+        Intents = world.RegisterComponent<PlanIntent>("decision.intents");
+        Zombies = world.RegisterComponent<Zombie>("decision.zombies");
+        Wanting = world.RegisterComponent<ulong>("decision.wanting");
+        Energy = Reservoir.Register(world, "decision.energy");
+        Personal = world.RegisterRelationship<EntityId, PlaceGood, Known<StockFact>>(
+            "decision.knows", EndpointPolicy.Live, EndpointPolicy.Domain);
+        Shared = world.RegisterRelationship<EntityId, PlaceGood, Known<StockFact>>(
+            "decision.settlement-knows", EndpointPolicy.Live, EndpointPolicy.Domain);
+        Members = world.RegisterRelationship<EntityId, EntityId, Membership>(
+            "decision.member-of", EndpointPolicy.Live, EndpointPolicy.Live);
+        Appetites = new DefinitionCatalog<AppetiteDefinition>([new("steady", 0.05, 1)], HungerNeed.Validate);
+        Hunger = new(world, new HungerNeed(Appetites));
+
+        Navigation = NavigationService.Compose(
+            world,
+            LoadTerrain(),
+            Goods.Bodies,
+            [new NavigationProfile { Name = "walker", Domains = ["land"], Radius = 30, ObstructionRole = "movement" }],
+            new NavigationOptions(8));
+        Runtime = new ActivityRuntime(Clock);
+        Group = Runtime.AddGroup("decision");
+        Movement = MovementService.Compose(
+            Navigation,
+            Clock,
+            SimulationDuration.FromMilliseconds(100),
+            // Actors share destinations and do not block each other: crowding is not what this composition is about.
+            [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 200, CollisionCategories = 0 }],
+            [Group]);
+        Reconsider = new CoalescedRequests(Clock, "decision.reconsider", SimulationDuration.FromMilliseconds(100));
+
+        DefineActivities();
+        Plans = new PlanStore<DecisionAction>(world, "decision");
+        Commitment = new PlanCommitment<DecisionAction>(Plans, Runtime, new Executor(this));
+        Group.Observe(DefineProgress);
+        Runtime.Seal();
+        ComposeDeciding();
+    }
+
+    public DecisionOptions Options { get; }
+
+    public DecisionCounters Counters { get; } = new();
+
+    public GoodsWorld Goods { get; }
+
+    public SimulationCoordinator Clock { get; }
+
+    public DefinitionCatalog<DecisionRecipe> Recipes { get; }
+
+    public DefinitionIndex<DecisionRecipe, DefinitionId<GoodsDefinition>> ByOutput { get; }
+
+    public DefinitionCatalog<AppetiteDefinition> Appetites { get; }
+
+    public Need<HungerState, HungerPace, Nutrition> Hunger { get; }
+
+    public NavigationService Navigation { get; }
+
+    public MovementService Movement { get; }
+
+    public ActivityRuntime Runtime { get; }
+
+    public ActivityGroup Group { get; }
+
+    public CoalescedRequests Reconsider { get; }
+
+    public PlanStore<DecisionAction> Plans { get; }
+
+    public PlanCommitment<DecisionAction> Commitment { get; }
+
+    public ComponentStore<DecisionPlace> Places { get; }
+
+    public ComponentStore<Decider> Deciders { get; }
+
+    public ComponentStore<PlanIntent> Intents { get; }
+
+    public ComponentStore<Zombie> Zombies { get; }
+
+    public ComponentStore<ulong> Wanting { get; }
+
+    public ComponentStore<Reservoir> Energy { get; }
+
+    public RelationshipStore<EntityId, PlaceGood, Known<StockFact>> Personal { get; }
+
+    public RelationshipStore<EntityId, PlaceGood, Known<StockFact>> Shared { get; }
+
+    public RelationshipStore<EntityId, EntityId, Membership> Members { get; }
+
+    public DefinitionId<GoodsDefinition> Good(string name) => Goods.Id(name);
+
+    private PlaceGood Subject(EntityId place, DefinitionId<GoodsDefinition> good) => new(place, Array.IndexOf(_goodIds, good));
+
+    public AdvanceResult Run(double seconds) =>
+        Clock.AdvanceBy(SimulationDuration.FromMicroseconds((long)(seconds * 1e6)));
+
+    public EntityId SpawnSettlement() => Clock.Setup(context => context.CreateEntity());
+
+    public EntityId SpawnPlace(int x, int z, bool kitchen = false, long energy = 1_000) => Clock.Setup(context =>
+    {
+        var id = context.CreateEntity();
+        Goods.Items.Initialize(context, id, container: new Container(GoodsCategory.All));
+        context.Write(Goods.Bodies).Add(id, Goods.Body("crate", x, z));
+        context.Write(Places).Add(id, new DecisionPlace(kitchen));
+        if (kitchen)
+        {
+            context.Write(Energy).Add(id, new Reservoir(_energy, energy, long.MaxValue));
+        }
+
+        return id;
+    });
+
+    /// <summary>A clone belongs to a settlement, may cook at its kitchen and supplies its pantry.</summary>
+    public EntityId SpawnClone(
+        int x, int z, EntityId settlement, EntityId kitchen, EntityId pantry = default, double hunger = 30) =>
+        Spawn(x, z, new Decider(kitchen, pantry, settlement), hunger);
+
+    /// <summary>A survivor knows only what it has seen itself and cooks nothing.</summary>
+    public EntityId SpawnSurvivor(int x, int z, double hunger = 30) => Spawn(x, z, default, hunger);
+
+    public EntityId SpawnZombie(int x, int z)
+    {
+        var id = Goods.SpawnPerson(x, z);
+        Clock.Setup(context =>
+        {
+            context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
+            context.Write(Zombies).Add(id, new Zombie(_zombies.Count));
+            return true;
+        });
+        _zombies.Add(id);
+        return id;
+    }
+
+    /// <summary>Sets what really lies at a holder.</summary>
+    public void Put(EntityId holder, string good, long amount)
+    {
+        var result = Clock.Execute(Goods.Goods.Produce, new StockChange<GoodsDefinition>(holder, Good(good), amount));
+        if (!result.IsCommitted)
+        {
+            throw new SimulationException("decision.stock", result.Reason!);
+        }
+    }
+
+    public long Amount(EntityId holder, string good) => Clock.Setup(context =>
+        context.Read(Goods.Goods.Stock).TryGet(holder, Good(good), out var amount) ? amount : 0);
+
+    /// <summary>Gives a member of a settlement, or the settlement, a report of what was at a place.</summary>
+    public void Report(EntityId recipient, EntityId place, string good, long amount) => Clock.Setup(context =>
+    {
+        var fact = new Known<StockFact>(new(amount), context.Now, Seen, KnowledgePresence.Present);
+        var store = context.Read(Deciders).Has(recipient) ? Personal : Shared;
+        return Knowledge.Acquire(context, store, recipient, Subject(place, Good(good)), in fact);
+    });
+
+    public void Ask(EntityId actor, ulong reasons = ReconsiderReason.Idle) =>
+        Clock.Setup(context => Reconsider.Request(context, actor, reasons, context.Now));
+
+    public PlanHeader Plan(EntityId actor) => Clock.Setup(context =>
+    {
+        Plans.TryRead(context, actor, out var header);
+        return header;
+    });
+
+    public DecisionAction[] Remaining(EntityId actor)
+    {
+        var plan = Clock.Execute(Plans.Inspect, actor);
+        return plan is null ? [] : [.. plan.Actions.Skip(plan.Header.Cursor)];
+    }
+
+    public double HungerOf(EntityId actor) => Clock.Execute(Hunger.Read, new NeedQuery(actor)).Deprivation;
+
+    private EntityId Spawn(int x, int z, Decider decider, double hunger)
+    {
+        var id = Goods.SpawnPerson(x, z);
+        Clock.Setup(context =>
+        {
+            context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
+            context.Write(Deciders).Add(id, decider);
+            context.Write(Hunger.Store).Add(id, new HungerState(Appetites.IdOf("steady"), hunger, 1, context.Now));
+            context.Write(Plans.Actions).Attach(id, 8);
+            if (!decider.Settlement.IsNone)
+            {
+                context.Write(Members).Add(id, decider.Settlement, new Membership(0));
+            }
+
+            return true;
+        });
+        _deciders.Add(id);
+        return id;
+    }
+
+    private DecisionRecipe Recipe(RecipeText text) => new(
+        text.Name,
+        Goods.Id(text.Output),
+        text.OutputAmount,
+        text.First is null ? default : Goods.Id(text.First),
+        text.FirstAmount,
+        text.Second is null ? default : Goods.Id(text.Second),
+        text.SecondAmount,
+        text.Energy,
+        SimulationDuration.FromMilliseconds(text.Milliseconds));
+
+    // A 60 m square; anything authored outside it cannot be walked to.
+    private static TerrainContent LoadTerrain()
+    {
+        var manifest = new
+        {
+            schemaVersion = 2,
+            definitions = Array.Empty<object>(),
+            placements = Array.Empty<object>(),
+            contexts = new[] { "ground" },
+            materials = Array.Empty<object>(),
+            restrictions = Array.Empty<object>(),
+            connections = Array.Empty<object>(),
+            navigationDomains = new[]
+            {
+                new
+                {
+                    id = "land",
+                    context = "ground",
+                    polygons = new[]
+                    {
+                        new
+                        {
+                            outer = new[] { new { x = 0, z = 0 }, new { x = 6000, z = 0 }, new { x = 6000, z = 6000 }, new { x = 0, z = 6000 } },
+                            holes = Array.Empty<object>(),
+                        },
+                    },
+                },
+            },
+        };
+        var path = Path.Combine(Path.GetTempPath(), $"decision-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(manifest));
+        try
+        {
+            return TerrainContent.Load(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

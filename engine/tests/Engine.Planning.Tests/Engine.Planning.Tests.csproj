@@ -8,6 +8,7 @@
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/Engine.Gameplay.Examples/Engine.Gameplay.Examples.csproj" />
     <ProjectReference Include="../../src/Engine.Planning/Engine.Planning.csproj" />
   </ItemGroup>
 </Project>
