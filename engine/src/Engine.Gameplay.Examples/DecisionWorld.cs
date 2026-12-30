@@ -102,7 +102,7 @@ public sealed class DecisionCounters
     public int EvaluatorHighWater;
 }
 
-internal readonly record struct StagedHeader(EntityId Actor, long Revision, int Cursor, DecisionGoal Goal, long Asked);
+internal readonly record struct StagedHeader(EntityId Actor, long Stamp, DecisionGoal Goal, long Asked);
 
 /// <summary>The reasons an actor waits to be evaluated for; <paramref name="Asked"/> rises with every ask.</summary>
 public readonly record struct Want(ulong Reasons, long Asked);
@@ -331,7 +331,7 @@ public sealed partial class DecisionWorld
             context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
             context.Write(Deciders).Add(id, decider);
             context.Write(Hunger.Store).Add(id, new HungerState(Appetites.IdOf("steady"), hunger, 1, context.Now));
-            context.Write(Plans.Actions).Attach(id, 8);
+            Plans.Prepare(context, id, 8);
             if (!decider.Settlement.IsNone)
             {
                 context.Write(Members).Add(id, decider.Settlement, new Membership(0));

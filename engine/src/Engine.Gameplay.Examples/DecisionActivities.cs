@@ -200,7 +200,35 @@ public sealed partial class DecisionWorld
             world._take.Access,
             world._cook.Access,
             world._eat.Access,
-            AccessSet.Of(Engine.Simulation.Access.Read(world.Energy), Engine.Simulation.Access.Read(world.Goods.Goods.Stock)));
+            AccessSet.Of(
+                Engine.Simulation.Access.Read(world.Energy),
+                Engine.Simulation.Access.Read(world.Goods.Goods.Stock),
+                Engine.Simulation.Access.Read(world.Hunger.Store)));
+
+        // A meal that did not satisfy is followed by another while one is in hand; one that did ends the plan.
+        public PlanProgression OnTerminal(
+            SimContext context, in ActivityNotice notice, in PlanHeader header, in DecisionAction action)
+        {
+            if (notice.Outcome != ActivityStatus.Completed)
+            {
+                return PlanProgression.Invalidate;
+            }
+
+            if (action.Kind != DecisionActionKind.Eat)
+            {
+                return PlanProgression.Advance;
+            }
+
+            var hunger = context.Read(world.Hunger.Store).Get(notice.Actor);
+            if (world.Hunger.Projector.Definition.Evaluate(hunger, context.Now) < DecisionWorld.Hungry)
+            {
+                return PlanProgression.Finish;
+            }
+
+            return context.Read(world.Goods.Goods.Stock).TryGet(notice.Actor, action.Good, out var held) && held > 0
+                ? PlanProgression.Repeat
+                : PlanProgression.Advance;
+        }
 
         public string? Validate(SimContext context, EntityId actor, in DecisionAction action)
         {

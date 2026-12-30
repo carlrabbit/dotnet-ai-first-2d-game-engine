@@ -56,11 +56,46 @@ Estimates are conditional on unchanged assumptions. They neither authorize nor r
 
 ## Sequences and plans
 
-`SequenceStore<T>` is described in [simulation](simulation.md). `PlanStore<TAction>` adds a publication revision, cursor, status and the bound activity run per actor. Publication raises the revision; progression moves the cursor without moving data; every change names the expected revision, so a stale result cannot advance a replacement. Clearing keeps the revision while the actor lives.
+`SequenceStore<T>` is described in [simulation](simulation.md). `PlanStore<TAction>` keeps one action sequence and one `PlanHeader` per actor. Its stores are private; it offers reading, inspection, admission claims, `Prepare`, `Measure` and these mutations. Each names the stamp the caller saw and changes nothing when refused.
+
+The header carries two numbers:
+
+- `Revision` identifies the published action sequence. Only publication raises it; activity correlation and later commitment-scoped obligations use it.
+- `Stamp` is the commitment stamp. Every change of the actor's plan raises it: publication, binding, progression, retention, completion, invalidation and clearing. No-ops, refusals and rolled-back scopes do not.
+
+Both survive clearing while the actor lives (a reused entity index is a different actor), and overflow faults instead of wrapping.
+
+| Status | Meaning | Allowed next |
+|---|---|---|
+| `None` | never had one, or cleared | publish |
+| `Active` | being carried out; `Run` is zero while no activity carries the current action | advance, retain, finish, invalidate, clear, publish |
+| `Retained` | still intended, idle | resume, finish, invalidate, clear, publish |
+| `Completed` | finished, possibly early | clear, publish |
+| `Invalidated` | withdrawn; actions kept for inspection | clear, publish |
+
+Invalidating an invalidated or cleared plan, clearing a cleared one and retaining a retained one do nothing. `Cursor` counts the actions the plan has got past, so a plan finished early is `Completed` with a cursor below the count. Binding and resuming belong to the commitment.
 
 ## Commitment
 
-`PlanCommitment<TAction>` takes a `Proposal` naming actor, expected revision and cursor and the actions. The game implements `IPlanExecutor<TAction>`: `Validate`, `Start`, `Defer`. Outcomes are accepted, deferred, obsolete or refused; only accepted and deferred change anything. Route the activity group's lifecycle notices to `OnNotice`, which advances, invalidates or completes the matching run only. Pending activation and notices are described in [activity execution](activity-execution.md).
+`PlanCommitment<TAction>` takes a `Proposal` naming actor, the stamp seen while gathering (zero for no plan) and the actions. A proposal made before any later change of that plan is obsolete and has no effect, also at an unchanged revision and cursor. Outcomes are accepted, deferred, obsolete or refused; only accepted and deferred change anything. A new reconsideration request is not a withdrawal: a game that wants pending decisions dropped changes the plan (`Invalidate` on an active or retained one, `Clear` otherwise). An actor with no plan has nothing to withdraw.
+
+The game implements `IPlanExecutor<TAction>`: `Validate`, `Start`, `Defer` and optionally `OnTerminal`. Route the activity group's lifecycle notices to `OnNotice`. Only the notice of the run bound to the current action reaches the policy; stale and repeated ones do nothing. Pending activation and notices are described in [activity execution](activity-execution.md).
+
+`OnTerminal` sees the notice, header and action in the admitted scope and may read and write what the executor's `Access` names. The default advances on `Completed` and invalidates otherwise.
+
+| Result | Effect |
+|---|---|
+| `Advance` | go past the action, validate and start the next |
+| `Repeat` | validate and start a fresh run of the same action |
+| `Finish` | complete the plan; the current action counts as past only if its run completed |
+| `Retain` | keep it `Retained` until `Resume` or a replacement |
+| `Invalidate` | withdraw it |
+
+There is no separate reconsider result: a policy, or the game's notice handler, asks through `CoalescedRequests` and returns `Invalidate` (or `Retain` to keep the plan resumable). A run that ended in the instant it began is not repeated; the plan is retained, so no policy can loop within an instant. Retrying a failed action later is `Retain` followed by `Resume`. `Resume` takes the actor and stamp, validates and starts the current action, and leaves the plan retained when refused.
+
+A policy that changes the plan itself supersedes its result. If the next start is refused, the whole attempt rolls back, including what the policy wrote, and the plan that made the attempt is then invalidated; an unrelated newer plan is left alone.
+
+The reference policy repeats an eating action that did not satisfy while a meal is in hand, and finishes the plan once one does.
 
 A validator sees authoritative state. It must not return facts the actor has not observed as privileged feedback.
 
@@ -79,6 +114,7 @@ dotnet test -c Release --project tests/Engine.Search.Tests/Engine.Search.Tests.c
 dotnet test -c Release --project tests/Engine.Planning.Tests/Engine.Planning.Tests.csproj
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --filter '*Decision*' --job short
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- decision [--out <path>]
+dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- decision plans [--out <path>]
 ```
 
 ## Measurements
@@ -129,6 +165,8 @@ Bounded best-first attempted 161,703 successors against 358,500 unbounded and 28
 Work and retention, 200 clones, 30 staged rounds: 6,000 plans, 42,000 steps, 84,000 lifecycle notices, 12,000 handoff takes with none discarded. Plan sequence storage stayed at 200 blocks and 64,000 bytes from round 10. One evaluator retains about 185 KB; the most one evaluation used was 95 expansions, 239 attempts, frontier 23 and 24 live branches.
 
 Definition lookup with four matches: index 0.2 / 0.2 / 0.8 us against scan 0.19 / 2.3 / 8.5 us at 32 / 256 / 1024 definitions.
+
+After the commitment stamp and progression policy (`decision plans`): first commit of 500 clones 1.6 / 1.0 ms and 5.1 / 6.0 KB per actor (direct batched / staged 4); warmed recurring rounds, 500 clones, 10,000 evaluations and 70,000 steps each, 108 / 111 us and 0 B per step.
 
 ## Limitations
 

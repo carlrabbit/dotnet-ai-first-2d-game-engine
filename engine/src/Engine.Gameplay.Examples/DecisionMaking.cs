@@ -114,7 +114,7 @@ public sealed partial class DecisionWorld
                 }
 
                 var proposal = new Proposal<DecisionAction>(
-                    s.request.Owner, s.header.Revision, s.header.Cursor, s.request.Generation,
+                    s.request.Owner, s.header.Stamp, s.request.Generation,
                     s.evaluator.Plan.AsMemory(0, s.evaluator.Length));
                 s.Self.Commit(scope, in proposal, s.header.Goal);
                 return Decision.Commit;
@@ -127,7 +127,7 @@ public sealed partial class DecisionWorld
     {
         Plans.TryRead(context, actor, out var plan);
         var active = plan.Status == PlanStatus.Active;
-        header = new(actor, plan.Revision, plan.Cursor, DecisionGoal.None, 0);
+        header = new(actor, plan.Stamp, DecisionGoal.None, 0);
         if (active && (reasons & ReconsiderReason.Urgent) == 0)
         {
             return false;
@@ -323,7 +323,7 @@ public sealed partial class DecisionWorld
                         if (count != 0)
                         {
                             var proposal = new Proposal<DecisionAction>(
-                                header.Actor, header.Revision, header.Cursor, request.Ticket.Batch, buffer.AsMemory(0, count));
+                                header.Actor, header.Stamp, request.Ticket.Batch, buffer.AsMemory(0, count));
                             Commit(context, in proposal, header.Goal);
                         }
                     }

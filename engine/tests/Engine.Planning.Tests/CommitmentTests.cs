@@ -29,7 +29,7 @@ public class CommitmentTests
     {
         var shop = new Workshop();
         shop.Propose(Three);
-        var stale = shop.Clock.Execute(shop.Commitment.Commit, new(shop.Actor, 0, 0, 1, new Job[] { new(9, 1) }));
+        var stale = shop.Clock.Execute(shop.Commitment.Commit, new(shop.Actor, 0, 1, new Job[] { new(9, 1) }));
         await Assert.That(stale.Outcome).IsEqualTo(CommitmentOutcome.Obsolete);
         shop.Change(s => s with { ForbiddenTool = 9 });
         var refused = shop.Propose(new Job(9, 1));

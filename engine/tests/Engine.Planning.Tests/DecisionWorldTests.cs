@@ -271,6 +271,25 @@ public class DecisionWorldTests
     }
 
     [Test]
+    [Arguments(100d, 2)]
+    [Arguments(40d, 1)]
+    public async Task A_meal_that_does_not_satisfy_is_followed_by_another_while_one_is_in_hand(double hunger, int eaten)
+    {
+        var village = new Village();
+        var clone = village.Clone(hunger: hunger);
+        village.World.Put(clone, "meal", 3);
+        village.World.Ask(clone);
+        village.World.Run(1);
+        var first = village.World.Plan(clone);
+        village.World.Run(30);
+        var inspection = village.World.Clock.Execute(village.World.Plans.Inspect, clone)!;
+        await Assert.That(inspection.Actions.Select(a => a.Kind).SequenceEqual([DecisionActionKind.Eat])).IsTrue();
+        var plan = village.World.Plan(clone);
+        await Assert.That((plan.Status, plan.Revision)).IsEqualTo((PlanStatus.Completed, first.Revision));
+        await Assert.That(3 - village.World.Amount(clone, "meal")).IsEqualTo(eaten);
+    }
+
+    [Test]
     public async Task Zombies_move_toward_what_they_perceive_and_never_plan()
     {
         var village = new Village();

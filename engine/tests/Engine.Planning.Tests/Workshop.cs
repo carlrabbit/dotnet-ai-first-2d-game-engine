@@ -6,10 +6,10 @@ namespace Engine.Planning.Tests;
 
 internal readonly record struct Job(int Tool, int Seconds);
 
-internal readonly record struct Shop(int ForbiddenTool, bool RefuseRelease, int Held);
+internal readonly record struct Shop(int ForbiddenTool, bool RefuseRelease, int Held, int Noted);
 
 /// <summary>One activity that holds a tool while it works: enough to have cleanup that can be refused.</summary>
-internal sealed class Workshop : IPlanExecutor<Job>
+internal class Workshop : IPlanExecutor<Job>
 {
     public const string Forbidden = "shop.forbidden";
 
@@ -96,7 +96,7 @@ internal sealed class Workshop : IPlanExecutor<Job>
     public CommitmentResult Propose(params Job[] jobs)
     {
         var header = Header;
-        return Clock.Execute(Commitment.Commit, new(Actor, header.Revision, header.Cursor, 1, jobs));
+        return Clock.Execute(Commitment.Commit, new(Actor, header.Stamp, 1, jobs));
     }
 
     public PlanHeader Header => Clock.Setup(context =>

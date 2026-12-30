@@ -160,6 +160,39 @@ public class StagedAdmissionTests
     }
 
     [Test]
+    public async Task A_plan_withdrawn_between_evaluation_and_commitment_is_not_replaced_by_the_older_decision()
+    {
+        var cohort = new Cohort(4);
+        var world = cohort.World;
+        cohort.AskAll();
+        cohort.Advance(0.3);
+        var actor = cohort.Clones[1];
+        var accepted = world.Counters.Accepted + world.Counters.Deferred;
+        var target = world.Clock.Now + SimulationDuration.FromMilliseconds(500);
+        var stamp = world.Plan(actor).Stamp;
+        world.Clock.Setup(context => world.Plans.Invalidate(context, actor, stamp));
+        var evaluated = world.Counters.Evaluations;
+        world.Ask(actor);
+        while (world.Counters.Evaluations == evaluated &&
+            world.Clock.AdvanceTo(target, 1).Status != AdvanceStatus.Reached)
+        {
+        }
+
+        await Assert.That(world.Counters.Evaluations).IsEqualTo(evaluated + 1);
+
+        // The decision is made and waiting; the plan it was made from is now cleared, at cursor zero.
+        var before = world.Plan(actor);
+        await Assert.That(before.Cursor).IsEqualTo(0);
+        world.Clock.Setup(context => world.Plans.Clear(context, actor, before.Stamp));
+        cohort.Advance(0.02);
+        var after = world.Plan(actor);
+        await Assert.That((world.Counters.Obsolete, world.Counters.Accepted + world.Counters.Deferred))
+            .IsEqualTo((1L, accepted));
+        await Assert.That((after.Status, after.Revision, after.Stamp))
+            .IsEqualTo((PlanStatus.None, before.Revision, before.Stamp + 1));
+    }
+
+    [Test]
     public async Task One_refused_commitment_does_not_hold_back_the_others()
     {
         var cohort = new Cohort(4);

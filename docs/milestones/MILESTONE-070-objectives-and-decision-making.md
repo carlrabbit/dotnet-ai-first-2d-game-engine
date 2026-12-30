@@ -1,7 +1,7 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** ready — amendment A2
+**State:** amendment A2 delivered — awaiting planner review
 **Type:** feature
 
 ## Implementation responsibility
@@ -215,7 +215,7 @@ Attribute staged 26–68 B/step and reactive 10/282/113 B/period allocations wit
 
 ## Amendment A2 — authoritative plan lifecycle (2026-12-30)
 
-**State:** ready; owner authorized correction after final critical review. A1 remains accepted outside the affected plan lifecycle surfaces. Preserve M072 ownership of crowd navigation.
+**State:** delivered; owner authorized correction after final critical review. A1 remains accepted outside the affected plan lifecycle surfaces. Preserve M072 ownership of crowd navigation.
 
 ### F06 — stale commitment and plan state identity (AC-08)
 
@@ -244,6 +244,8 @@ Inspect consumers of public Actions and Headers. Hide mutable backing stores fro
 Delivered on 2026-12-30 (Windows, SDK 10.0.404) and awaiting planner review. Operative contract: [decision-making](../greenfield/decision-making.md). Evidence, deviations and open items: `.execution/M070.md`. Deferred: coordination (M069), crowd avoidance, Linux and GC-pause qualification, persistence.
 
 Amendment A1 delivered on 2026-12-30: F01-F05 resolved, AC-15 and the reopened obligations implemented. Validation, deviations and limitations are in `.execution/M070.md`.
+
+Amendment A2 delivered on 2026-12-30: F06-F08 resolved, AC-16 and reopened obligations implemented. Evidence and limitations are in `.execution/M070.md`.
 
 ## Navigation follow-up — 2026-12-30
 

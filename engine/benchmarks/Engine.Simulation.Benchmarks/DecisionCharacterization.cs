@@ -18,6 +18,11 @@ internal static class DecisionCharacterization
 
     public static int Run(string[] args)
     {
+        if (args is ["plans", ..])
+        {
+            return Plans(args[1..]);
+        }
+
         var rows = new List<Row>();
 
         // Warm up every path once before anything is measured.
@@ -44,12 +49,7 @@ internal static class DecisionCharacterization
             rows.Add(Reactive(zombies, 100));
         }
 
-        Console.WriteLine($"{"shape",-40}{"actors",7}{"evals",8}{"attempts",10}{"routes",8}{"ms",10}{"us/unit",10}{"bytes/unit",12}");
-        foreach (var row in rows)
-        {
-            Console.WriteLine(
-                $"{row.Shape,-40}{row.Actors,7}{row.Evaluations,8}{row.Attempts,10}{row.RouteQueries,8}{row.Milliseconds,10:F1}{row.MicrosecondsPerUnit,10:F1}{row.BytesPerUnit,12}");
-        }
+        Print(rows);
 
         var index = Lookup();
         foreach (var line in index)
@@ -71,6 +71,37 @@ internal static class DecisionCharacterization
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             File.WriteAllText(path, JsonSerializer.Serialize(new { rows, index, churn, faults, retention }, new JsonSerializerOptions { WriteIndented = true }));
+        }
+
+        return 0;
+    }
+
+    private static void Print(List<Row> rows)
+    {
+        Console.WriteLine($"{"shape",-40}{"actors",7}{"evals",8}{"attempts",10}{"routes",8}{"ms",10}{"us/unit",10}{"bytes/unit",12}");
+        foreach (var row in rows)
+        {
+            Console.WriteLine(
+                $"{row.Shape,-40}{row.Actors,7}{row.Evaluations,8}{row.Attempts,10}{row.RouteQueries,8}{row.Milliseconds,10:F1}{row.MicrosecondsPerUnit,10:F1}{row.BytesPerUnit,12}");
+        }
+    }
+
+    // The plan commitment and progression paths alone: first commits, then warmed direct and staged rounds.
+    private static int Plans(string[] args)
+    {
+        _ = Cohort("warm", 20, new DecisionOptions(), oneAtATime: false);
+        List<Row> rows =
+        [
+            Cohort("commit clones direct, batched", 500, new DecisionOptions(), oneAtATime: false),
+            Cohort("commit clones staged, 4 evaluators", 500, new DecisionOptions(Staged: true, Leases: 4), oneAtATime: false),
+            Recurring("recurring, 500 clones, direct batched", Clones(500, new())),
+            Recurring("recurring, 500 clones, staged 4 evaluators", Clones(500, new(Staged: true, Leases: 4))),
+        ];
+        Print(rows);
+        if (args is ["--out", var path])
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            File.WriteAllText(path, JsonSerializer.Serialize(new { rows }, new JsonSerializerOptions { WriteIndented = true }));
         }
 
         return 0;
@@ -445,7 +476,7 @@ internal static class DecisionCharacterization
                 continue;
             }
 
-            var plans = world.Plans.Actions.Measure();
+            var plans = world.Plans.Measure();
             var c = world.Counters;
             lines.Add(
                 $"retention after {round,2} rounds: plan owners {plans.Owners}, elements {plans.Elements}, blocks {plans.Blocks} " +

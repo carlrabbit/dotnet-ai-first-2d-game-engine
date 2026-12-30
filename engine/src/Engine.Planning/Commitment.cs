@@ -6,12 +6,10 @@ namespace Engine.Planning;
 
 /// <summary>What one actor wants to do, and what it was decided from.</summary>
 /// <param name="Actor">With its generation, the incarnation decided for.</param>
-/// <param name="Revision">The plan revision the decision saw.</param>
-/// <param name="Cursor">The plan cursor the decision saw.</param>
+/// <param name="Stamp">The plan's commitment stamp as the decision saw it; zero when there was no plan.</param>
 /// <param name="Basis">The caller's identity of the evaluation.</param>
 /// <param name="Actions">The desired plan, first action first. Copied into authority on acceptance.</param>
-public readonly record struct Proposal<TAction>(
-    EntityId Actor, long Revision, int Cursor, long Basis, ReadOnlyMemory<TAction> Actions)
+public readonly record struct Proposal<TAction>(EntityId Actor, long Stamp, long Basis, ReadOnlyMemory<TAction> Actions)
     where TAction : unmanaged;
 
 public enum CommitmentOutcome
@@ -31,6 +29,28 @@ public enum CommitmentOutcome
 
 public readonly record struct CommitmentResult(CommitmentOutcome Outcome, long Revision, string? Reason);
 
+/// <summary>A retained plan to carry out again, as the caller saw it.</summary>
+public readonly record struct PlanResume(EntityId Actor, long Stamp);
+
+/// <summary>What becomes of a plan when the activity of its current action has ended.</summary>
+public enum PlanProgression
+{
+    /// <summary>Go past the action and start the next.</summary>
+    Advance,
+
+    /// <summary>Start a fresh run of the same action. A run that ended the instant it began is retained instead.</summary>
+    Repeat,
+
+    /// <summary>Complete the plan and leave the rest undone.</summary>
+    Finish,
+
+    /// <summary>Keep the plan intended and idle, to be resumed or replaced.</summary>
+    Retain,
+
+    /// <summary>Withdraw the plan. A policy that wants a new decision asks for one itself.</summary>
+    Invalidate,
+}
+
 /// <summary>
 /// How a game turns its actions into activities. Every member runs inside the caller's atomic scope. The same
 /// validation guards an immediate start, a deferred activation and every following action.
@@ -48,6 +68,15 @@ public interface IPlanExecutor<TAction>
 
     /// <summary>Reserves the action's activity behind the current one.</summary>
     CommitResult Defer(SimContext context, EntityId actor, in TAction action, long correlation);
+
+    /// <summary>
+    /// The authored progression policy, asked once when the run bound to the current action has ended. What it
+    /// writes belongs to the same scope as the plan change, and rolls back with a refused next start. A policy
+    /// that changes the plan itself supersedes what it returns.
+    /// </summary>
+    PlanProgression OnTerminal(
+        SimContext context, in ActivityNotice notice, in PlanHeader header, in TAction action) =>
+        notice.Outcome == ActivityStatus.Completed ? PlanProgression.Advance : PlanProgression.Invalidate;
 }
 
 /// <summary>
@@ -63,6 +92,8 @@ public sealed class PlanCommitment<TAction>
     private readonly AtomicBody<ActivityNotice> _activate;
     private readonly AtomicBody<ActivityNotice> _continue;
     private readonly AtomicBody<(ActivityNotice Notice, int Reason)> _abandon;
+    private readonly AtomicBody<PlanResume> _resume;
+    private Operation<PlanResume, CommitmentResult>? _resumption;
     private Operation<Proposal<TAction>, CommitmentResult>? _operation;
     private Operation<ActivityNotice, CommitResult>? _notices;
 
@@ -78,6 +109,7 @@ public sealed class PlanCommitment<TAction>
         _activate = ActivateBody;
         _continue = ContinueBody;
         _abandon = AbandonBody;
+        _resume = ResumeBody;
     }
 
     public PlanStore<TAction> Plans { get; }
@@ -85,6 +117,10 @@ public sealed class PlanCommitment<TAction>
     /// <summary>Accepts, defers or refuses one proposal in one scope.</summary>
     public Operation<Proposal<TAction>, CommitmentResult> Commit =>
         _operation ??= Operation.Define<Proposal<TAction>, CommitmentResult>("plan.commit", Access, CommitProposal);
+
+    /// <summary>Starts the current action of a retained plan again, under the same validation.</summary>
+    public Operation<PlanResume, CommitmentResult> Resume =>
+        _resumption ??= Operation.Define<PlanResume, CommitmentResult>("plan.resume", Access, ResumeRetained);
 
     /// <summary>The lifecycle consumer. Idempotent: a repeated or stale notice changes nothing.</summary>
     public Operation<ActivityNotice, CommitResult> OnNotice =>
@@ -99,15 +135,24 @@ public sealed class PlanCommitment<TAction>
             return new(CommitmentOutcome.Obsolete, 0, ActivityRejection.NoActor);
         }
 
-        var result = context.Atomic(proposal, _commit);
-        Plans.TryRead(context, proposal.Actor, out var header);
+        return Outcome(context, proposal.Actor, context.Atomic(proposal, _commit));
+    }
+
+    private CommitmentResult ResumeRetained(SimContext context, PlanResume resume) =>
+        context.IsAlive(resume.Actor)
+            ? Outcome(context, resume.Actor, context.Atomic(resume, _resume))
+            : new(CommitmentOutcome.Obsolete, 0, ActivityRejection.NoActor);
+
+    private CommitmentResult Outcome(SimContext context, EntityId actor, CommitResult result)
+    {
+        Plans.TryRead(context, actor, out var header);
         if (result.Status == CommitStatus.Rejected)
         {
             var outcome = result.Reason == PlanRejection.Obsolete ? CommitmentOutcome.Obsolete : CommitmentOutcome.Refused;
             return new(outcome, header.Revision, result.Reason);
         }
 
-        var deferred = _runtime.TryReadPending(context, proposal.Actor, out var pending) && pending.Outstanding;
+        var deferred = _runtime.TryReadPending(context, actor, out var pending) && pending.Outstanding;
         return new(deferred ? CommitmentOutcome.Deferred : CommitmentOutcome.Accepted, header.Revision, null);
     }
 
@@ -115,7 +160,7 @@ public sealed class PlanCommitment<TAction>
     {
         var actor = proposal.Actor;
         Plans.TryRead(context, actor, out var header);
-        if (header.Revision != proposal.Revision || header.Cursor != proposal.Cursor)
+        if (header.Stamp != proposal.Stamp)
         {
             return Decision.Reject(PlanRejection.Obsolete);
         }
@@ -150,7 +195,7 @@ public sealed class PlanCommitment<TAction>
             }
         }
 
-        if (Plans.Publish(context, actor, header.Revision, actions) is { } unpublished)
+        if (Plans.Publish(context, actor, header.Stamp, actions) is { } unpublished)
         {
             return Decision.Reject(unpublished);
         }
@@ -163,6 +208,23 @@ public sealed class PlanCommitment<TAction>
 
         return Start(context, actor, header.Revision + 1, in first);
     }
+
+    private Decision ResumeBody(SimContext context, PlanResume resume)
+    {
+        var actor = resume.Actor;
+        if (Plans.Reactivate(context, actor, resume.Stamp) is { } reason)
+        {
+            return Decision.Reject(reason);
+        }
+
+        Plans.TryCurrent(context, actor, out var header, out var action);
+        return ValidateAndStart(context, actor, header.Revision, in action);
+    }
+
+    private Decision ValidateAndStart(SimContext context, EntityId actor, long revision, in TAction action) =>
+        _executor.Validate(context, actor, in action) is { } refused
+            ? Decision.Reject(refused)
+            : Start(context, actor, revision, in action);
 
     private Decision Start(SimContext context, EntityId actor, long revision, in TAction action)
     {
@@ -182,7 +244,12 @@ public sealed class PlanCommitment<TAction>
             return Decision.Reject(ActivityRejection.Inactive);
         }
 
-        return Plans.Bind(context, actor, revision, group.Index, root.Run) is { } reason
+        if (!Plans.TryRead(context, actor, out var header) || header.Revision != revision)
+        {
+            return Decision.Reject(PlanRejection.Obsolete);
+        }
+
+        return Plans.Bind(context, actor, header.Stamp, group.Index, root.Run) is { } reason
             ? Decision.Reject(reason)
             : Decision.Commit;
     }
@@ -231,35 +298,61 @@ public sealed class PlanCommitment<TAction>
     private Decision ContinueBody(SimContext context, ActivityNotice notice)
     {
         var actor = notice.Actor;
-        if (!Plans.TryCurrent(context, actor, out var header, out _) || header.Run != notice.Run || header.Group != notice.Group)
+        if (!Plans.TryCurrent(context, actor, out var header, out var action) || !Carries(in header, in notice))
         {
             return Decision.Commit;
         }
 
-        if (notice.Outcome != ActivityStatus.Completed)
-        {
-            Plans.Invalidate(context, actor, header.Revision);
-            return Decision.Commit;
-        }
-
-        Plans.Advance(context, actor, header.Revision, header.Cursor);
-        if (!Plans.TryCurrent(context, actor, out _, out var next))
+        var progression = _executor.OnTerminal(context, in notice, in header, in action);
+        if (!context.IsAlive(actor) || !Plans.TryRead(context, actor, out var now) || now.Stamp != header.Stamp)
         {
             return Decision.Commit;
         }
 
-        return _executor.Validate(context, actor, in next) is { } refused
-            ? Decision.Reject(refused)
-            : Start(context, actor, header.Revision, in next);
+        string? refused;
+        switch (progression)
+        {
+            case PlanProgression.Advance:
+                refused = Plans.Advance(context, actor, header.Stamp);
+                if (refused is null && Plans.TryCurrent(context, actor, out _, out var next))
+                {
+                    return ValidateAndStart(context, actor, header.Revision, in next);
+                }
+
+                break;
+            case PlanProgression.Repeat when notice.At != header.Since:
+                return ValidateAndStart(context, actor, header.Revision, in action);
+            case PlanProgression.Repeat:
+            case PlanProgression.Retain:
+                refused = Plans.Retain(context, actor, header.Stamp);
+                break;
+            case PlanProgression.Finish:
+                refused = Plans.Finish(context, actor, header.Stamp, notice.Outcome == ActivityStatus.Completed);
+                break;
+            case PlanProgression.Invalidate:
+                refused = Plans.Invalidate(context, actor, header.Stamp);
+                break;
+            default:
+                throw new SimulationException("plan.progression", $"Unknown progression {progression}.");
+        }
+
+        return refused is null ? Decision.Commit : Decision.Reject(refused);
     }
 
+    private static bool Carries(in PlanHeader header, in ActivityNotice notice) =>
+        header.Run == notice.Run && header.Group == notice.Group;
+
+    // Records that an attempt could not be carried through, on the plan that made it and no other.
     private Decision AbandonBody(SimContext context, (ActivityNotice Notice, int Reason) abandoned)
     {
         var notice = abandoned.Notice;
         var actor = notice.Actor;
+        var planned = Plans.TryRead(context, actor, out var header) && header.Status == PlanStatus.Active;
+        var mine = planned && Carries(in header, in notice);
         if (Awaits(context, in notice))
         {
             _runtime.TryReadPending(context, actor, out var pending);
+            mine = planned && header.Revision == pending.Correlation;
             var dropped = _runtime.Discard.Invoke(context, new(actor, pending.Revision));
             if (!dropped.Succeeded())
             {
@@ -267,9 +360,9 @@ public sealed class PlanCommitment<TAction>
             }
         }
 
-        if (Plans.TryRead(context, actor, out var header) && header.Status == PlanStatus.Active)
+        if (mine)
         {
-            Plans.Invalidate(context, actor, header.Revision);
+            Plans.Invalidate(context, actor, header.Stamp);
         }
 
         return Decision.Commit;
