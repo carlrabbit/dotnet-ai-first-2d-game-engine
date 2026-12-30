@@ -1,12 +1,12 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** draft — consolidated technical contract and planner review; not authorized for execution
+**State:** ready
 **Type:** feature
 
 ## Implementation responsibility
 
-Once authorized and marked ready, own delivery of the entire coherent capability and ledger. This contract consolidates the owner decisions through 9a4dae73a08d80e61a8751b7667b0864e5677ae8 and subsequent planner refinement. Investigate actual source, experiment and adapt reversible technical choices to achieve the agreed outcomes; explain consequential deviations. Do not require planning conversation, a live planner or ordinary implementation access to the shared guide. Clarify only genuine product-intent/authorization gaps. Draft status does not authorize implementation.
+Own delivery of the entire coherent capability and ledger. This contract consolidates the owner decisions through 9a4dae73a08d80e61a8751b7667b0864e5677ae8 and subsequent planner refinement. Investigate actual source, experiment and adapt reversible technical choices to achieve the agreed outcomes; explain consequential deviations. Do not require planning conversation, a live planner or ordinary implementation access to the shared guide. Clarify only genuine product-intent/authorization gaps. Owner authorized readiness on 2026-12-30. This ready contract and synchronized ledger authorize implementation.
 
 ## Goal and target capability
 
@@ -132,7 +132,7 @@ In scope: sections 1–9, all Acceptance obligations below. No automatic univers
 - **AC-14:** Discriminating durable regressions and representative warmed allocation, retained capacity and work evidence as specified below.
 - **DOC-01:** Operative authoring/decision contract and affected simulation, temporal, activity, domain and navigation contracts, dependency/engineering indexes, commands and measured limits; broader sync separate.
 
-**Ledger:** .execution/M070.md (planner seeds matching pending obligations before readiness; implementation evidence only after execution).
+**Ledger:** .execution/M070.md (matching pending obligations verified; implementation evidence only after execution).
 
 ## Validation
 
@@ -172,7 +172,7 @@ Use actual new targeted class names/filter if better, document exact commands an
 
 ### Critical readiness review (planner, 2026-12-30)
 
-Reconciled duplicated and superseded discussion into one contract. Source checks: Mass.cs actual ancestor and node math, Frame specialized journaling and NoChange/Settle, DefinitionCatalog, coordinator WorkSource levels, M067 buffer precedent and M061 activity lifecycle, current examples/solution/tests/benchmark commands. Addressed major plausible wrong deliveries: hidden authoritative queries inside search, duplicate stock/need rules, per-agent workspace growth, arena blocks leaked on net-no-change, stale run integer matching across groups, deferred start refusal rolling back already committed cleanup, handoff lost after committed consumer, one cohort rollback, beam loss treated as exhaustion, hardcoded strategy/recipe pipeline. Accepted algorithm selection has a real composed reference consumer; no scenario-specific production system. Design has substantial but cohesive cross-cutting scope; internal order reduces correction cost without shrinking reusable functionality. No unresolved owner product decision identified. Layout/API exact names and workload reserve sizes remain reversible engineering recommendations; executor must establish actual measurements rather than treat planning as performance results. Prior Windows delivery supports executable route but planner did not independently run Windows tests. Do not mark ready until matching pending ledger is verified and owner authorizes execution; no prompt, implementation or merge in this planning pass.
+Reconciled duplicated and superseded discussion into one contract. Source checks: Mass.cs actual ancestor and node math, Frame specialized journaling and NoChange/Settle, DefinitionCatalog, coordinator WorkSource levels, M067 buffer precedent and M061 activity lifecycle, current examples/solution/tests/benchmark commands. Addressed major plausible wrong deliveries: hidden authoritative queries inside search, duplicate stock/need rules, per-agent workspace growth, arena blocks leaked on net-no-change, stale run integer matching across groups, deferred start refusal rolling back already committed cleanup, handoff lost after committed consumer, one cohort rollback, beam loss treated as exhaustion, hardcoded strategy/recipe pipeline. Accepted algorithm selection has a real composed reference consumer; no scenario-specific production system. Design has substantial but cohesive cross-cutting scope; internal order reduces correction cost without shrinking reusable functionality. No unresolved owner product decision identified. Layout/API exact names and workload reserve sizes remain reversible engineering recommendations; executor must establish actual measurements rather than treat planning as performance results. Prior Windows delivery supports executable route but planner did not independently run Windows tests. Matching pending ledger verified and owner authorized readiness on 2026-12-30. Implementation and merge remain separate from this planning pass.
 
 ## Documentation and completion
 
