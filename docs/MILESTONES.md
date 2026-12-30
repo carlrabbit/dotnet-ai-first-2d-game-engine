@@ -38,7 +38,7 @@ This document indexes planned and completed implementation milestones.
 | ID | Topic | State |
 |---|---|---|
 | M069 | [Game-authored reservations and coordination](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Planned — technical proposal, not ready |
-| M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Amendment A1 delivered — awaiting planner review |
+| M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Ready — amendment A2 |
 | M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
 | M072 | [Dynamic navigation, destination regions and crowd movement](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Planned — technical investigation pending, not ready |
 
