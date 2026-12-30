@@ -1,7 +1,7 @@
 # Milestone — Objectives and decision-making
 
 **ID:** M070
-**State:** amendment A2 delivered — awaiting planner review
+**State:** Complete
 **Type:** feature
 
 ## Implementation responsibility
@@ -82,7 +82,7 @@ Frame_commit detail: Frame.Commit returns NoChange whenever journals report zero
 
 ### 7. Commitment and activity lifecycle
 
-Game owns policy and validation; reusable revision-checked commitment composes authored validation, plan publish/replace and typed activity activation under existing outer atomic authority. Proposal carries actor incarnation, expected plan/publication revision (and cursor for continuation), relevant basis/evaluation identity and desired action. Recheck actual prerequisites without granting knowledge. Distinguish obsolete, refused, immediate accepted and deferred accepted. Do not wrap cohort commits in one scope or catch nested rejection as savepoint; Frame poisons outer scope on nested rejection/failure. Ordinary failure may trigger later authored reconsideration and no orphan effects.
+Game owns policy and validation; reusable revision-checked commitment composes authored validation, plan publish/replace and typed activity activation under existing outer atomic authority. Proposal carries actor incarnation, expected commitment stamp (distinct from publication revision, as refined by A2), relevant basis/evaluation identity and desired action. Recheck actual prerequisites without granting knowledge. Distinguish obsolete, refused, immediate accepted and deferred accepted. Do not wrap cohort commits in one scope or catch nested rejection as savepoint; Frame poisons outer scope on nested rejection/failure. Ordinary failure may trigger later authored reconsideration and no orphan effects.
 
 M061 ActivityRuntime/Group: Start is composed atomic, checks other groups' Running/Suspended/Ending roots; start queues next-wave work. Cancel may enter Ending while Holding obligations settle; old run state must remain intact. Extend ActivityRuntime itself with runtime-wide per-actor pending activation descriptor (target group/activity, activation revision, awaited **group + actor incarnation + run**, plan/correlation ID) and compiler-assigned separate unmanaged typed pending parameter slots, initialized/reused at composition. Typed adapters registered on seal; no boxing; active state and old holds retained during cleanup. Claims include pending descriptor, relevant parameter slots, affected lifecycle/queues and validation. Direct Start must not bypass outstanding pending activation. One actor-wide pending record across groups; explicit authored supersession changes revision and replaces payload atomically; cancellation/invalidation removes it with revision checks. No stale old termination can activate a different target.
 
@@ -181,7 +181,7 @@ At delivery update concise operative planning/search authoring contract, Simulat
 
 ## Amendment A1 — post-delivery corrections (2026-12-30)
 
-**State:** delivered; owner authorized correction. Preserve the delivered capability, existing AC/DOC meanings and unaffected evidence. The first delivery reported 726 passing tests, clean Release build, incomplete recurring allocation target and connection-estimate defect. Planner source review identified additional generic search and activation risks. This amendment adds the independently deliverable generic search continuation/uncertainty contract (AC-15); remaining repairs reopen existing obligations. No M069/M071, crowd navigation, persistence, Linux or controlled GC-pause qualification expansion.
+**State:** accepted; owner authorized correction. Preserve the delivered capability, existing AC/DOC meanings and unaffected evidence. The first delivery reported 726 passing tests, clean Release build, incomplete recurring allocation target and connection-estimate defect. Planner source review identified additional generic search and activation risks. This amendment adds the independently deliverable generic search continuation/uncertainty contract (AC-15); remaining repairs reopen existing obligations. No M069/M071, crowd navigation, persistence, Linux or controlled GC-pause qualification expansion.
 
 ### F01 — semantic route preservation (AC-04)
 
@@ -241,7 +241,7 @@ Inspect consumers of public Actions and Headers. Hide mutable backing stores fro
 
 ## Completion note
 
-Delivered on 2026-12-30 (Windows, SDK 10.0.404) and awaiting planner review. Operative contract: [decision-making](../greenfield/decision-making.md). Evidence, deviations and open items: `.execution/M070.md`. Deferred: coordination (M069), crowd avoidance, Linux and GC-pause qualification, persistence.
+Delivered on 2026-12-30 (Windows, SDK 10.0.404). Operative contract: [decision-making](../greenfield/decision-making.md). Evidence, deviations and open items: `.execution/M070.md`. Deferred: coordination (M069), crowd avoidance, Linux and GC-pause qualification, persistence.
 
 Amendment A1 delivered on 2026-12-30: F01-F05 resolved, AC-15 and the reopened obligations implemented. Validation, deviations and limitations are in `.execution/M070.md`.
 
@@ -250,3 +250,7 @@ Amendment A2 delivered on 2026-12-30: F06-F08 resolved, AC-16 and reopened oblig
 ## Navigation follow-up — 2026-12-30
 
 The collision-disabled clone reference profile is an explicit decision-making isolation condition, not qualification of autonomous crowd movement. [M072](MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) owns reproduction and collision-enabled settlement verification, destination regions, dynamic avoidance and recovery, and congestion-aware estimation. This does not reopen M070 acceptance obligations or authorize M072 execution.
+
+## Planner acceptance — 2026-12-30
+
+A2 and all 17 obligations accepted after source, regression and delivery-evidence review. Release build clean; Planning 58/58 rerun, cumulative 775 passing including unaffected A1 suites. Warmed direct/staged characterization reports 0 B per step over 70,000 steps per shape. Windows execution evidence is implementer-reported, not independently rerun. Owner authorized documentation synchronization and merge. M069/M071/M072 remain planned, not ready.
