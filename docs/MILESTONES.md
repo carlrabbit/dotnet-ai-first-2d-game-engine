@@ -37,14 +37,14 @@ This document indexes planned and completed implementation milestones.
 
 | ID | Topic | State |
 |---|---|---|
-| M069 | [Game-authored reservations and coordination](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Planned — technical proposal, not ready |
+| M069 | [Actor coordination and dynamic navigation](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | Planned — technical investigation pending, not ready |
 | M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Complete |
 | M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
-| M072 | [Dynamic navigation, destination regions and crowd movement](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Planned — technical investigation pending, not ready |
+| M072 | [Dynamic navigation (superseded by M069)](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Superseded by M069 |
 
 M069: Reservations coordinate cooperating decision-makers; they do not constrain authoritative domain mutations or guarantee feasibility. Game-authored acquisition, release, invalidation, suspension and expiration policies reuse existing typed relationships, atomic operations, activity Holding and semantic scheduling. Current scope: exclusive subjects and currently available quantities/capacity; no future capacity booking or interpersonal participation reservations. Competitive races remain valid. Demonstrate and characterize game-authored coordination, including atomic multi-claim acquisition, lifecycle, ordinary world changes and allocation/storage costs. No dedicated reservation subsystem; justify any missing primitive by concrete evidence. M070 leads implementation and establishes the unreserved baseline; M069 extends its scenarios with coordination. M070 is complete through A2; M069 remains planned, not ready. M071 remains orthogonal.
 
-M072 extends M064 and revisits the M070 settlement with actor collision enabled. Collision-disabled M070 evidence isolates decision-making; it does not qualify autonomous crowd movement. M072 covers destination regions, dynamic avoidance/recovery, congestion-aware routing and estimates, and activity/plan integration. M069 coordination remains independent.
+M072 is superseded by M069. Its full navigation scope is retained in M069, with independent technical contracts and joint settlement validation. Collision-disabled M070 evidence does not qualify autonomous crowd movement.
 
 ## Current milestone documents
 
