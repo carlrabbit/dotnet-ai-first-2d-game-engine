@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bounded, synchronous, allocation-free search over detached values. References no engine project. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Engine.Search.Tests" />
+  </ItemGroup>
+</Project>

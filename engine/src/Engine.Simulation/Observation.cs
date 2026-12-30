@@ -45,6 +45,18 @@ public enum MutationKind
 
     /// <summary>A pair is no longer related: one field of its value, or one record for a value without fields.</summary>
     RelationshipRemoved,
+
+    /// <summary>An entity was given a sequence. <see cref="MutationRecord.Length"/> is what it then held.</summary>
+    SequenceAdded,
+
+    /// <summary>An entity's sequence was taken away.</summary>
+    SequenceRemoved,
+
+    /// <summary>One field of an element added at <see cref="MutationRecord.Ordinal"/>.</summary>
+    SequenceElementAdded,
+
+    /// <summary>One field of the element that was at <see cref="MutationRecord.Ordinal"/>.</summary>
+    SequenceElementRemoved,
 }
 
 /// <summary>
@@ -58,6 +70,9 @@ public readonly struct MutationRecord
     private readonly FieldValue _before;
     private readonly FieldValue _after;
     private readonly uint _requestGeneration;
+
+    // One based, so that a record of anything else has no position without being told.
+    private readonly int _position;
 
     // The reason of an outcome, or the identity of a relationship record; no record has both.
     private readonly object? _detail;
@@ -74,6 +89,14 @@ public readonly struct MutationRecord
         Origin = frame.Origin;
         _detail = reason;
         _requestGeneration = store?.GenerationAt(key) ?? 0;
+    }
+
+    /// <summary>A record of one owner's sequence, at one position or about the sequence itself (-1).</summary>
+    internal MutationRecord(Frame frame, MutationKind kind, Store store, int key, EntityId owner, long revision, int ordinal, int length)
+        : this(frame, kind, store, key, owner, revision)
+    {
+        _position = ordinal + 1;
+        Length = length;
     }
 
     /// <summary>A relationship record. Its key is no address, so no key range can select it.</summary>
@@ -125,6 +148,12 @@ public readonly struct MutationRecord
 
     public string? Reason => _detail as string;
 
+    /// <summary>The element position of a sequence record; -1 for every other record.</summary>
+    public int Ordinal => _position - 1;
+
+    /// <summary>The logical length of the sequence after the commit; zero for every other record.</summary>
+    public int Length { get; }
+
     /// <summary>Whether the record is about a relationship pair.</summary>
     public bool IsRelationship => _detail is RelationshipIdentity;
 
@@ -147,11 +176,11 @@ public readonly struct MutationRecord
 
     public bool HasBefore => Field is not null &&
         Kind is MutationKind.Changed or MutationKind.ComponentRemoved or MutationKind.RequestRescheduled or MutationKind.RequestCancelled or
-            MutationKind.RelationshipRemoved;
+            MutationKind.RelationshipRemoved or MutationKind.SequenceElementRemoved;
 
     public bool HasAfter => Field is not null &&
         Kind is MutationKind.Changed or MutationKind.ComponentAdded or MutationKind.RequestRescheduled or MutationKind.RequestScheduled or
-            MutationKind.RelationshipAdded;
+            MutationKind.RelationshipAdded or MutationKind.SequenceElementAdded;
 
     public TField Before<TField>()
         where TField : unmanaged => Typed<TField>(HasBefore, _before);
@@ -164,7 +193,7 @@ public readonly struct MutationRecord
     public object? BoxedAfter => HasAfter ? Field!.Box(_after) : null;
 
     public override string ToString() =>
-        $"#{CommitId} {Kind} {(Store is null ? Subject.ToString() : IsRelationship ? $"{Store.Name}[{BoxedSource}->{BoxedTarget}#{Incarnation}]" : $"{Store.Name}[{Key}]")}" +
+        $"#{CommitId} {Kind} {(Store is null ? Subject.ToString() : IsRelationship ? $"{Store.Name}[{BoxedSource}->{BoxedTarget}#{Incarnation}]" : $"{Store.Name}[{Key}]{(Ordinal < 0 ? string.Empty : $"#{Ordinal}")}")}" +
         $"{(Field is null ? string.Empty : "." + Field.Name)} {BoxedBefore}->{BoxedAfter} by {Origin} at {At.Ticks}{(Reason is null ? string.Empty : ": " + Reason)}";
 
     internal MutationRecord With(FieldDescriptor field, FieldValue before, FieldValue after) => new(in this, field, before, after);
@@ -208,6 +237,12 @@ public sealed record MutationFilter
     /// <summary>Relationship records of these directed pairs only. No other state record is selected.</summary>
     public PairSet? Pairs { get; init; }
 
+    /// <summary>Records of sequence elements at these positions only.</summary>
+    public KeyRange? Elements { get; init; }
+
+    /// <summary>Records of these kinds only.</summary>
+    public IReadOnlyCollection<MutationKind>? Kinds { get; init; }
+
     public string? Origin { get; init; }
 
     public long? Correlation { get; init; }
@@ -238,14 +273,19 @@ public sealed record MutationFilter
 
     private HashSet<EntityId>? SelectedSubjects { get; init; }
 
+    private HashSet<MutationKind>? SelectedKinds { get; init; }
+
     /// <summary>A copy that shares nothing mutable with the caller, hashed for matching.</summary>
     internal MutationFilter Detach()
     {
         var stores = Stores?.ToHashSet();
         var fields = Fields?.ToHashSet();
         var subjects = Subjects?.ToHashSet();
+        var kinds = Kinds?.ToHashSet();
         return this with
         {
+            Kinds = kinds is null ? null : new ReadOnlySet<MutationKind>(kinds),
+            SelectedKinds = kinds,
             Stores = stores is null ? null : new ReadOnlySet<Store>(stores),
             Fields = fields is null ? null : new ReadOnlySet<FieldDescriptor>(fields),
             Subjects = subjects is null ? null : new ReadOnlySet<EntityId>(subjects),
@@ -282,7 +322,9 @@ public sealed record MutationFilter
 
     internal bool Matches(in MutationRecord record)
     {
-        if (!SelectsExecution(record.Origin, record.Correlation, record.At))
+        if (!SelectsExecution(record.Origin, record.Correlation, record.At) ||
+            (SelectedKinds is not null && !SelectedKinds.Contains(record.Kind)) ||
+            (Elements is { } elements && (record.Ordinal < 0 || !elements.Contains(record.Ordinal))))
         {
             return false;
         }
@@ -522,6 +564,17 @@ public static class MutationExport
                 if (!record.IsRelationship)
                 {
                     writer.WriteNumber("key", record.Key);
+                }
+
+                if (record.Ordinal >= 0)
+                {
+                    writer.WriteNumber("ordinal", record.Ordinal);
+                }
+
+                if (record.Kind is MutationKind.SequenceAdded or MutationKind.SequenceRemoved ||
+                    record.Ordinal >= 0)
+                {
+                    writer.WriteNumber("length", record.Length);
                 }
             }
 

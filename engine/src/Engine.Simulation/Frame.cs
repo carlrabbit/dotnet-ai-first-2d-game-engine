@@ -297,6 +297,19 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         return (Journal<T>)(_journals[store.Id] ??= store.CreateJournal());
     }
 
+    public SequenceJournal<T> SequenceJournalFor<T>(SequenceStore<T> store)
+        where T : unmanaged
+    {
+        if (store.Id >= _journals.Length)
+        {
+            Array.Resize(ref _journals, store.Id + 8);
+        }
+
+        var journal = (SequenceJournal<T>)(_journals[store.Id] ??= store.CreateJournal());
+        Activate(journal);
+        return journal;
+    }
+
     public RequestJournal<TArgs> RequestJournalFor<TArgs>(RequestQueue<TArgs> queue)
         where TArgs : unmanaged
     {

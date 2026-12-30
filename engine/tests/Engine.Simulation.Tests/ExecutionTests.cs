@@ -415,6 +415,7 @@ public sealed class ExecutionTests
             typeof(DenseWriter<,>), typeof(EntityEnumerator<>), typeof(RequestReader<>), typeof(RequestWriter<>),
             typeof(SpatialReader), typeof(RelationshipReader<,,>), typeof(RelationshipWriter<,,>),
             typeof(RelationshipList<,,>), typeof(RelationshipEnumerator<,,>),
+            typeof(SequenceReader<>), typeof(SequenceWriter<>),
         ];
         await Assert.That(scopes.All(t => t.IsByRefLike)).IsTrue();
         var publicScopes = typeof(SimContext).Assembly.GetExportedTypes()

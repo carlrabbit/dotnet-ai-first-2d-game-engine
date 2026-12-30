@@ -4,6 +4,7 @@
     <Project Path="src/Engine.Gameplay.Examples/Engine.Gameplay.Examples.csproj" />
     <Project Path="src/Engine.Multimedia/Engine.Multimedia.csproj" />
     <Project Path="src/Engine.Navigation/Engine.Navigation.csproj" />
+    <Project Path="src/Engine.Search/Engine.Search.csproj" />
     <Project Path="src/Engine.ShaderCompiler/Engine.ShaderCompiler.csproj" />
     <Project Path="src/Engine.Simulation/Engine.Simulation.csproj" />
     <Project Path="src/Engine.Simulation.Producer/Engine.Simulation.Producer.csproj" />
@@ -13,6 +14,7 @@
     <Project Path="tests/Engine.Gameplay.Tests/Engine.Gameplay.Tests.csproj" />
     <Project Path="tests/Engine.Multimedia.Tests/Engine.Multimedia.Tests.csproj" />
     <Project Path="tests/Engine.Navigation.Tests/Engine.Navigation.Tests.csproj" />
+    <Project Path="tests/Engine.Search.Tests/Engine.Search.Tests.csproj" />
     <Project Path="tests/Engine.Simulation.Tests/Engine.Simulation.Tests.csproj" />
     <Project Path="tests/Engine.Viewer.Tests/Engine.Viewer.Tests.csproj" />
   </Folder>

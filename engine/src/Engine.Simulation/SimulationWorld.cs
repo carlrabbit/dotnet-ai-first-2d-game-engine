@@ -78,6 +78,10 @@ public sealed class SimulationWorld
     public ComponentStore<T> RegisterComponent<T>(string name)
         where T : unmanaged => Register(name, id => new ComponentStore<T>(this, id, name));
 
+    /// <summary>A store of one variable length sequence of values per entity.</summary>
+    public SequenceStore<T> RegisterSequence<T>(string name)
+        where T : unmanaged => Register(name, id => new SequenceStore<T>(this, id, name));
+
     /// <summary>
     /// The store of physical bodies, with its derived spatial index. Every write path, including generic
     /// component access, keeps the index consistent at commit and refuses bodies that cannot be placed.

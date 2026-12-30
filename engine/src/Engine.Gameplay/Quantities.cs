@@ -30,6 +30,37 @@ public readonly record struct Reservoir(DefinitionId<ResourceDefinition> Resourc
         : amount > Room ? QuantityRejection.Capacity
         : null;
 
+    /// <summary>The reservoir after giving up an amount, or unchanged with the reason.</summary>
+    public string? TryTake(DefinitionId<ResourceDefinition> resource, long amount, out Reservoir next)
+    {
+        var reason = CanTake(resource, amount);
+        next = reason is null ? this with { Amount = Amount - amount } : this;
+        return reason;
+    }
+
+    /// <summary>The reservoir after receiving an amount, or unchanged with the reason.</summary>
+    public string? TryAccept(DefinitionId<ResourceDefinition> resource, long amount, out Reservoir next)
+    {
+        var reason = CanAccept(resource, amount);
+        next = reason is null ? this with { Amount = Amount + amount } : this;
+        return reason;
+    }
+
+    /// <summary>Both sides of moving this reservoir's resource, or neither. The two are distinct holders.</summary>
+    public static string? TryTransfer(
+        in Reservoir from, in Reservoir to, long amount, out Reservoir nextFrom, out Reservoir nextTo)
+    {
+        var target = to;
+        nextTo = to;
+        var reason = from.TryTake(from.Resource, amount, out nextFrom) ?? target.TryAccept(from.Resource, amount, out nextTo);
+        if (reason is not null)
+        {
+            (nextFrom, nextTo) = (from, to);
+        }
+
+        return reason;
+    }
+
     /// <summary>A store of reservoirs that also refuses low level writes outside the bounds.</summary>
     public static ComponentStore<Reservoir> Register(SimulationWorld world, string name)
     {
@@ -94,12 +125,12 @@ public static class Quantities
                 return Decision.Reject(QuantityRejection.Missing);
             }
 
-            if (held.CanTake(change.Resource, change.Amount) is { } reason)
+            if (held.TryTake(change.Resource, change.Amount, out var next) is { } reason)
             {
                 return Decision.Reject(reason);
             }
 
-            reservoirs.Set(change.Id, held with { Amount = held.Amount - change.Amount });
+            reservoirs.Set(change.Id, next);
             return Decision.Commit;
         });
 
@@ -112,12 +143,12 @@ public static class Quantities
                 return Decision.Reject(QuantityRejection.Missing);
             }
 
-            if (held.CanAccept(change.Resource, change.Amount) is { } reason)
+            if (held.TryAccept(change.Resource, change.Amount, out var next) is { } reason)
             {
                 return Decision.Reject(reason);
             }
 
-            reservoirs.Set(change.Id, held with { Amount = held.Amount + change.Amount });
+            reservoirs.Set(change.Id, next);
             return Decision.Commit;
         });
 
@@ -135,18 +166,18 @@ public static class Quantities
                 return Decision.Reject(QuantityRejection.Missing);
             }
 
-            var itself = from == to && transfer.From == transfer.To;
-            if ((source.CanTake(source.Resource, transfer.Amount) ??
-                (itself ? null : target.CanAccept(source.Resource, transfer.Amount))) is { } reason)
+            if (from == to && transfer.From == transfer.To)
+            {
+                return source.CanTake(source.Resource, transfer.Amount) is { } refused ? Decision.Reject(refused) : Decision.Commit;
+            }
+
+            if (Reservoir.TryTransfer(in source, in target, transfer.Amount, out var left, out var filled) is { } reason)
             {
                 return Decision.Reject(reason);
             }
 
-            if (!itself)
-            {
-                sources.Set(transfer.From, source with { Amount = source.Amount - transfer.Amount });
-                targets.Set(transfer.To, target with { Amount = target.Amount + transfer.Amount });
-            }
+            sources.Set(transfer.From, left);
+            targets.Set(transfer.To, filled);
 
             return Decision.Commit;
         });

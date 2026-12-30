@@ -60,6 +60,13 @@ public readonly ref struct SimContext
     public ComponentWriter<T> Write<T>(ComponentStore<T> store)
         where T : unmanaged => new(_frame, store, _frame.Claimed(store, true));
 
+    public SequenceReader<T> Read<T>(SequenceStore<T> store)
+        where T : unmanaged => new(_frame, store, _frame.Claimed(store, false));
+
+    /// <summary>Changes sequences: content under a write claim, membership and growth under a structure claim.</summary>
+    public SequenceWriter<T> Write<T>(SequenceStore<T> store)
+        where T : unmanaged => new(_frame, store, _frame.Claimed(store, true));
+
     public DenseReader<TAddress, T> Read<TAddress, T>(DenseStore<TAddress, T> store)
         where TAddress : unmanaged
         where T : unmanaged => new(_frame, store, _frame.Claimed(store, false));

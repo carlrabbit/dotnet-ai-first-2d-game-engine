@@ -12,6 +12,22 @@ public readonly record struct Weight(long Own, long Carried, long Limit)
     public long Total => Own + Carried;
 
     public bool IsValid => Own >= 0 && Carried >= 0 && Limit >= 0 && Own <= long.MaxValue - Carried;
+
+    /// <summary>
+    /// Null when the net change of carried mass is acceptable; the one rule of live and detached accounting.
+    /// A zero delta is always accepted, and removals stay possible on a holder already over its limit.
+    /// </summary>
+    public string? CanCarry(long delta)
+    {
+        if (delta > 0)
+        {
+            return delta > Limit - Carried ? MassRejection.Capacity
+                : delta > long.MaxValue - Own - Carried ? MassRejection.Overflow
+                : null;
+        }
+
+        return delta < -Carried ? MassRejection.Inconsistent : null;
+    }
 }
 
 public static class MassRejection
@@ -161,22 +177,9 @@ public sealed class MassPolicy
             return MassRejection.Unweighed;
         }
 
-        if (delta > 0)
+        if (weight.CanCarry(delta) is { } reason)
         {
-            // Removals stay possible on a holder that is already over its limit.
-            if (delta > weight.Limit - weight.Carried)
-            {
-                return MassRejection.Capacity;
-            }
-
-            if (delta > long.MaxValue - weight.Own - weight.Carried)
-            {
-                return MassRejection.Overflow;
-            }
-        }
-        else if (delta < -weight.Carried)
-        {
-            return MassRejection.Inconsistent;
+            return reason;
         }
 
         if (apply)

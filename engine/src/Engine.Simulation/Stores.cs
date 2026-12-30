@@ -69,6 +69,30 @@ public abstract class Store
 
     internal abstract Journal CreateJournal();
 
+    /// <summary>Field equality: bitwise, leaf by leaf.</summary>
+    internal bool SameFields<TValue>(in TValue left, in TValue right)
+        where TValue : unmanaged
+    {
+        var a = MemoryMarshal.AsBytes(new ReadOnlySpan<TValue>(in left));
+        var b = MemoryMarshal.AsBytes(new ReadOnlySpan<TValue>(in right));
+        if (a.SequenceEqual(b))
+        {
+            return true;
+        }
+
+        // The bytes may differ in padding only.
+        foreach (var field in Leaves)
+        {
+            if (!a.Slice(field.Offset, field.Size).SequenceEqual(b.Slice(field.Offset, field.Size)))
+            {
+                return false;
+            }
+        }
+
+        // Includes tags: a value without fields has nothing authoritative that could differ.
+        return true;
+    }
+
     /// <summary>Whether destroying an entity can change this store.</summary>
     internal virtual bool FollowsEntities => HasMembership;
 
@@ -147,28 +171,7 @@ public abstract class Store<T> : Store
         return null;
     }
 
-    /// <summary>Field equality: bitwise, leaf by leaf.</summary>
-    internal bool Same(in T left, in T right)
-    {
-        var a = MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in left));
-        var b = MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in right));
-        if (a.SequenceEqual(b))
-        {
-            return true;
-        }
-
-        // The bytes may differ in padding only.
-        foreach (var field in Leaves)
-        {
-            if (!a.Slice(field.Offset, field.Size).SequenceEqual(b.Slice(field.Offset, field.Size)))
-            {
-                return false;
-            }
-        }
-
-        // Includes tags: a value without fields has nothing authoritative that could differ.
-        return true;
-    }
+    internal bool Same(in T left, in T right) => SameFields(in left, in right);
 
     /// <summary>The single write path of existing values. Claim and liveness are checked by the caller.</summary>
     internal WriteStatus Write(Frame frame, int slot, int key, in T value)

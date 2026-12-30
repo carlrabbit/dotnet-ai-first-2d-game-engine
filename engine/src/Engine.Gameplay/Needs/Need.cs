@@ -134,6 +134,7 @@ public sealed class Need<TState, TCondition, TInput>
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(definition);
         Definition = definition;
+        Projector = new(definition);
         var name = $"need.{definition.Name}";
         Store = world.RegisterComponent<TState>(name);
         Holds = world.RegisterComponent<NeedHold<TCondition>>($"{name}.hold");
@@ -160,6 +161,9 @@ public sealed class Need<TState, TCondition, TInput>
     }
 
     public NeedDefinition<TState, TCondition, TInput> Definition { get; }
+
+    /// <summary>The detached arithmetic these operations use.</summary>
+    public NeedProjector<TState, TCondition, TInput> Projector { get; }
 
     /// <summary>Sparse membership. Trusted low level writes are not intercepted.</summary>
     public ComponentStore<TState> Store { get; }
@@ -227,91 +231,12 @@ public sealed class Need<TState, TCondition, TInput>
             .Command(Release, "Restore the condition a hold replaced.", NeedRejection.State, NeedRejection.Result));
     }
 
-    /// <summary>Evaluation of one state, shared by every query and command. Null reason means usable.</summary>
-    private string? Value(in TState state, SimulationInstant at, out double deprivation)
-    {
-        deprivation = Definition.Evaluate(in state, at);
-        // False for NaN as well.
-        return deprivation >= 0 && deprivation <= Definition.Maximum ? null : NeedRejection.Result;
-    }
-
-    /// <summary>Stored state is usable at <paramref name="now"/>.</summary>
-    private string? Check(in TState state, SimulationInstant now)
-    {
-        if (!Definition.IsValid(in state))
-        {
-            return NeedRejection.State;
-        }
-
-        var since = Definition.BaselineOf(in state);
-        return since.Ticks >= 0 && since <= now ? null : NeedRejection.State;
-    }
-
-    /// <summary>A state an authored function proposes at <paramref name="now"/>.</summary>
-    private string? CheckResult(in TState next, SimulationInstant now) =>
-        !Definition.IsValid(in next) || Definition.BaselineOf(in next) != now ? NeedRejection.Result : Value(in next, now, out _);
-
-    /// <summary>
-    /// A state about to become authoritative also needs a finite motivation, as a reading of it does. A state
-    /// that is only an intermediate step is not asked for one.
-    /// </summary>
-    private string? CheckMotivation(in TState next, SimulationInstant now)
-    {
-        if (Value(in next, now, out var deprivation) is { } reason)
-        {
-            return reason;
-        }
-
-        return double.IsFinite(Definition.Motivate(in next, deprivation)) ? null : NeedRejection.Result;
-    }
-
-    private string? Settle(in TState state, SimulationInstant now, out TState rebased)
-    {
-        rebased = state;
-        if ((Check(in state, now) ?? Value(in state, now, out _)) is { } reason)
-        {
-            return reason;
-        }
-
-        rebased = Definition.Rebase(in state, now);
-        return CheckResult(in rebased, now);
-    }
-
-    private string? Satisfied(in TState state, SimulationInstant at, in TInput input, out TState next)
-    {
-        next = state;
-        if (!Definition.AcceptsInput(in input))
-        {
-            return NeedRejection.Input;
-        }
-
-        if (Settle(in state, at, out var rebased) is { } reason)
-        {
-            return reason;
-        }
-
-        next = Definition.Satisfy(in rebased, in input);
-        return CheckResult(in next, at) ?? CheckMotivation(in next, at);
-    }
-
-    private string? Changed(in TState state, SimulationInstant now, in TCondition condition, out TState next)
-    {
-        next = state;
-        if (Settle(in state, now, out var rebased) is { } reason)
-        {
-            return reason;
-        }
-
-        next = Definition.WithCondition(in rebased, in condition);
-        return CheckResult(in next, now) ?? CheckMotivation(in next, now);
-    }
-
     private NeedReading Unavailable(EntityId subject, SimulationInstant at, string reason) =>
         new(Definition.Name, subject, at, double.NaN, double.NaN, false, reason);
 
     private NeedReading Reading(EntityId subject, in TState state, SimulationInstant at, bool temporary)
     {
-        if (Value(in state, at, out var deprivation) is { } reason)
+        if (Projector.Value(in state, at, out var deprivation) is { } reason)
         {
             return Unavailable(subject, at, reason);
         }
@@ -335,7 +260,7 @@ public sealed class Need<TState, TCondition, TInput>
             return NeedRejection.Missing;
         }
 
-        return at < context.Now ? NeedRejection.Time : Check(in state, context.Now);
+        return at < context.Now ? NeedRejection.Time : Projector.Check(in state, context.Now);
     }
 
     private NeedReading ReadBody(SimContext context, NeedQuery query)
@@ -359,7 +284,7 @@ public sealed class Need<TState, TCondition, TInput>
         var before = Reading(query.Subject, in state, at, temporary);
         return new(
             before,
-            Satisfied(in state, at, query.Input, out var next) is { } refused
+            Projector.Satisfied(in state, at, query.Input, out var next) is { } refused
                 ? Unavailable(query.Subject, at, refused)
                 : Reading(query.Subject, in next, at, temporary));
     }
@@ -381,7 +306,7 @@ public sealed class Need<TState, TCondition, TInput>
         }
 
         var temporary = context.Read(Holds).Has(query.Subject);
-        if (Value(in state, now, out var current) is { } invalid)
+        if (Projector.Value(in state, now, out var current) is { } invalid)
         {
             return Unknown(invalid, temporary);
         }
@@ -402,7 +327,7 @@ public sealed class Need<TState, TCondition, TInput>
             return Unknown(null, temporary);
         }
 
-        if (Value(in state, new SimulationInstant(long.MaxValue), out var last) is { } unusable)
+        if (Projector.Value(in state, new SimulationInstant(long.MaxValue), out var last) is { } unusable)
         {
             return Unknown(unusable, temporary);
         }
@@ -418,7 +343,7 @@ public sealed class Need<TState, TCondition, TInput>
         while (high - low > 1)
         {
             var middle = low + ((high - low) / 2);
-            if (Value(in state, new SimulationInstant(middle), out var value) is { } failed)
+            if (Projector.Value(in state, new SimulationInstant(middle), out var value) is { } failed)
             {
                 return Unknown(failed, temporary);
             }
@@ -450,7 +375,7 @@ public sealed class Need<TState, TCondition, TInput>
         }
 
         var state = attach.State;
-        if ((Check(in state, context.Now) ?? CheckMotivation(in state, context.Now)) is { } reason)
+        if ((Projector.Check(in state, context.Now) ?? Projector.CheckMotivation(in state, context.Now)) is { } reason)
         {
             return Decision.Reject(reason);
         }
@@ -488,7 +413,7 @@ public sealed class Need<TState, TCondition, TInput>
             return Decision.Reject(reason);
         }
 
-        if (Satisfied(in state, context.Now, args.Input, out var next) is { } refused)
+        if (Projector.Satisfied(in state, context.Now, args.Input, out var next) is { } refused)
         {
             return Decision.Reject(refused);
         }
@@ -521,7 +446,7 @@ public sealed class Need<TState, TCondition, TInput>
             return Decision.Commit;
         }
 
-        if (Changed(in state, context.Now, in condition, out var next) is { } refused)
+        if (Projector.Changed(in state, context.Now, in condition, out var next) is { } refused)
         {
             return Decision.Reject(refused);
         }
@@ -537,7 +462,7 @@ public sealed class Need<TState, TCondition, TInput>
             return Decision.Reject(reason);
         }
 
-        if ((Settle(in state, context.Now, out var rebased) ?? CheckMotivation(in rebased, context.Now)) is { } refused)
+        if ((Projector.Settle(in state, context.Now, out var rebased) ?? Projector.CheckMotivation(in rebased, context.Now)) is { } refused)
         {
             return Decision.Reject(refused);
         }
@@ -565,7 +490,7 @@ public sealed class Need<TState, TCondition, TInput>
             return Decision.Reject(NeedRejection.Held);
         }
 
-        if (Changed(in state, context.Now, in condition, out var next) is { } refused)
+        if (Projector.Changed(in state, context.Now, in condition, out var next) is { } refused)
         {
             return Decision.Reject(refused);
         }
@@ -592,7 +517,7 @@ public sealed class Need<TState, TCondition, TInput>
         if (states.TryGet(args.Subject, out var state))
         {
             var previous = hold.Previous;
-            if (Changed(in state, context.Now, in previous, out var next) is { } refused)
+            if (Projector.Changed(in state, context.Now, in previous, out var next) is { } refused)
             {
                 return Decision.Reject(refused);
             }
