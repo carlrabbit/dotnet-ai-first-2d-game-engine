@@ -78,7 +78,7 @@ internal static class FoundationMeasurement
     private static object Measure(string name, Traffic traffic, bool crates, int count, int spacing, long retain, AllocationTypes? types)
     {
         var world = new NavigationWorkload(
-            Side, Side, retained: retain, scene: new NavigationScene { Retries = traffic is Traffic.Blocked or Traffic.Surrounded ? int.MaxValue - 1 : 10 });
+            Side, Side, retained: retain, scene: new NavigationScene { Tolerance = traffic is Traffic.Blocked or Traffic.Surrounded ? null : SimulationDuration.FromMilliseconds(1100) });
         if (crates)
         {
             world.Crates(Side, Side, 800);

@@ -43,6 +43,15 @@ public sealed partial class MovementService
     /// <summary>The checks <see cref="CompleteTransition"/> makes, without changing anything.</summary>
     public Operation<TransitionQuery, TransitionFeasibility> Feasibility { get; private set; } = null!;
 
+    /// <summary>
+    /// Changes how the current request is walked. Receipt, destination, owner, route and progress stay; the
+    /// strategy's memory starts afresh.
+    /// </summary>
+    public Operation<MoveLocomotion, CommitResult> Switch { get; private set; } = null!;
+
+    /// <summary>Status, reason and progress of a request.</summary>
+    public Operation<MovementReceipt, MovementReport> Report { get; private set; } = null!;
+
     /// <summary>Everything an operation composing the control operations declares.</summary>
     public AccessSet ControlAccess { get; private set; } = null!;
 
@@ -142,6 +151,16 @@ public sealed partial class MovementService
             context.Read(Movers).TryGet(receipt.Actor, out var mover) && Names(receipt, in mover)
                 ? new MovementState(mover.Status, mover.Reason, mover.Terminal, mover.Intent, mover.Connection, mover.Transition)
                 : new MovementState(MovementStatus.Superseded, MovementReason.None, true, MovementIntent.None, -1, 0));
+        Switch = Composed.Atomic<MoveLocomotion>("movement.switch", ControlAccess, (context, args) =>
+            (uint)args.Locomotion >= (uint)_locomotions.Length
+                ? Decision.Reject(MovementRejection.Invalid)
+                : Change(context, args.Receipt, exact: true, args.Locomotion, static (locomotion, mover, _) => mover.Terminal
+                    ? mover
+                    : mover with { Locomotion = locomotion, Maneuver = new Maneuver { Deviated = mover.Maneuver.Deviated } }));
+        Report = Operation.Define<MovementReceipt, MovementReport>("movement.report", read, (context, receipt) =>
+            context.Read(Movers).TryGet(receipt.Actor, out var mover) && Names(receipt, in mover)
+                ? new MovementReport(mover.Status, mover.Reason, mover.Progress)
+                : new MovementReport(MovementStatus.Superseded, MovementReason.None, default));
         CompleteTransition = Operation.Define<TransitionCompletion, CommitResult>("movement.complete-transition", transition, Complete);
         var feasibility = AccessSet.Union(
             AccessSet.Of([Access.Read(Movers), Access.Read(Interactions), .. roots]), _navigation.ReadAccess);
@@ -192,7 +211,12 @@ public sealed partial class MovementService
     };
 
     /// <summary>A new intent: the previous request's receipts stop observing anything.</summary>
-    private static Mover Requested(in Mover mover, SimulationInstant now) => Started(mover, now) with { Request = mover.Request + 1 };
+    private static Mover Requested(in Mover mover, SimulationInstant now) => Started(mover, now) with
+    {
+        Request = mover.Request + 1,
+        Maneuver = default,
+        Progress = new MovementProgress { Advanced = now },
+    };
 
     private static bool Names(in MovementReceipt receipt, in Mover mover) =>
         mover.Token == receipt.Token && mover.Request == receipt.Request && mover.Status != MovementStatus.Released;
@@ -243,6 +267,7 @@ public sealed partial class MovementService
             Request = old.Request + 1,
             Transition = old.Transition,
             Policy = policy,
+            Locomotion = _policies[policy].Locomotion,
             Status = MovementStatus.Idle,
             Connection = -1,
             Since = context.Now,
@@ -363,6 +388,7 @@ public sealed partial class MovementService
                 EntryAtTo = false,
                 Leg = s.mover.Leg + 1,
                 Waypoint = 0,
+                Maneuver = default,
                 FractionX = 0,
                 FractionZ = 0,
                 Since = scope.Now,

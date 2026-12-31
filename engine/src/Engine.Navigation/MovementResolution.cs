@@ -99,7 +99,8 @@ public sealed partial class MovementService
             if (p.Refused)
             {
                 p.Body = null;
-                p.Mover = Stopped(in p.Prior, p.Retries, MovementReason.Obstructed, now);
+                // What was decided stands though the way did not: the next step knows it was refused.
+                p.Mover = Stopped(p.Prior with { Maneuver = p.Mover.Maneuver }, p.Tolerance, MovementReason.Obstructed, p.Seconds, now);
             }
         }
     }

@@ -139,7 +139,7 @@ public class CollisionTests
 
     private static (NavWorld World, EntityId Actor, MovementReceipt Receipt) Inside(int x, int z, string mask = "block")
     {
-        var world = new NavWorld(NavWorld.Square(), policies: [NavWorld.Walk() with { BlockedRetries = 1000 }]);
+        var world = new NavWorld(NavWorld.Square(), policies: [NavWorld.Walk()]);
         _ = world.Passive(500, 500, definition: mask);
         var actor = world.Actor(x, z);
         return (world, actor, world.Acquire(actor));

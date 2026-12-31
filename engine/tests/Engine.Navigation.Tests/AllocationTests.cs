@@ -106,7 +106,7 @@ public class AllocationTests
     {
         var world = new NavWorld(
             NavWorld.Square(10_000).Restrict("ground", 0, 900, 700, 940),
-            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1 }],
+            policies: [NavWorld.Walk()],
             options: new NavigationOptions());
         for (var i = 0; i < 10; i++)
         {
@@ -128,11 +128,43 @@ public class AllocationTests
     }
 
     [Test]
+    [Arguments("sampling")]
+    [Arguments("boundary")]
+    [Arguments("searching")]
+    [Arguments("keeping")]
+    public async Task Warm_local_decisions_among_a_crowd_allocate_nothing(string strategy)
+    {
+        var world = new NavWorld(
+            NavWorld.Square(10_000),
+            policies: [NavWorld.Walk() with { Locomotion = strategy }],
+            options: new NavigationOptions(),
+            movement: new MovementOptions
+            {
+                Locomotions =
+                [
+                    new SamplingLocomotion(), new BoundaryLocomotion(), new SearchingLocomotion("searching", Locomotion.Direct),
+                    new GapKeeping("keeping", Locomotion.Direct),
+                ],
+            });
+        for (var i = 0; i < 40; i++)
+        {
+            // Everyone wants the same spot: a crowd that never stops deciding.
+            var actor = world.Actor(4000 + (i % 8 * 150), 4000 + (i / 8 * 150));
+            world.Go(actor, world.At(4500, 4300));
+        }
+
+        world.Run(20);
+        var before = world.Movement.LocomotionStatistics.Decisions;
+        await Assert.That(Settled(() => world.Run(0.1))).IsEqualTo(0);
+        await Assert.That(world.Movement.LocomotionStatistics.Decisions).IsGreaterThan(before);
+    }
+
+    [Test]
     public async Task Warm_batches_that_judge_categories_and_depth_allocate_nothing()
     {
         var world = new NavWorld(
             NavWorld.Square(20_000),
-            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1 }],
+            policies: [NavWorld.Walk()],
             options: new NavigationOptions());
         for (var i = 0; i < 20; i++)
         {

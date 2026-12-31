@@ -46,7 +46,7 @@ context.Write(movement.Interactions).Add(actor, movement.Interaction(radius: 30,
 
 - `NavigationProfile`: domain ids, circular `Radius`, obstruction role and categories, material cost factors, permitted connection ids and their cost. Profiles with equal domains, radius, role and categories share geometry.
 - `navigation.Members` is the component that makes a body count: `Structural(contexts...)` obstructs, in every named context; `Actor(context)` is a mover. A body without it is ignored, whatever its Y.
-- `MovementPolicy`: profile, speed in cm/s, material speed factors, `BlockedRetries`. It says how an actor travels, nothing about what it bumps into.
+- `MovementPolicy`: profile, speed in cm/s, material speed factors, the `Locomotion` strategy a request starts with (`direct`) and an optional `BlockedTolerance`. It says how an actor travels, nothing about what it bumps into.
 - `ActorInteraction` (component `movement.Interactions`): body circle `Radius`, `Collides` categories, `PassiveRole`. See [interaction](#physical-interaction).
 
 ## Geometry
@@ -173,7 +173,7 @@ Only an actor with an interaction can be acquired (`movement.no-interaction`); a
 
 ### Resolution
 
-One batch resolves all paths over the same semantic time, ending at the batch. A path is piecewise linear in time (corners and speed changes); an actor that is not moving stands for all of it, and one whose request began within the interval stands until then. A moving actor is tested against everything standing, then moving actors against each other at equal instants, so followers move with leaders and paths that cross at different times both pass. A conflicting path is refused whole and its actor stands; everything that could touch it is tested again, so refusals propagate along a queue. Of a conflicting pair the one closing on where the other started is refused, else the later in entity order. There is no sliding, partial advance, avoidance, fairness or deadlock resolution: safe stopping is a valid outcome, including permanently, and `BlockedRetries` then ends the request. Contact behaviour depends on the step interval. Nothing teleports an actor that a new structure closed over: it reports `InvalidStart`.
+One batch resolves all paths over the same semantic time, ending at the batch. A path is piecewise linear in time (corners and speed changes); an actor that is not moving stands for all of it, and one whose request began within the interval stands until then. A moving actor is tested against everything standing, then moving actors against each other at equal instants, so followers move with leaders and paths that cross at different times both pass. A conflicting path is refused whole and its actor stands; everything that could touch it is tested again, so refusals propagate along a queue. Of a conflicting pair the one closing on where the other started is refused, else the later in entity order. There is no sliding, partial advance, avoidance, fairness or deadlock resolution: safe stopping is a valid outcome, including permanently; only an authored [`BlockedTolerance`](#progress-and-obstruction) then ends the request. Local avoidance is a separate, optional [locomotion strategy](#local-locomotion-m069-f3) that only chooses what is proposed. Contact behaviour depends on the step interval. Nothing teleports an actor that a new structure closed over: it reports `InvalidStart`.
 
 **Initial overlap.** Actors that already overlap, and are kept apart, may only move so that the overlap does not grow: in each stretch of a step their distance must not fall below what it was at the start of that stretch. Nobody is pushed or moved unasked. Inside a mask's occupied cells that distance is zero, so there the depth below the mask's surface (to the nearest unoccupied ground) must not exceed the depth at the start of the stretch. Depth is sampled every centimetre along the path and at its end; an excursion of up to half a centimetre between samples is possible, and cannot accumulate across steps.
 
@@ -182,6 +182,51 @@ One batch resolves all paths over the same semantic time, ending at the batch. A
 **Activities.** `ForActivity(group).Define` is Acquire, Go, wait until the request is terminal (polled by the waiting actor alone), require arrival (`movement.not-arrived` otherwise), Release. It waits for the request its own `Go` made: redirecting the actor through the same control, even before the activity has looked, fails it.
 
 A run holds movement once. A second `Acquire` while it does is refused with `movement.held` and changes nothing, so movement scopes of one run cannot nest or overlap; forked branches that both move fail the activity, and cleanup releases what was acquired. Scopes one after another are fine. For the same reason the public `Release` refuses (`movement.held`) control that a live run holds. Movement is owned by the actor's run: ending, suspended or stale runs do not move at once. `ActivityRoot.Changed` and `ActivityGroup.RootClaim`/`TryReadRoot` were added for this; an actor's run counter refuses to wrap.
+
+## Local locomotion (M069-F3)
+
+A locomotion strategy decides how an actor gets along its guidance. It proposes; material speed, structural clearance, connections and [resolution](#resolution) decide what happens, exactly as for direct movement. Nothing it decides can overlap a pair that is kept apart.
+
+```csharp
+var movement = MovementService.Compose(navigation, coordinator, interval, policies, new MovementOptions
+{
+    Locomotions =
+    [
+        new SamplingLocomotion(),                                      // "sampling"
+        new BoundaryLocomotion(),                                      // "boundary"
+        new SearchingLocomotion("escalating", Locomotion.Direct),      // cheap, then a bounded search
+        new GapKeeping("queueing", new SamplingLocomotion("inner")),   // speed control added to any of them
+    ],
+}, activityGroups);
+new MovementPolicy { Name = "hurried", Profile = "walker", Speed = 200, Locomotion = "escalating" };
+context.Atomic(..., movement.Switch.Invoke(scope, new MoveLocomotion(receipt, movement.LocomotionIndex("boundary"))));
+```
+
+| Strategy | Behaviour | Observes |
+|---|---|---|
+| `Locomotion.Direct` (default) | walks the guidance; looks at nobody | nothing, no cost |
+| `GapKeeping(inner)` | slows the inner strategy to keep the free distance ahead | 3 m |
+| `SamplingLocomotion` | scores eleven headings by progress, free length, continuity and time to contact with observed velocities; keeps the choice until the next reconsideration or a refused step | 4 m |
+| `BoundaryLocomotion` | keeps one side round what blocks, leaves when the way on is free and nearer, tries the other side once, then waits and retries | 3 m |
+| `SearchingLocomotion(cheap)` | runs `cheap`; without meaningful progress for `Patience` searches a local grid and walks the path while it stays free | 4 m |
+
+Radii, horizons, patience and reconsideration intervals are properties of the instances; the values above are defaults, not tuned universal constants.
+
+**Authoring.** Derive from `Locomotion` and override `Steer(ref LocomotionContext)`. It returns `Follow(share)`, `To(x, z, share)` or `Wait`. The context gives the committed pose, radius, guidance target, ground speed, semantic time, the last accepted velocity, `Progress`, the nearest observed actors (at most `MovementOptions.Neighbours`), `Clear`, `Free`, `Search`, and `Memory`. `Mechanisms.GapSpeed` and `ContinuePath` are reusable pieces; strategies compose by wrapping or calling each other. An instance is shared by all actors and must hold no per actor state: that is `Maneuver` (`Data` is free for the author), which is committed with the step. Non-finite steering is treated as `Wait`.
+
+**What is observed** is the state committed before the batch, the same for every actor, so entity order does not give one a look at another's decision. Passive bodies appear as the circle holding their footprint. `Hard` marks pairs resolution keeps apart; a strategy's own `Avoid` categories add soft avoidance, independent of collision: a sampling walker with `collides: 0` still goes round a body but can pass through it when there is no other way.
+
+**Guidance target.** For a routed request it is the next waypoint nobody observed stands on; connection entries and the terminal are never looked past. A held direction is steered the same way, without a route.
+
+**Lifecycle.** `Maneuver` is authoritative state on the request and rolls back with the step or the enclosing operation. A new request, a strategy switch or a new corridor resets it; suspension keeps it. A switch keeps the receipt, destination, owner and corridor. Scratch (observations, search grid) is derived and released by `Trim`.
+
+**Local search** is a bounded A* on a grid of the actor's radius (at least 20 cm) within `SearchCells` cells, against structure and the observed bodies where they are now. Outcomes are `Complete`, `Partial` (ends nearer than it began), `Deferred`, `Exhausted` and `NoLocalSolution`; none says anything about global reachability. The path keeps at most four corners. Work is counted as cells prepared, bodies inspected, clearances asked and nodes expanded. All searches of one step share `SearchAllowance` (16 000); one needs `SearchWork` (4 000) to start and never passes it. Deferred actors are served first, longest waiting first, in later steps. In a dense crowd most requests are deferred and many searches end `Exhausted`: the allowance bounds cost, it does not promise a path. `LocomotionStatistics` reports decisions, reconsiderations, searches, deferrals, work by kind and the largest work of one step.
+
+### Progress and obstruction
+
+`Mover.Progress` (and `movement.Report`) is committed per request: accepted distance, active and waiting semantic time (suspension excluded), the guidance length left, the best of it on the current corridor, the last instant of meaningful progress (nearer by a body radius) and the cumulative excursion (distance walked that did not reduce the estimate). A new corridor rebases the estimate; maneuvers and strategy switches reset nothing. `Stalled(now, patience)` is the usual authored trigger. The estimate covers the loaded waypoints and then straight legs; it is not a promise.
+
+A refused or waiting actor is `Blocked`/`Obstructed` or `Active`/`Waiting` and stays so. `MovementPolicy.BlockedTolerance`, semantic time without progress, is the only built-in way for obstruction to end a request. It replaces `BlockedRetries`, which counted steps: a former value `n` corresponds to `(n + 1) * interval`; a very large value corresponds to no tolerance. An activity can respond first: `MoveJob.Patience` with the `movement.Watched` condition wakes it when progress has stalled, keeping run and receipt, so it can switch strategy, redirect or cancel. The stock `ForActivity(...).Define` activity fails `movement.not-arrived` once its patience passes.
 
 ## Journey estimates
 
@@ -277,7 +322,7 @@ Time: open ground batches with everyone moving cost 0 to 15% more; 1000 movers a
 - Summaries and exit lists are kept for what was ever explored until it changes; there is no bound on them other than the content's complexity. Exit lists add about 100 to 150 kB per thousand exits.
 - Corridor costs are straight line estimates, and routes are not pulled taut across differing material costs: a route can be longer than the best one, and has more waypoints than before.
 - Routes and reachability are conservative by the margin above.
-- No crowd avoidance, sliding, flow fields, persistence or streaming.
+- Local avoidance is heuristic and per actor: no reciprocal or group behaviour, no deadlock resolution, no sliding, flow fields, persistence or streaming.
 - A very large body radius widens every actor's broad phase.
 - Elevation is ignored: a structure obstructs its contexts at any height.
 - Verified on Windows with Direct3D 12. Vulkan, Linux and NativeAOT are not verified.

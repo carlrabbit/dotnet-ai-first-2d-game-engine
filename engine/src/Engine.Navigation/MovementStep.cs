@@ -86,6 +86,9 @@ public sealed partial class MovementService
             _moving.TrimExcess();
             _proposals.TrimExcess();
             _occupancy?.Trim();
+            _grid.Trim();
+            _waiting.TrimExcess();
+            _granted.TrimExcess();
             _spare.TrimExcess();
             _navigation.Reclaim();
         }
@@ -207,12 +210,25 @@ public sealed partial class MovementService
 
         // Entity order decides every tie, whatever the storage order.
         _moving.Sort(static (a, b) => a.Index.CompareTo(b.Index));
+        Grant(context);
+        var spent = _grid.Work;
         foreach (var actor in _moving)
         {
             var mover = movers.Get(actor);
             if (!Running(context, actor, mover.Owner, out var changed))
             {
                 continue;
+            }
+
+            // Suspended time counts neither as waiting nor against progress.
+            if (changed > mover.Since)
+            {
+                var paused = changed - mover.Since;
+                mover = mover with
+                {
+                    BlockedSince = mover.BlockedSince + paused,
+                    Progress = mover.Progress with { Advanced = mover.Progress.Advanced + paused },
+                };
             }
 
             var from = mover.Since > changed ? mover.Since : changed;
@@ -223,6 +239,7 @@ public sealed partial class MovementService
             }
         }
 
+        _peakStepWork = (int)Math.Max(_peakStepWork, _grid.Work - spent);
         Resolve(context);
     }
 
@@ -234,7 +251,7 @@ public sealed partial class MovementService
             !context.Read(_navigation.Members).TryGet(actor, out var member) || member.Role != NavigationRole.Actor ||
             !context.Read(Interactions).TryGet(actor, out var interaction))
         {
-            return Stop(actor, in mover, policy, MovementReason.InvalidStart, now);
+            return Stop(actor, in mover, policy, MovementReason.InvalidStart, seconds, now);
         }
 
         var ordinal = System.Numerics.BitOperations.TrailingZeroCount(member.Contexts);
@@ -243,7 +260,7 @@ public sealed partial class MovementService
         if (!_navigation.IsClear(context, policy.Profile, terrain, px, pz, px, pz))
         {
             // A structural change closed over the actor: nothing teleports it out.
-            return Stop(actor, in mover, policy, MovementReason.InvalidStart, now);
+            return Stop(actor, in mover, policy, MovementReason.InvalidStart, seconds, now);
         }
 
         var next = mover;
@@ -272,11 +289,29 @@ public sealed partial class MovementService
         var remaining = seconds;
         var pace = 0.0;
         var first = _path.Count;
+        var memory = mover.Maneuver;
+        var strategy = _locomotions[mover.Locomotion];
+        var steering = Steering.Follow();
+        RouteBuffer? walked = null;
+        var (atLeg, atWaypoint) = (0, 0);
 
         // Seconds are counted from the start of this actor's own span.
         _path.Add(new PathPoint(px, pz, 0));
         if (mover.Intent == MovementIntent.Direction)
         {
+            if (!ReferenceEquals(strategy, Locomotion.Direct))
+            {
+                steering = Decide(
+                    context, actor, policy, terrain, in body, interaction, in mover, strategy, ref memory,
+                    x + (mover.DirectionX * 1000), z + (mover.DirectionZ * 1000), seconds, now);
+                remaining = seconds * Math.Clamp(steering.SpeedScale, 0, 1);
+                if (steering.Mode == SteeringMode.To)
+                {
+                    Straight(policy, terrain, ref x, ref z, steering.X, steering.Z, ref remaining, seconds, first);
+                    remaining = 0;
+                }
+            }
+
             for (var i = 0; remaining > 1e-9 && i < 100_000; i++)
             {
                 var speed = SpeedAt(policy, terrain, x, z, mover.DirectionX, mover.DirectionZ, IntegrationStep);
@@ -299,7 +334,7 @@ public sealed partial class MovementService
                 _path.RemoveRange(first, _path.Count - first);
                 return reason is MovementReason.Unreachable or MovementReason.InvalidGoal or MovementReason.NoDomain
                     ? Proposal.Of(actor, Unreachable(in mover, reason, now))
-                    : Stop(actor, in mover, policy, reason, now);
+                    : Stop(actor, in mover, policy, reason, seconds, now);
             }
 
             var same = route.Serial == mover.Route;
@@ -313,15 +348,107 @@ public sealed partial class MovementService
                 same = route.Serial == mover.Route;
             }
 
+            // A new corridor starts the local behaviour afresh; a search still waits its turn.
+            if (!same && mover.Route != 0)
+            {
+                memory = new Maneuver { DeferredSince = memory.DeferredSince, Data = memory.Data };
+            }
+
+            // Off the straight guidance, it is taken up again from where the actor really is.
+            if (memory.Deviated && !Rejoin(context, policy, terrain, route, ref leg, ref waypoint, x, z))
+            {
+                Retire(actor);
+                _path.RemoveRange(first, _path.Count - first);
+                return Stop(actor, mover with { Maneuver = memory with { Deviated = false } }, policy, MovementReason.Obstructed, seconds, now);
+            }
+
             terminal = route.Terminal;
+            walked = route;
             var legs = route.Corridor.Legs.Length;
-            for (var i = 0; leg < legs && i < 100_000; i++)
+            if (!ReferenceEquals(strategy, Locomotion.Direct) && leg < legs && Load(context, policy, route, leg))
+            {
+                var guide = route.Leg(leg);
+                while (waypoint < guide.Length - 1 && guide[waypoint].Connection < 0 &&
+                    Distance(x, z, guide[waypoint].X, guide[waypoint].Z) <= 1)
+                {
+                    waypoint++;
+                }
+
+                if (waypoint >= guide.Length && leg + 1 < legs)
+                {
+                    (leg, waypoint) = (leg + 1, 0);
+                    guide = Load(context, policy, route, leg) ? route.Leg(leg) : default;
+                }
+
+                if (waypoint < guide.Length)
+                {
+                    steering = Decide(
+                        context, actor, policy, terrain, in body, interaction, in mover, strategy, ref memory,
+                        guide[waypoint].X, guide[waypoint].Z, seconds, now, route, leg, waypoint);
+                    remaining = seconds * Math.Clamp(steering.SpeedScale, 0, 1);
+                    if (steering.Mode == SteeringMode.To)
+                    {
+                        Straight(policy, terrain, ref x, ref z, steering.X, steering.Z, ref remaining, seconds, first);
+                        memory.Deviated = true;
+                        remaining = 0;
+
+                        // Points passed within a body's reach are done with when the way on is clear.
+                        while (waypoint < route.Leg(leg).Length)
+                        {
+                            var point = route.Leg(leg)[waypoint];
+                            var last = leg == legs - 1 && waypoint == route.Leg(leg).Length - 1;
+                            var near = Distance(x, z, point.X, point.Z);
+
+                            // A point somebody stands on is given up once the way past it is clear.
+                            if (!last && point.Connection < 0 && Covered(point.X, point.Z, interaction.Radius))
+                            {
+                                var (ax, az) = waypoint + 1 < route.Leg(leg).Length
+                                    ? (route.Leg(leg)[waypoint + 1].X, route.Leg(leg)[waypoint + 1].Z)
+                                    : (route.Corridor.Legs[leg + 1].ToX, route.Corridor.Legs[leg + 1].ToZ);
+                                if (_navigation.IsClear(context, policy.Profile, terrain, x, z, ax, az))
+                                {
+                                    waypoint++;
+                                    continue;
+                                }
+                            }
+
+                            if (near > (last || point.Connection >= 0 ? 0.75 : interaction.Radius) ||
+                                (!last && point.Connection < 0 && near > 0.75 && waypoint + 1 < route.Leg(leg).Length &&
+                                    !_navigation.IsClear(context, policy.Profile, terrain, x, z, route.Leg(leg)[waypoint + 1].X, route.Leg(leg)[waypoint + 1].Z)))
+                            {
+                                break;
+                            }
+
+                            if (point.Connection >= 0)
+                            {
+                                entry = point.Connection;
+                                var from = _navigation.Content.Connections[entry].From;
+                                entryAtTo = point.Context != from.Context || point.X != from.Position.X || point.Z != from.Position.Z;
+                                break;
+                            }
+
+                            waypoint++;
+                        }
+
+                        if (waypoint >= route.Leg(leg).Length && leg + 1 < legs)
+                        {
+                            (leg, waypoint) = (leg + 1, 0);
+                        }
+                        else if (waypoint >= route.Leg(leg).Length)
+                        {
+                            leg = legs;
+                        }
+                    }
+                }
+            }
+
+            for (var i = 0; leg < legs && steering.Mode != SteeringMode.To && i < 100_000; i++)
             {
                 if (!Load(context, policy, route, leg))
                 {
                     Retire(actor);
                     _path.RemoveRange(first, _path.Count - first);
-                    return Stop(actor, in mover, policy, MovementReason.Unavailable, now);
+                    return Stop(actor, in mover, policy, MovementReason.Unavailable, seconds, now);
                 }
 
                 var points = route.Leg(leg);
@@ -371,6 +498,7 @@ public sealed partial class MovementService
                     break;
                 }
 
+                memory.Deviated = false;
                 if (++waypoint < points.Length || leg + 1 < legs)
                 {
                     Mark(first, x, z, seconds - remaining);
@@ -378,13 +506,14 @@ public sealed partial class MovementService
             }
 
             arrived = leg >= legs;
+            (atLeg, atWaypoint) = (leg, waypoint);
             next = next with { Route = route.Serial, Leg = leg, Waypoint = waypoint };
         }
 
         if (!(Math.Abs(x) < int.MaxValue && Math.Abs(z) < int.MaxValue))
         {
             _path.RemoveRange(first, _path.Count - first);
-            return Stop(actor, in mover, policy, MovementReason.Obstructed, now);
+            return Stop(actor, in mover, policy, MovementReason.Obstructed, seconds, now);
         }
 
         int rx = (int)Math.Round(x), rz = (int)Math.Round(z);
@@ -407,14 +536,27 @@ public sealed partial class MovementService
         if (!Structural(context, policy, terrain, first))
         {
             _path.RemoveRange(first, _path.Count - first);
-            return Stop(actor, in mover, policy, MovementReason.Obstructed, now);
+            return Stop(actor, mover with { Maneuver = memory }, policy, MovementReason.Obstructed, seconds, now);
+        }
+
+        var moved = rx != body.Position.X || rz != body.Position.Z;
+        var walkedLength = 0.0;
+        for (var k = first + 1; k < _path.Count; k++)
+        {
+            walkedLength += Distance(_path[k - 1].X, _path[k - 1].Z, _path[k].X, _path[k].Z);
         }
 
         next = next with
         {
             Status = MovementStatus.Active,
-            Reason = MovementReason.None,
+            Reason = steering.Mode == SteeringMode.Wait ? MovementReason.Waiting : MovementReason.None,
             Blocked = 0,
+            Maneuver = memory,
+            Progress = Advance(
+                in mover, walked, atLeg, atWaypoint, moved ? walkedLength : 0, x, z, interaction.Radius, seconds, now),
+            VelocityX = moved ? (rx - body.Position.X) / seconds : 0,
+            VelocityZ = moved ? (rz - body.Position.Z) / seconds : 0,
+            MovedAt = moved ? now : mover.MovedAt,
             Since = now,
             FractionX = arrived || entry >= 0 ? 0 : x - rx,
             FractionZ = arrived || entry >= 0 ? 0 : z - rz,
@@ -431,7 +573,6 @@ public sealed partial class MovementService
             };
         }
 
-        var moved = rx != body.Position.X || rz != body.Position.Z;
         return new Proposal(actor, moved ? body with { Position = new WorldPosition(rx, body.Position.Y, rz) } : null, next)
         {
             Prior = mover,
@@ -443,7 +584,7 @@ public sealed partial class MovementService
             PassiveRole = interaction.PassiveRole,
             Categories = CategoriesOf(in body),
             Context = terrain,
-            Retries = policy.Source.BlockedRetries,
+            Tolerance = policy.Source.BlockedTolerance,
         };
     }
 
@@ -632,22 +773,198 @@ public sealed partial class MovementService
     }
 
     /// <summary>A step that was not taken: the pose stays, its time is spent, and no displacement builds up.</summary>
-    private static Proposal Stop(EntityId actor, in Mover mover, Compiled policy, MovementReason reason, SimulationInstant now) =>
-        Proposal.Of(actor, Stopped(in mover, policy.Source.BlockedRetries, reason, now));
+    private static Proposal Stop(
+        EntityId actor, in Mover mover, Compiled policy, MovementReason reason, double seconds, SimulationInstant now) =>
+        Proposal.Of(actor, Stopped(in mover, policy.Source.BlockedTolerance, reason, seconds, now));
 
-    private static Mover Stopped(in Mover mover, int retries, MovementReason reason, SimulationInstant now)
+    private static Mover Stopped(
+        in Mover mover, SimulationDuration? tolerance, MovementReason reason, double seconds, SimulationInstant now)
     {
-        var blocked = mover.Blocked + 1;
+        var span = SimulationDuration.FromMicroseconds((long)Math.Round(seconds * 1e6));
+        var since = mover.Blocked == 0 ? now - span : mover.BlockedSince;
         return mover with
         {
             Status = MovementStatus.Blocked,
             Reason = reason,
-            Blocked = blocked,
-            Terminal = blocked > retries,
+            Blocked = mover.Blocked + 1,
+            BlockedSince = since,
+            Progress = mover.Progress with { Active = mover.Progress.Active + span, Waiting = mover.Progress.Waiting + span },
+            VelocityX = 0,
+            VelocityZ = 0,
+            Terminal = tolerance is { } limit && now - since >= limit,
             FractionX = 0,
             FractionZ = 0,
             Since = now,
         };
+    }
+
+    /// <summary>What a strategy decides for one actor, from committed state.</summary>
+    private Steering Decide(
+        SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain, in SpatialBody body,
+        ActorInteraction interaction, in Mover mover, Locomotion strategy, ref Maneuver memory,
+        double targetX, double targetZ, double seconds, SimulationInstant now,
+        RouteBuffer? route = null, int leg = 0, int waypoint = 0)
+    {
+        Observe(context, actor, in body, interaction, terrain, strategy.ObservationRadius);
+        if (route is not null)
+        {
+            (targetX, targetZ) = Ahead(route, leg, waypoint, interaction.Radius);
+        }
+
+        var geometry = _local ??= new Geometry(this);
+        geometry.Set(policy.Profile, terrain);
+        double x = body.Position.X, z = body.Position.Z;
+        var fresh = mover.MovedAt >= now - (Schedule.Interval + Schedule.Interval);
+        var view = new LocomotionContext(context, geometry, ref memory)
+        {
+            Actor = actor,
+            X = x,
+            Z = z,
+            Radius = interaction.Radius,
+            TargetX = targetX,
+            TargetZ = targetZ,
+            Speed = SpeedAt(policy, terrain, x, z, 1, 0, 0),
+            Seconds = seconds,
+            Now = now,
+            Obstructed = mover.Blocked > 0,
+            VelocityX = fresh ? mover.VelocityX : 0,
+            VelocityZ = fresh ? mover.VelocityZ : 0,
+            Progress = mover.Progress,
+            Observations = _observed.AsSpan(0, _observedCount),
+        };
+        _decisions++;
+        var steering = strategy.Steer(ref view);
+
+        // Whatever a strategy says is bounded here; a heading that is no number stands.
+        return double.IsFinite(steering.X) && double.IsFinite(steering.Z) && double.IsFinite(steering.SpeedScale)
+            ? steering
+            : Steering.Wait;
+    }
+
+    /// <summary>A straight stretch at a point, no further than it, in the material's speed.</summary>
+    private void Straight(
+        Compiled policy, TerrainContextId terrain, ref double x, ref double z, double toX, double toZ,
+        ref double remaining, double seconds, int first)
+    {
+        var distance = Distance(x, z, toX, toZ);
+        if (distance <= 1e-6)
+        {
+            return;
+        }
+
+        double dx = (toX - x) / distance, dz = (toZ - z) / distance, pace = 0;
+        while (distance > 1e-6 && remaining > 1e-9)
+        {
+            var piece = Math.Min(distance, IntegrationStep);
+            var speed = SpeedAt(policy, terrain, x, z, dx, dz, piece);
+            if (pace != 0 && speed != pace)
+            {
+                Mark(first, x, z, seconds - remaining);
+            }
+
+            pace = speed;
+            var step = Math.Min(piece, speed * remaining);
+            x += dx * step;
+            z += dz * step;
+            distance -= step;
+            remaining -= step / speed;
+        }
+    }
+
+    /// <summary>
+    /// Takes the guidance up from a position off it: in the corridor, from that leg; false when it was left.
+    /// </summary>
+    private bool Rejoin(
+        SimContext context, Compiled policy, TerrainContextId terrain, RouteBuffer route, ref int leg, ref int waypoint,
+        double x, double z)
+    {
+        var legs = route.Corridor.Legs;
+        if (leg >= legs.Length || !Load(context, policy, route, leg))
+        {
+            return true;
+        }
+
+        var points = route.Leg(leg);
+        if (waypoint < points.Length && _navigation.IsClear(context, policy.Profile, terrain, x, z, points[waypoint].X, points[waypoint].Z))
+        {
+            return true;
+        }
+
+        var at = _navigation.Locate(context, policy.Profile, route.Corridor, leg, terrain, x, z);
+        if (at < 0)
+        {
+            return false;
+        }
+
+        route.Corridor.List[at] = route.Corridor.Legs[at] with { FromX = x, FromZ = z };
+        route.Rewind(_navigation, at);
+        (leg, waypoint) = (at, 0);
+        return true;
+    }
+
+    /// <summary>The request's progress after an accepted step.</summary>
+    private MovementProgress Advance(
+        in Mover mover, RouteBuffer? route, int leg, int waypoint, double travelled, double x, double z, int radius,
+        double seconds, SimulationInstant now)
+    {
+        var progress = mover.Progress;
+        var span = SimulationDuration.FromMicroseconds((long)Math.Round(seconds * 1e6));
+        progress.Active += span;
+        progress.Travelled += travelled;
+        if (travelled <= 0)
+        {
+            progress.Waiting += span;
+        }
+
+        if (route is null)
+        {
+            progress.Advanced = travelled > 0 ? now : progress.Advanced;
+            return progress;
+        }
+
+        // The loaded waypoints, then straight to the end of each leg not detailed yet: cheap, and no search.
+        var left = 0.0;
+        var legs = route.Corridor.Legs;
+        var (atX, atZ) = (x, z);
+        for (var i = leg; i < legs.Length; i++)
+        {
+            if (i < route.End)
+            {
+                var points = route.Leg(i);
+                for (var w = i == leg ? waypoint : 0; w < points.Length; w++)
+                {
+                    left += Distance(atX, atZ, points[w].X, points[w].Z);
+                    (atX, atZ) = (points[w].X, points[w].Z);
+                }
+            }
+            else
+            {
+                left += Distance(atX, atZ, legs[i].ToX, legs[i].ToZ);
+                (atX, atZ) = (legs[i].ToX, legs[i].ToZ);
+            }
+
+            if (legs[i].Connection >= 0 && i + 1 < legs.Length)
+            {
+                (atX, atZ) = (legs[i + 1].FromX, legs[i + 1].FromZ);
+            }
+        }
+
+        if (progress.Basis != route.Serial)
+        {
+            // Another corridor's estimates do not compare; the effort and the time since progress stay.
+            (progress.Basis, progress.Best) = (route.Serial, left);
+        }
+        else
+        {
+            progress.Excursion += Math.Max(0, travelled - Math.Max(0, progress.Remaining - left));
+            if (left < progress.Best - radius || left <= 1)
+            {
+                (progress.Best, progress.Advanced) = (left, now);
+            }
+        }
+
+        progress.Remaining = left;
+        return progress;
     }
 
     private double SpeedAt(Compiled policy, TerrainContextId context, double x, double z, double dx, double dz, double length)
@@ -940,7 +1257,7 @@ public sealed partial class MovementService
         public int PassiveRole;
         public uint Categories;
         public TerrainContextId Context;
-        public int Retries;
+        public SimulationDuration? Tolerance;
         public bool Sweeps;
         public bool Refused;
 

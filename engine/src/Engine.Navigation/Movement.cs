@@ -12,6 +12,8 @@ namespace Engine.Navigation;
 public sealed partial class MovementService
 {
     private readonly NavigationService _navigation;
+    private readonly MovementOptions _options;
+    private readonly Locomotion[] _locomotions;
     private readonly ComponentStore<SpatialBody> _bodies;
     private readonly ActivityGroup[] _groups;
     private readonly Compiled[] _policies;
@@ -25,7 +27,8 @@ public sealed partial class MovementService
         ComponentStore<Mover> movers,
         ComponentStore<ActorInteraction> interactions,
         MovementPolicy[] policies,
-        ActivityGroup[] groups)
+        ActivityGroup[] groups,
+        MovementOptions options)
     {
         _navigation = navigation;
         _bodies = navigation.Bodies;
@@ -33,6 +36,17 @@ public sealed partial class MovementService
         Clock = clock;
         Movers = movers;
         Interactions = interactions;
+        _options = options;
+        _locomotions = [Locomotion.Direct, .. options.Locomotions.Where(l => !ReferenceEquals(l, Locomotion.Direct))];
+        if (_locomotions.Select(l => l.Name).Distinct(StringComparer.Ordinal).Count() != _locomotions.Length ||
+            options is not { SearchWork: > 0, SearchCells: >= 2 and <= 128, Neighbours: > 0 and <= 1024 } ||
+            options.SearchAllowance < options.SearchWork)
+        {
+            throw new SimulationException("movement.invalid", "Strategy names are distinct and search limits positive.");
+        }
+
+        _observed = new LocalObservation[options.Neighbours];
+        _observedAway = new double[options.Neighbours];
         _policies = [.. policies.Select(Compile)];
         _boundsGap = BoundsGap(navigation.Catalog);
         DefineOperations();
@@ -63,8 +77,19 @@ public sealed partial class MovementService
         SimulationCoordinator clock,
         SimulationDuration interval,
         IEnumerable<MovementPolicy> policies,
+        params ActivityGroup[] activityGroups) =>
+        Compose(navigation, clock, interval, policies, new MovementOptions(), activityGroups);
+
+    /// <summary>Composes movement with registered locomotion strategies and local search limits.</summary>
+    public static MovementService Compose(
+        NavigationService navigation,
+        SimulationCoordinator clock,
+        SimulationDuration interval,
+        IEnumerable<MovementPolicy> policies,
+        MovementOptions options,
         params ActivityGroup[] activityGroups)
     {
+        ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(navigation);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(policies);
@@ -80,7 +105,7 @@ public sealed partial class MovementService
         var roles = navigation.Catalog.Roles.Count;
         interactions.Require("movement.interaction", (in ActorInteraction i) =>
             i.Radius is >= 1 and <= 1_000_000 && (uint)i.PassiveRole < (uint)roles);
-        var service = new MovementService(navigation, clock, movers, interactions, list, [.. activityGroups]);
+        var service = new MovementService(navigation, clock, movers, interactions, list, [.. activityGroups], options);
         service.Schedule = clock.AddFixedStep(service.Step, interval, clock.Now + interval);
         return service;
     }
@@ -102,9 +127,10 @@ public sealed partial class MovementService
     {
         ArgumentNullException.ThrowIfNull(source);
         static bool Positive(double v) => double.IsFinite(v) && v > 0;
-        if (!Positive(source.Speed) || source.Speed > 1e7 || !source.MaterialSpeeds.Values.All(Positive) || source.BlockedRetries < 0)
+        if (!Positive(source.Speed) || source.Speed > 1e7 || !source.MaterialSpeeds.Values.All(Positive) ||
+            source.BlockedTolerance is { } tolerance && tolerance < SimulationDuration.Zero)
         {
-            throw new SimulationException("movement.invalid", $"policy '{source.Name}': speeds are positive, retries not negative");
+            throw new SimulationException("movement.invalid", $"policy '{source.Name}': speeds are positive, tolerance not negative");
         }
 
         var profile = _navigation.ProfileIndex(source.Profile);
@@ -114,7 +140,7 @@ public sealed partial class MovementService
             speeds[m] = source.Speed * source.MaterialSpeeds.GetValueOrDefault(_navigation.Content.Materials[m], 1);
         }
 
-        return new Compiled(source, profile, speeds);
+        return new Compiled(source, profile, speeds, LocomotionIndex(source.Locomotion));
     }
 
     private static double BoundsGap(PhysicalCatalog catalog)
@@ -171,7 +197,7 @@ public sealed partial class MovementService
         (_groups[owner.Group].TryReadRoot(context, actor, out var root) && root.Run == owner.Run &&
          root.Status is ActivityStatus.Running or ActivityStatus.Suspended or ActivityStatus.Ending);
 
-    private sealed record Compiled(MovementPolicy Source, int Profile, double[] Speeds)
+    private sealed record Compiled(MovementPolicy Source, int Profile, double[] Speeds, int Locomotion)
     {
         public double Speed(int material) => material < 0 ? Source.Speed : Speeds[material];
     }

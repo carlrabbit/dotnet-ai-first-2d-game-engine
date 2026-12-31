@@ -39,3 +39,56 @@ public class NavigationDestinationBenchmarks
     [Benchmark]
     public RouteStatus Plan() => _world.Clock.Execute(_plan, 0);
 }
+
+/// <summary>One warmed movement step of a crowd converging on one spot, by local strategy.</summary>
+[MemoryDiagnoser]
+public class NavigationLocomotionBenchmarks
+{
+    private NavigationWorkload _world = null!;
+
+    [Params("direct", "sampling", "boundary", "searching", "keeping-sampling")]
+    public string Strategy { get; set; } = "direct";
+
+    [Params(128, 512, 1024)]
+    public int Actors { get; set; }
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        _world = new NavigationWorkload(10_000, 10_000, scene: new NavigationScene { Locomotion = Strategy, Tolerance = null });
+        _world.Crowd(Actors);
+        for (var i = 0; i < 200; i++)
+        {
+            _world.Tick();
+        }
+    }
+
+    [GlobalCleanup]
+    public void Report() => Console.WriteLine($"// {Strategy} x {Actors}: {_world.Movement.LocomotionStatistics}");
+
+    [Benchmark]
+    public void Step() => _world.Tick();
+}
+
+/// <summary>A strategy switch of a standing request.</summary>
+[MemoryDiagnoser]
+public class NavigationSwitchBenchmarks
+{
+    private NavigationWorkload _world = null!;
+    private MovementReceipt _receipt;
+    private int _next;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        _world = new NavigationWorkload(10_000, 10_000, scene: new NavigationScene { Tolerance = null });
+        _receipt = _world.Crowd(1);
+    }
+
+    [Benchmark]
+    public void Switch()
+    {
+        _next ^= 1;
+        _world.Clock.Execute(_world.Movement.Switch, new MoveLocomotion(_receipt, _next));
+    }
+}

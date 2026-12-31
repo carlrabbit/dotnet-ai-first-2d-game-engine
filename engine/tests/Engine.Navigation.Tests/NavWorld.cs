@@ -146,7 +146,8 @@ internal sealed class NavWorld
         NavigationOptions? options = null,
         int intervalMs = 100,
         TerrainContent? content = null,
-        Func<SimulationCoordinator, ActivityRuntime, ActivityGroup[]>? groups = null)
+        Func<SimulationCoordinator, ActivityRuntime, ActivityGroup[]>? groups = null,
+        MovementOptions? movement = null)
     {
         World = new SimulationWorld();
         Clock = World.Coordinate();
@@ -156,7 +157,7 @@ internal sealed class NavWorld
         Runtime = new ActivityRuntime(Clock);
         Groups = groups?.Invoke(Clock, Runtime) ?? [];
         Movement = MovementService.Compose(
-            Navigation, Clock, SimulationDuration.FromMilliseconds(intervalMs), policies ?? [Walk()], Groups);
+            Navigation, Clock, SimulationDuration.FromMilliseconds(intervalMs), policies ?? [Walk()], movement ?? new MovementOptions(), Groups);
     }
 
     public SimulationWorld World { get; }
@@ -259,7 +260,7 @@ internal sealed class NavWorld
         return Clock.Execute(Movement.Current, actor);
     }
 
-    public MovementReceipt Go(EntityId actor, NavPoint goal, string policy = "walk")
+    public MovementReceipt Go(EntityId actor, NavDestination goal, string policy = "walk")
     {
         var receipt = Acquire(actor, policy);
         Clock.Execute(Movement.Destination, new MoveDestination(receipt, goal));

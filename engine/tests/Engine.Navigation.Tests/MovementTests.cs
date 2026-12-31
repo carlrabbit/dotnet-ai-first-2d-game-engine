@@ -112,9 +112,11 @@ public class MovementTests
     }
 
     [Test]
-    public async Task A_stationary_blocker_ends_a_destination_after_bounded_retries()
+    public async Task A_stationary_blocker_ends_a_destination_only_past_an_authored_tolerance()
     {
-        var world = Scene(manifest: NavWorld.Square().Restrict("ground", 0, 400, 3000, 3000));
+        var world = Scene(
+            [NavWorld.Walk() with { BlockedTolerance = SimulationDuration.FromSeconds(1) }],
+            manifest: NavWorld.Square().Restrict("ground", 0, 400, 3000, 3000));
         var blocker = world.Actor(1000, 200);
         var actor = world.Actor(100, 200);
         var receipt = world.Go(actor, world.At(2000, 200));

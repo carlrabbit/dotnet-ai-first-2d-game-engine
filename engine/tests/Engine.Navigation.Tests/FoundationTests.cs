@@ -5,7 +5,11 @@ public class FoundationTests
 {
     private static NavWorld Open(double speed = 200, int intervalMs = 100, int retries = 10, Manifest? manifest = null) => new(
         manifest ?? NavWorld.Square(),
-        policies: [NavWorld.Walk(speed: speed) with { BlockedRetries = retries }],
+        // The same instant a count of refused steps used to mean; a huge count stood for never.
+        policies: [NavWorld.Walk(speed: speed) with
+        {
+            BlockedTolerance = retries < 1_000_000 ? SimulationDuration.FromMilliseconds((retries + 1L) * intervalMs) : null,
+        }],
         intervalMs: intervalMs);
 
     private static MovementReceipt Head(NavWorld world, EntityId actor, double x, double z)
