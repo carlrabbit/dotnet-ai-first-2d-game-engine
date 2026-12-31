@@ -295,7 +295,14 @@ internal sealed partial class Locomotion
             straight &= line.Excess(view.PreferredX * want, view.PreferredZ * want) <= 1e-9;
         }
 
-        var (hx, hz) = Turned(view.PreferredX, view.PreferredZ, straight ? 0 : s.Policy.Bias);
+        // Nothing against it is plain following: movement's own structural check applies, not one made here.
+        if (straight)
+        {
+            Keep(in view, s, 0, 0);
+            return LocomotionDecision.Follow();
+        }
+
+        var (hx, hz) = Turned(view.PreferredX, view.PreferredZ, s.Policy.Bias);
         if (!Motion.Solve(_lines, speed, hx * want, hz * want, out var vx, out var vz, _spare))
         {
             s.Work.Infeasible++;
