@@ -1,7 +1,7 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** Draft — M069-F1 accepted and complete; M069-SP2 local-navigation research ready on an isolated branch; remaining production scope not authorized.
+**State:** Draft — F1 accepted; experimental phase finished; production direction agreed; remaining delivery not authorized.
 **Type:** feature
 
 ## Scoped foundation delivery
@@ -10,6 +10,14 @@
 
 ## Scoped local-navigation research
 [M069-SP2](MILESTONE-069-SP2-local-navigation-investigation.md) authorizes round-two experimental implementation only on research/m069-local-navigation. The owner broadened investigation beyond A/B after F1 acceptance: traditional local detours/searches, simpler reusable mechanisms, mixed populations, hybrids, and comparative JSONL visualizations. No production-strategy selection yet; previous N05 A/B-first proposal is historical for research selection, N01–N06 architectural constraints remain. SP2 uses real F1 authority with an isolated reversible experimental seam. No merge or parent implementation authority; production outcomes remain subject to later planning.
+
+## Owner decision — research closure and production direction (2026-12-31)
+
+SP1–SP3 experimental phase finished by owner decision; independent footage review optional, not a gate. SP2/SP3 remain isolated research references (SP3 findings on research/m069-local-navigation-sp3); no research result fulfills production ACs. F1 remains accepted. Supersede earlier A/B-only production recommendations: implement direct, forward speed adjustment, directional sampling with optional candidate-relative predictive scoring, boundary following, multi-goal/partial local A*, shared search-work allowance and authored C# composition. Defer ORCA, leader following, elastic paths and further broad research. No new integrated adaptive-planning experiments. Preserve existing settlement validation obligations.
+
+N01/N02 retained: native destination geometry and structural region-aware search, admissible portal intervals, preferred crossings as guidance, committed area progression. N07 (new discussion label): request-scoped committed progress accounting including cumulative excursion effort, no mandatory universal threshold or unreachable verdict. N08: persistent local subgoals/maneuvers, semantic reconsideration independent of physical integration, immediate invalidation, transactional tentative/committed state (including committed waits vs enclosing rollback). N09: authored mechanism selection/escalation, reusable search allowance with distinct complete/partial/deferred/exhausted/no-local-solution results, lifecycle-aware retention. Preserve F1 authority; research code is reference, not mandatory transplant.
+
+Proposed internal delivery sequence (not separate milestones or execution authorization): F2 structural navigation including qualified material-aware estimation (AC-01/16/20); F3 production locomotion and progress/connection outcomes (AC-17/18/19); F4 typed coordination claims (AC-08/09/11); F5 revision-scoped commitments and projections (AC-10/12); F6 integrated settlement validation, durable regressions, performance and documentation (AC-13/14/15/DOC-01). C01/C02 and remaining technical readiness must be reviewed before authorization. F2–F6 labels are planning recommendations. Parent remains draft.
 
 ## Implementation responsibility
 
