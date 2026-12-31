@@ -195,6 +195,13 @@ public sealed class PlanCommitment<TAction>
             }
         }
 
+        // Admitted before the publication retires the old revision, so what both need is not asked for twice. A
+        // refusal here or later rolls the whole scope back.
+        if (Plans.Admit(context, actor, header.Revision, actions) is { } unmet)
+        {
+            return Decision.Reject(unmet);
+        }
+
         if (Plans.Publish(context, actor, header.Stamp, actions) is { } unpublished)
         {
             return Decision.Reject(unpublished);
@@ -266,7 +273,12 @@ public sealed class PlanCommitment<TAction>
         if (result.Status == CommitStatus.Rejected)
         {
             // The attempt is rolled back; what it could not do is recorded on its own, and not retried.
-            context.Atomic((notice, 0), _abandon);
+            var abandoned = context.Atomic((notice, 0), _abandon);
+            if (abandoned.Status == CommitStatus.Rejected)
+            {
+                // A plan left neither carried nor withdrawn would hold its obligations for good.
+                throw new SimulationException("plan.abandon", $"Abandoning the attempt of {notice.Actor} was refused: {abandoned.Reason}.");
+            }
         }
 
         return result;
@@ -360,11 +372,8 @@ public sealed class PlanCommitment<TAction>
             }
         }
 
-        if (mine)
-        {
-            Plans.Invalidate(context, actor, header.Stamp);
-        }
-
-        return Decision.Commit;
+        return mine && Plans.Invalidate(context, actor, header.Stamp) is { } reason
+            ? Decision.Reject(reason)
+            : Decision.Commit;
     }
 }
