@@ -276,7 +276,7 @@ internal sealed class NavWorld
         var result = Clock.AdvanceBy(SimulationDuration.FromMicroseconds((long)(seconds * 1e6)));
         if (result.Status != AdvanceStatus.Reached || result.Rejected != 0)
         {
-            throw new InvalidOperationException($"advancement {result}");
+            throw new InvalidOperationException($"advancement {result} {(result.Status == AdvanceStatus.Faulted ? string.Join(";", Clock.Fault!.Work.Select(f => f.Error.ToString())) : "")}");
         }
     }
 

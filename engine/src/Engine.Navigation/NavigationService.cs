@@ -40,6 +40,7 @@ public sealed partial class NavigationService
         _complexity = options.PartitionComplexity;
         _retention = options.RetainedDetailBytes;
         ReadAccess = AccessSet.Of(Access.Read(bodies), Access.Read(members));
+        _areas = [.. options.Areas];
         for (var i = 0; i < content.Connections.Count; i++)
         {
             _connectionIds.Add(content.Connections[i].Id, i);
@@ -49,6 +50,8 @@ public sealed partial class NavigationService
     }
 
     public TerrainContent Content { get; }
+
+    private readonly DestinationArea[] _areas;
 
     internal Lock Gate => _gate;
 
@@ -151,7 +154,7 @@ public sealed partial class NavigationService
     /// uncommitted structural changes.
     /// </summary>
     public RouteStatus Find(
-        SimContext context, int profile, NavPoint start, NavPoint goal, NavigationQuery query, NavigationDemand? demand = null)
+        SimContext context, int profile, NavPoint start, NavDestination goal, NavigationQuery query, NavigationDemand? demand = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         demand?.CheckUsable(this);
@@ -160,7 +163,8 @@ public sealed partial class NavigationService
         {
             try
             {
-                return Route(context, _profiles[profile], start, goal, query, demand);
+                var status = Resolve(context, in goal, out var resolved);
+                return status == RouteStatus.Success ? Route(context, _profiles[profile], start, in resolved, query, demand) : status;
             }
             finally
             {
@@ -194,7 +198,7 @@ public sealed partial class NavigationService
     /// <see cref="Refine"/> then details one leg at a time.
     /// </summary>
     public RouteStatus Plan(
-        SimContext context, int profile, NavPoint start, NavPoint goal, NavigationQuery query, NavigationCorridor corridor)
+        SimContext context, int profile, NavPoint start, NavDestination goal, NavigationQuery query, NavigationCorridor corridor)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(corridor);
@@ -203,7 +207,10 @@ public sealed partial class NavigationService
         {
             try
             {
-                return Plan(context, _profiles[profile], start, goal, query, corridor, out _);
+                var status = Resolve(context, in goal, out var resolved);
+                return status == RouteStatus.Success
+                    ? Plan(context, _profiles[profile], start, in resolved, query, corridor, out _)
+                    : status;
             }
             finally
             {

@@ -58,7 +58,11 @@ public sealed record NavigationProfile
 /// Bytes of detail mesh the host keeps although nothing holds them, latest used first. By default none. What is
 /// held is kept whatever this says.
 /// </param>
-public sealed record NavigationOptions(int PartitionComplexity = 32, long RetainedDetailBytes = 0);
+public sealed record NavigationOptions(int PartitionComplexity = 32, long RetainedDetailBytes = 0)
+{
+    /// <summary>Composed destination geometry, immutable and referred to by <see cref="NavigationService.Area"/>.</summary>
+    public IReadOnlyList<DestinationArea> Areas { get; init; } = [];
+}
 
 public enum RouteStatus
 {
@@ -73,8 +77,11 @@ public enum RouteStatus
     InvalidGoal,
     Unreachable,
 
-    /// <summary>A leaf the answer depends on could not be derived.</summary>
+    /// <summary>A leaf the answer depends on could not be derived, or acceptable ground could not be witnessed.</summary>
     Unavailable,
+
+    /// <summary>A relative destination names a body that is gone, outside navigation or in another context.</summary>
+    InvalidTarget,
 }
 
 /// <param name="Context">Context the point lies in.</param>

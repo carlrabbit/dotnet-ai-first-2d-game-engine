@@ -15,6 +15,7 @@ public sealed partial class MovementService
     private readonly Dictionary<EntityId, RouteBuffer> _routes = [];
     private readonly Stack<RouteBuffer> _pool = new();
     private readonly NavigationQuery _query = new();
+    private readonly NavigationCorridor _spare = new();
     private readonly List<EntityId> _moving = [];
     private readonly List<EntityId> _stale = [];
     private readonly List<Proposal> _proposals = [];
@@ -32,6 +33,10 @@ public sealed partial class MovementService
     private int _search;
     private readonly Lock _gate = new();
     private long _routeSerial;
+    private Occupancy? _occupancy;
+
+    // How long an actor whose whole destination is taken waits before it looks again for another way there.
+    private static readonly SimulationDuration ReselectPause = SimulationDuration.FromSeconds(1);
 
     /// <summary>The periodic movement batch; schedule of its own, registered by <see cref="Compose"/>.</summary>
     public Operation<PeriodicTick, CommitResult> Step => _step ??= Operation.Define<PeriodicTick, CommitResult>(
@@ -80,6 +85,8 @@ public sealed partial class MovementService
             _stale.TrimExcess();
             _moving.TrimExcess();
             _proposals.TrimExcess();
+            _occupancy?.Trim();
+            _spare.TrimExcess();
             _navigation.Reclaim();
         }
     }
@@ -241,7 +248,25 @@ public sealed partial class MovementService
 
         var next = mover;
         double x = px + mover.FractionX, z = pz + mover.FractionZ;
+        ResolvedDestination goal = default;
+        if (mover.Intent == MovementIntent.Destination)
+        {
+            var placed = _navigation.Resolve(context, mover.Goal, out goal);
+            if (placed != RouteStatus.Success)
+            {
+                return Proposal.Of(actor, Unreachable(
+                    in mover, placed == RouteStatus.InvalidTarget ? MovementReason.InvalidTarget : MovementReason.InvalidGoal, now));
+            }
+
+            // Arrival is where the actor stands against the geometry as it is now.
+            if (!goal.IsPoint && goal.Context == terrain && goal.Contains(px, pz))
+            {
+                return Proposal.Of(actor, Arrived(next with { Reason = MovementReason.None, Blocked = 0, Since = now }));
+            }
+        }
+
         var arrived = false;
+        NavPoint terminal = default;
         var entry = -1;
         var entryAtTo = false;
         var remaining = seconds;
@@ -269,14 +294,11 @@ public sealed partial class MovementService
         }
         else
         {
-            if (!Route(context, actor, policy, terrain, in mover, body.Position, out var route, out var reason))
+            if (!Route(context, actor, policy, terrain, in mover, in goal, body.Position, out var route, out var reason))
             {
                 _path.RemoveRange(first, _path.Count - first);
                 return reason is MovementReason.Unreachable or MovementReason.InvalidGoal or MovementReason.NoDomain
-                    ? Proposal.Of(actor, mover with
-                    {
-                        Status = MovementStatus.Unreachable, Reason = reason, Terminal = true, Since = now, FractionX = 0, FractionZ = 0,
-                    })
+                    ? Proposal.Of(actor, Unreachable(in mover, reason, now))
                     : Stop(actor, in mover, policy, reason, now);
             }
 
@@ -284,6 +306,14 @@ public sealed partial class MovementService
             var leg = same ? mover.Leg : 0;
             var waypoint = same ? mover.Waypoint : 0;
             route.Drop(_navigation, leg);
+            if (!goal.IsPoint && Reselect(context, actor, policy, terrain, route, in goal, in body, interaction, leg, x, z))
+            {
+                waypoint = 0;
+                leg = route.Serial == mover.Route ? leg : 0;
+                same = route.Serial == mover.Route;
+            }
+
+            terminal = route.Terminal;
             var legs = route.Corridor.Legs.Length;
             for (var i = 0; leg < legs && i < 100_000; i++)
             {
@@ -360,11 +390,20 @@ public sealed partial class MovementService
         int rx = (int)Math.Round(x), rz = (int)Math.Round(z);
         if (arrived)
         {
-            (rx, rz) = (mover.Goal.X, mover.Goal.Z);
+            (rx, rz) = (terminal.X, terminal.Z);
         }
 
         Mark(first, rx, rz, seconds - Math.Max(0, remaining));
         Straighten(context, policy, terrain, first);
+
+        // A region is arrived at where the path first takes the actor into it.
+        if (mover.Intent == MovementIntent.Destination && !goal.IsPoint && goal.Context == terrain &&
+            Enter(context, policy, terrain, in goal, first, out rx, out rz, rx, rz))
+        {
+            arrived = true;
+            entry = -1;
+        }
+
         if (!Structural(context, policy, terrain, first))
         {
             _path.RemoveRange(first, _path.Count - first);
@@ -382,7 +421,7 @@ public sealed partial class MovementService
         };
         if (arrived)
         {
-            next = next with { Intent = MovementIntent.None, Status = MovementStatus.Arrived, Terminal = true };
+            next = Arrived(next);
         }
         else if (entry >= 0)
         {
@@ -406,6 +445,124 @@ public sealed partial class MovementService
             Context = terrain,
             Retries = policy.Source.BlockedRetries,
         };
+    }
+
+    private static Mover Arrived(in Mover mover) => mover with
+    {
+        Intent = MovementIntent.None,
+        Status = MovementStatus.Arrived,
+        Reason = MovementReason.None,
+        Terminal = true,
+        FractionX = 0,
+        FractionZ = 0,
+    };
+
+    private static Mover Unreachable(in Mover mover, MovementReason reason, SimulationInstant now) => mover with
+    {
+        Status = MovementStatus.Unreachable,
+        Reason = reason,
+        Terminal = true,
+        Since = now,
+        FractionX = 0,
+        FractionZ = 0,
+    };
+
+    /// <summary>
+    /// Cuts the path where it first reaches the destination at a whole centimetre pose that is in it, and sets that
+    /// pose. False leaves the path and pose as they are.
+    /// </summary>
+    private bool Enter(
+        SimContext context, Compiled policy, TerrainContextId terrain, in ResolvedDestination goal, int first,
+        out int x, out int z, int endX, int endZ)
+    {
+        for (var i = first + 1; i < _path.Count; i++)
+        {
+            var (a, b) = (_path[i - 1], _path[i]);
+            var at = goal.Entry(a.X, a.Z, b.X, b.Z);
+            if (at > 1)
+            {
+                continue;
+            }
+
+            // Rounding may leave the boundary point just outside: go on along the segment a little.
+            var length = Distance(a.X, a.Z, b.X, b.Z);
+            for (var further = 0.0; further <= 4; further += 0.5)
+            {
+                var t = length > 0 ? Math.Min(1, at + (further / length)) : 1;
+                double px = Math.Round(a.X + ((b.X - a.X) * t)), pz = Math.Round(a.Z + ((b.Z - a.Z) * t));
+                if (goal.Contains(px, pz) && _navigation.IsClear(context, policy.Profile, terrain, px, pz, px, pz))
+                {
+                    _path.RemoveRange(i, _path.Count - i);
+                    _path.Add(new PathPoint(px, pz, a.T + ((b.T - a.T) * t)));
+                    (x, z) = ((int)px, (int)pz);
+                    return true;
+                }
+            }
+        }
+
+        (x, z) = (endX, endZ);
+        return false;
+    }
+
+    /// <summary>
+    /// Once in the destination's area and close to the chosen position: if actors stand there, picks another the
+    /// same way, or failing that looks for another approach. The receipt and the request stay.
+    /// </summary>
+    private bool Reselect(
+        SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain, RouteBuffer route,
+        in ResolvedDestination goal, in SpatialBody body, ActorInteraction interaction, int leg, double x, double z)
+    {
+        var legs = route.Corridor.Legs;
+        if (leg < 0 || leg != legs.Length - 1 || context.Now < route.Saturated)
+        {
+            return false;
+        }
+
+        var chosen = route.Terminal;
+        if (Distance(x, z, chosen.X, chosen.Z) > (4 * interaction.Radius) + 100)
+        {
+            return false;
+        }
+
+        var filter = _occupancy ??= new Occupancy(this);
+        var self = new Body(actor, interaction.Radius, interaction.Collides, interaction.PassiveRole, CategoriesOf(in body), terrain);
+        filter.Gather(context, in self, chosen.X, chosen.Z, chosen.X, chosen.Z);
+        if (filter.Accepts(chosen.X, chosen.Z))
+        {
+            return false;
+        }
+
+        var (minX, minZ, maxX, maxZ) = goal.Bounds();
+        filter.Gather(context, in self, minX, minZ, maxX, maxZ);
+
+        if (_navigation.SelectTerminal(context, policy.Profile, route.Corridor, in goal, x, z, filter, _query, out var other))
+        {
+            // Guidance goes on from where the actor is; the rest of the corridor is unchanged.
+            route.Corridor.List[leg] = legs[leg] with { FromX = x, FromZ = z, ToX = other.X, ToZ = other.Z };
+            route.Terminal = other;
+            route.Rewind(_navigation, leg);
+            return true;
+        }
+
+        route.Saturated = context.Now + ReselectPause;
+        var start = new NavPoint(terrain, body.Position.X, body.Position.Z);
+        _query.Filter = filter;
+        var spare = _spare;
+        var found = _navigation.Plan(context, policy.Profile, start, goal.Source, _query, spare) == RouteStatus.Success &&
+            !_query.TerminalRejected;
+        _query.Filter = null;
+        if (!found)
+        {
+            return false;
+        }
+
+        route.Drop(_navigation, int.MaxValue);
+        route.Corridor.List.Clear();
+        route.Corridor.List.AddRange(spare.List);
+        route.Corridor.Epoch = spare.Epoch;
+        route.Terminal = _query.Terminal;
+        route.Start(++_routeSerial, route.Token, route.Request);
+        return true;
     }
 
     /// <summary>Appends a point, or moves the last one's time on when it names the same place.</summary>
@@ -510,6 +667,7 @@ public sealed partial class MovementService
         Compiled policy,
         TerrainContextId terrain,
         in Mover mover,
+        in ResolvedDestination goal,
         WorldPosition position,
         out RouteBuffer route,
         out MovementReason reason)
@@ -519,7 +677,7 @@ public sealed partial class MovementService
         // A route belongs to its request and to where its actor was left, not to any progress along it: one that
         // was refused its very first step is as good as any other.
         if (_routes.TryGetValue(actor, out route!) && route.Token == mover.Token && route.Request == mover.Request &&
-            route.X == position.X && route.Z == position.Z && route.Context == terrain)
+            route.X == position.X && route.Z == position.Z && route.Context == terrain && Still(in goal, route.Terminal))
         {
             var leg = route.Serial == mover.Route ? mover.Leg : 0;
             if (_navigation.Revalidate(context, policy.Profile, route.Corridor, leg))
@@ -541,6 +699,7 @@ public sealed partial class MovementService
         route.Drop(_navigation, int.MaxValue);
         var status = _navigation.Plan(
             context, policy.Profile, new NavPoint(terrain, position.X, position.Z), mover.Goal, _query, route.Corridor);
+        var selected = _query.Terminal;
         if (status != RouteStatus.Success)
         {
             Retire(actor);
@@ -556,9 +715,19 @@ public sealed partial class MovementService
         }
 
         route.Start(++_routeSerial, mover.Token, mover.Request);
+        route.Terminal = selected;
+        route.Saturated = default;
         (route.X, route.Z, route.Context) = (position.X, position.Z, terrain);
         return true;
     }
+
+    /// <summary>
+    /// Whether a route chosen for earlier geometry still ends in the destination. A target that moved a little
+    /// keeps its route; one that left the chosen position is planned to again.
+    /// </summary>
+    private static bool Still(in ResolvedDestination goal, NavPoint terminal) =>
+        terminal.Context == goal.Context &&
+        (goal.IsPoint ? goal.Distance(terminal.X, terminal.Z) <= 1e-3 : goal.Contains(terminal.X, terminal.Z));
 
     /// <summary>Refines the corridor's legs up to <paramref name="leg"/> into the buffer.</summary>
     private bool Load(SimContext context, Compiled policy, RouteBuffer route, int leg)
@@ -682,6 +851,82 @@ public sealed partial class MovementService
 
     private static int Cell(double value) => (int)Math.Floor(value / SweepCell);
 
+    /// <summary>
+    /// What stands in and around an area now, as it bears on where one actor could stand there: the same pairs and
+    /// separations physical resolution keeps apart.
+    /// </summary>
+    private sealed class Occupancy(MovementService service) : ITerminalFilter
+    {
+        private readonly List<(double X, double Z, double Separation)> _circles = [];
+        private readonly List<SpatialBody> _masks = [];
+        private int _radius;
+        private int _role;
+
+        public void Gather(SimContext context, in Body mover, double minX, double minZ, double maxX, double maxZ)
+        {
+            _circles.Clear();
+            _masks.Clear();
+            (_radius, _role) = (mover.Radius, mover.PassiveRole);
+            var reach = mover.Radius + service._largestRadius + service._boundsGap + 1;
+            var area = new SpatialArea(
+                Saturate(Math.Floor(minX - reach)), Saturate(Math.Floor(minZ - reach)),
+                Saturate(Math.Ceiling(maxX + reach)), Saturate(Math.Ceiling(maxZ + reach)));
+            context.Spatial(service._bodies).Query(in area, service._others);
+            var members = context.Read(service._navigation.Members);
+            var bodies = context.Read(service._bodies);
+            var interactions = context.Read(service.Interactions);
+            var bit = 1UL << (mover.Context.Value - 1);
+            foreach (var other in service._others.Items)
+            {
+                if (other == mover.Actor || !members.TryGet(other, out var member) ||
+                    member.Role != NavigationRole.Actor || member.Contexts != bit)
+                {
+                    continue;
+                }
+
+                var body = bodies.Get(other);
+                if (interactions.TryGet(other, out var interaction))
+                {
+                    if (Matches(mover.Collides, service.CategoriesOf(in body)) || Matches(interaction.Collides, mover.Categories))
+                    {
+                        _circles.Add((body.Position.X, body.Position.Z, mover.Radius + interaction.Radius));
+                    }
+                }
+                else if (Matches(mover.Collides, service.CategoriesOf(in body)))
+                {
+                    _masks.Add(body);
+                }
+            }
+        }
+
+        public void Trim()
+        {
+            _circles.TrimExcess();
+            _masks.TrimExcess();
+        }
+
+        public bool Accepts(int x, int z)
+        {
+            foreach (var (cx, cz, separation) in _circles)
+            {
+                if (((x - cx) * (x - cx)) + ((z - cz) * (z - cz)) < (separation * separation) - 1e-6)
+                {
+                    return false;
+                }
+            }
+
+            foreach (ref readonly var mask in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_masks))
+            {
+                if (service.MaskDistance(in mask, _role, x, z, x, z) < _radius - 1e-6)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     /// <summary>What one actor's step would do; <see cref="Body"/> is null when its pose stays.</summary>
     private record struct Proposal(EntityId Actor, SpatialBody? Body, Mover Mover)
     {
@@ -723,6 +968,18 @@ public sealed partial class MovementService
         public int Z { get; set; }
 
         public TerrainContextId Context { get; set; }
+
+        /// <summary>The arrival position the corridor ends at.</summary>
+        public NavPoint Terminal { get; set; }
+
+        public SimulationInstant Saturated { get; set; }
+
+        /// <summary>Forgets every refined leg so that refinement starts again at <paramref name="leg"/>.</summary>
+        public void Rewind(NavigationService navigation, int leg)
+        {
+            Drop(navigation, int.MaxValue);
+            _first = leg;
+        }
 
         /// <summary>The first leg not refined yet.</summary>
         public int End => _first + _loaded.Count;

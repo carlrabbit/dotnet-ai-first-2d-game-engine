@@ -6,10 +6,10 @@ namespace Engine.Navigation;
 
 public readonly record struct ActivityMover(EntityId Actor, int Policy);
 
-public readonly record struct ActivityDestination(EntityId Actor, NavPoint Goal);
+public readonly record struct ActivityDestination(EntityId Actor, NavDestination Goal);
 
 /// <summary>The state of the reusable movement subactivity; set policy and goal when calling it.</summary>
-public readonly record struct MoveJob(int Policy, NavPoint Goal, MovementReceipt Receipt, MovementStatus Outcome);
+public readonly record struct MoveJob(int Policy, NavDestination Goal, MovementReceipt Receipt, MovementStatus Outcome);
 
 /// <summary>Movement owned by the running activity of one group: ownership names the actor's current run.</summary>
 public sealed class ActivityMovement

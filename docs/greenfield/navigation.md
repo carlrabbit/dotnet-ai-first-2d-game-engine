@@ -90,6 +90,27 @@ The strategic search is A* over crossing points of the shared intervals (toward 
 
 `Unreachable` needs every component reachable from the start to have been examined and none to be unknown; otherwise the answer is `Unavailable`. A mesh that cannot be derived excludes its leaf and another corridor is tried; with none, `Unavailable`. When a profile permits no connections, a search that exhausts a connected part labels it, and later questions across it are answered at once until something changes. There is no search budget.
 
+## Destinations (M069-F2)
+
+A request carries a `NavDestination`, a small unmanaged value: an exact point, a disc, a rectangle, or a composed area (`NavigationOptions.Areas`: polygons of up to 64 corners and discs, any one of which is acceptable). A `NavPoint` converts implicitly and keeps point semantics. Coordinates are whole centimetres within ±1e9 and boundaries are included. `RelativeTo(entity)` places the same geometry in a body's frame, turning with its yaw as its footprint does; with no context named it follows the body's one context.
+
+```csharp
+var inputs = new DestinationArea("mill.inputs", AreaPart.Rectangle(-200, -50, -120, 50), AreaPart.Disc(0, 180, 40));
+// NavigationOptions { Areas = [inputs] }, then per request:
+var goal = NavDestination.Region(default, navigation.Area("mill.inputs")).RelativeTo(mill);
+movement.Destination.Invoke(context, new(receipt, goal));
+```
+
+- `NavigationService.Resolve` gives the `ResolvedDestination` whose `Contains`, `Distance` and `Closest` navigation, arrival and game feasibility share. Arrival is the actor's committed reference position lying in it: not its body, no capacity, no permission to act. Games define which areas suit which action.
+- An exact point must be free ground (`InvalidGoal`). A region is met component by component: the search offers a whole centimetre witness wherever an expanded area meets it. `InvalidGoal` means no acceptable ground anywhere; `Unreachable` means there is some and it is not connected; `Unavailable` also covers acceptable ground for which no whole position could be shown (slivers narrower than the rounding). Occupancy never enters either answer.
+- A lost or foreign target ends the request `Unreachable`/`InvalidTarget`; requesting a dead one is `movement.invalid`. A moving target keeps the route while the chosen position stays acceptable, else it is planned to again. Arrival is always tested against the geometry as it is now.
+- A region is arrived at where the accepted path first takes the actor into it. When the chosen position is taken by standing actors it would be kept apart from, another in the same area is chosen under the same receipt; failing that another approach is looked for at most once a second. With all of it taken the actor keeps its preferred position and waits.
+- `NavigationQuery.Filter` (an `ITerminalFilter`) is a soft preference over positions for any search; `SelectTerminal` reapplies one inside the area a corridor ends in.
+
+A corridor leg keeps its whole admissible `Portal`; the crossing point is only preferred. `Locate` returns the leg an off-route position belongs to, never past a connection, or -1. Areas, portals and corridors are derived and never authored.
+
+`Movement.Feasibility` answers what completing a pending transition would do now (`Feasible`, `Occupied`, `Invalid`, `NotAtEntry`, `NotPending`) with the checks completion uses. It reserves nothing; completion revalidates.
+
 ## Committed updates
 
 A commit participant over the body and membership stores compares old and new structural state (entity, pose, definition, state, contexts, classification) and drops exactly the summaries, and their meshes, of the leaves whose halo the old or new footprint reaches; rollback and net no change drop nothing, and actor movement never does. Publication only marks and drops: it constructs no geometry. Consequences for authors:
@@ -164,7 +185,7 @@ A run holds movement once. A second `Acquire` while it does is refused with `mov
 
 ## Journey estimates
 
-`EstimateCoarse` (straight line at the profile speed) and `EstimateRoute` (route segments, material speeds and caller-supplied connection durations) return a `Journey` naming its basis. An unknown connection duration makes the duration unknown; strategic cost is not time. Simplification keeps both ends of every crossing, so a route lists each entry and exit in order and each crossing is timed once. A crossing the content does not define, or a route that ends on a connection entry, is unknown. Call them while gathering, not from a search. Execution still plans and validates actual movement.
+`EstimateCoarse` (straight line at the profile speed) and `EstimateRoute` (route segments, material speeds and caller-supplied connection durations) return a `Journey` naming its basis. `EstimateRoute` integrates material speed in the same 25 cm pieces as movement. Connections without a duration give `Partial`: `Duration` is the known part, `UnknownConnections` counts the rest and `IsKnown` is false; strategic cost is not time. No estimate models local delay, avoidance or traffic, and none bounds the real journey. A future coarse simulation needs only the intention, strategic progress and semantic time; local waypoints, meshes and velocities are reconstructible. Simplification keeps both ends of every crossing, so a route lists each entry and exit in order and each crossing is timed once. A crossing the content does not define, or a route that ends on a connection entry, is unknown. Call them while gathering, not from a search. Execution still plans and validates actual movement.
 
 ## Measurements
 

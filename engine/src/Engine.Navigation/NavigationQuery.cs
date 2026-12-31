@@ -17,7 +17,17 @@ public readonly record struct RouteDependency(int Context, long MinX, long MinZ,
 /// </param>
 /// <param name="Component">The connected free part of the leaf that the leg stays in.</param>
 public readonly record struct CorridorLeg(
-    TerrainContextId Context, double FromX, double FromZ, double ToX, double ToZ, int Connection, RouteDependency Leaf, int Component);
+    TerrainContextId Context, double FromX, double FromZ, double ToX, double ToZ, int Connection, RouteDependency Leaf, int Component)
+{
+    /// <summary>
+    /// The whole stretch this leg may be left through; <see cref="ToX"/> is only the preferred crossing of it.
+    /// Default for the last leg and for a leg that ends at a connection.
+    /// </summary>
+    public PortalInterval Portal { get; init; }
+}
+
+/// <summary>An admissible crossing between two adjacent areas, right end then left as it is left.</summary>
+public readonly record struct PortalInterval(double Ax, double Az, double Bx, double Bz);
 
 /// <summary>
 /// Caller owned strategic route: the leaves to cross and where to cross between them. It is compact, holds no
@@ -60,6 +70,19 @@ public sealed class NavigationQuery
     internal readonly List<RouteDependency> Depends = [];
     internal readonly NavigationCorridor Corridor = new();
     internal readonly List<int> Departing = [];
+    internal readonly List<(double X, double Z)> Candidates = [];
+
+    /// <summary>Soft preference over acceptable arrival positions of the next search; it never makes one fail.</summary>
+    public ITerminalFilter? Filter { get; set; }
+
+    /// <summary>The arrival position the last successful search selected.</summary>
+    public NavPoint Terminal { get; internal set; }
+
+    /// <summary>Whether every arrival position found was rejected by <see cref="Filter"/>, so one was taken anyway.</summary>
+    public bool TerminalRejected { get; internal set; }
+
+    /// <summary>Acceptable ground was met for which no whole centimetre position could be shown.</summary>
+    internal bool Unwitnessed;
 
     /// <summary>Per component, the latest entry expanded; each links to the one before.</summary>
     internal readonly Dictionary<(long Leaf, int Component), int> Entered = [];
@@ -95,6 +118,7 @@ public sealed class NavigationQuery
         Path.TrimExcess();
         Near.TrimExcess();
         Departing.TrimExcess();
+        Candidates.TrimExcess();
         Entered.TrimExcess();
         Gates.TrimExcess();
         Portals.TrimExcess();
@@ -131,6 +155,10 @@ public sealed class NavigationQuery
         Points.Clear();
         Depends.Clear();
         Corridor.Clear();
+        Candidates.Clear();
+        Terminal = default;
+        TerminalRejected = false;
+        Unwitnessed = false;
         Cost = 0;
         Expanded = 0;
         Crossings = 0;
@@ -162,6 +190,9 @@ internal struct SearchNode
 
     /// <summary>One more than the entry expanded before this one into the same component.</summary>
     public int Before;
+
+    /// <summary>A goal node at a position the filter rejected, taken only when there is nothing else.</summary>
+    public bool Rejected;
 }
 
 internal struct MeshNode

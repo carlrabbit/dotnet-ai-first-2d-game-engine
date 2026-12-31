@@ -12,12 +12,22 @@ public enum JourneyBasis
 
     /// <summary>The segments of a found route at the speed of their material.</summary>
     Route,
+
+    /// <summary>
+    /// A found route some of whose connections have no duration: the duration is only what is known of it, a
+    /// lower part, never the journey's.
+    /// </summary>
+    Partial,
 }
 
 /// <summary>A projected duration. Navigation's strategic cost is a preference and never a time.</summary>
 public readonly record struct Journey(JourneyBasis Basis, SimulationDuration Duration, double Length)
 {
-    public bool IsKnown => Basis != JourneyBasis.Unknown;
+    /// <summary>Connections of the route whose duration nothing says.</summary>
+    public int UnknownConnections { get; init; }
+
+    /// <summary>Whether <see cref="Duration"/> estimates the whole journey. No basis models local delay.</summary>
+    public bool IsKnown => Basis is JourneyBasis.Coarse or JourneyBasis.Route;
 }
 
 /// <summary>How long crossing an authored connection takes, or null when nothing says.</summary>
@@ -49,8 +59,9 @@ public sealed partial class MovementService
 
     /// <summary>
     /// The duration of a route this policy's profile found from <paramref name="start"/>: walked segments at the
-    /// speed of their material, and each crossing once at its supplied duration. Unknown when a connection has
-    /// none, or when an entry is not followed by the other end of its connection. Allocates nothing.
+    /// speed of their material, integrated as physical movement integrates them, and each crossing once at its
+    /// supplied duration. Partial when a connection has none; unknown when the input is no route, for instance when
+    /// an entry is not followed by the other end of its connection. Allocates nothing.
     /// </summary>
     public Journey EstimateRoute<TConnections>(
         int policy, NavPoint start, ReadOnlySpan<RouteWaypoint> route, TConnections connections)
@@ -59,26 +70,37 @@ public sealed partial class MovementService
         var compiled = _policies[policy];
         double x = start.X, z = start.Z, seconds = 0, length = 0;
         var via = -1;
+        var unknown = 0;
         var context = start.Context;
         foreach (var point in route)
         {
             // A waypoint that names a connection is its entry; the segment leaving it is the crossing.
             if (via >= 0)
             {
-                if (!Crosses(via, context, x, z, in point) ||
-                    connections.Duration(via) is not { } crossing || crossing < SimulationDuration.Zero)
+                if (!Crosses(via, context, x, z, in point))
                 {
                     return default;
                 }
 
-                seconds += crossing.Microseconds / 1e6;
+                if (connections.Duration(via) is not { } crossing)
+                {
+                    unknown++;
+                }
+                else if (crossing < SimulationDuration.Zero)
+                {
+                    return default;
+                }
+                else
+                {
+                    seconds += crossing.Microseconds / 1e6;
+                }
             }
             else
             {
                 var distance = Distance(x, z, point.X, point.Z);
                 if (distance > 0)
                 {
-                    seconds += distance / SpeedAt(compiled, point.Context, x, z, (point.X - x) / distance, (point.Z - z) / distance, distance);
+                    seconds += Walk(compiled, point.Context, x, z, point.X, point.Z, distance);
                     length += distance;
                 }
             }
@@ -92,7 +114,23 @@ public sealed partial class MovementService
             return default;
         }
 
-        return Timed(JourneyBasis.Route, seconds, length);
+        return unknown == 0
+            ? Timed(JourneyBasis.Route, seconds, length)
+            : Timed(JourneyBasis.Partial, seconds, length) with { UnknownConnections = unknown };
+    }
+
+    /// <summary>Seconds of one straight stretch, each piece at the speed of the material at its middle.</summary>
+    private double Walk(Compiled policy, TerrainContextId context, double x, double z, double toX, double toZ, double distance)
+    {
+        double dx = (toX - x) / distance, dz = (toZ - z) / distance, seconds = 0;
+        for (var done = 0.0; distance - done > 1e-9;)
+        {
+            var step = Math.Min(IntegrationStep, distance - done);
+            seconds += step / SpeedAt(policy, context, x + (dx * done), z + (dz * done), dx, dz, step);
+            done += step;
+        }
+
+        return seconds;
     }
 
     /// <summary>Whether the two points are the two ends of the connection, entered at either.</summary>

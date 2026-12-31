@@ -188,6 +188,14 @@ public sealed partial class DecisionWorld
             });
     }
 
+    /// <summary>Everywhere from which the place can be used: the same square <see cref="Reached"/> tests.</summary>
+    private NavDestination ReachOf(SimContext context, EntityId place)
+    {
+        var at = PointOf(context, place);
+        const int reach = GoodsWorld.Reach;
+        return NavDestination.Rectangle(at.Context, at.X - reach, at.Z - reach, at.X + reach, at.Z + reach);
+    }
+
     private NavPoint PointOf(SimContext context, EntityId place)
     {
         var position = context.Read(Goods.Bodies).Get(place).Position;
@@ -289,7 +297,7 @@ public sealed partial class DecisionWorld
         };
 
         private MoveJob Walk(SimContext context, in DecisionAction action) =>
-            new(0, world.PointOf(context, action.Place), default, default);
+            new(0, world.ReachOf(context, action.Place), default, default);
 
         private CookJob Cook(in DecisionAction action) => new(action, world.Recipes[action.Recipe].Duration);
     }

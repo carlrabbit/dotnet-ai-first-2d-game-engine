@@ -72,6 +72,9 @@ public enum MovementReason
     Unreachable,
     Unavailable,
     TransitionRefused,
+
+    /// <summary>A relative destination's body is gone, outside navigation or in another context.</summary>
+    InvalidTarget,
 }
 
 /// <summary>Who controls an actor: a direct caller's tag, or one run of one activity group.</summary>
@@ -122,7 +125,7 @@ public readonly record struct Mover
 
     public double DirectionZ { get; init; }
 
-    public NavPoint Goal { get; init; }
+    public NavDestination Goal { get; init; }
 
     /// <summary>Offset of the exact position from the pose, at most half a centimetre per axis.</summary>
     public double FractionX { get; init; }
@@ -164,7 +167,27 @@ public readonly record struct MovementAcquire(EntityId Actor, int Policy, int Ta
 
 public readonly record struct MoveDirection(MovementReceipt Receipt, double X, double Z);
 
-public readonly record struct MoveDestination(MovementReceipt Receipt, NavPoint Goal);
+public readonly record struct MoveDestination(MovementReceipt Receipt, NavDestination Goal);
+
+/// <summary>What completing a pending transition would do now. Neither a claim nor a guarantee.</summary>
+public enum TransitionFeasibility
+{
+    Feasible,
+
+    /// <summary>The receipt, owner or transition number is not the one pending.</summary>
+    NotPending,
+
+    /// <summary>The actor no longer stands at the entry.</summary>
+    NotAtEntry,
+
+    /// <summary>The structure or the profile does not permit the exit.</summary>
+    Invalid,
+
+    /// <summary>Actors stand in the exit; it may clear.</summary>
+    Occupied,
+}
+
+public readonly record struct TransitionQuery(MovementReceipt Receipt, long Transition);
 
 /// <param name="Y">Elevation to present the actor at on the far side; null keeps it.</param>
 public readonly record struct TransitionCompletion(MovementReceipt Receipt, long Transition, int? Y = null);
