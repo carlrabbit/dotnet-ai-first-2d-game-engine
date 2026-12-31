@@ -1,8 +1,12 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** Draft — navigation research reviewed; owner agreed foundation-first production delivery (R01/R02/R04), then review before local navigation. Scoped readiness/handoff pending; no production implementation authorization.
+**State:** Draft — navigation research reviewed; owner agreed foundation-first production delivery (R01/R02/R04), then review before local navigation. M069-F1 scoped contract ready; remaining production scope not authorized.
 **Type:** feature
+
+## Scoped foundation delivery
+
+[M069-F1](MILESTONE-069-F1-navigation-foundation.md) is Ready and is the sole production execution authority for R01/R02/R04. Its separate ledger governs delivery; parent remains draft. Earlier pending-readiness statements below are historical for F1.
 
 ## Implementation responsibility
 
