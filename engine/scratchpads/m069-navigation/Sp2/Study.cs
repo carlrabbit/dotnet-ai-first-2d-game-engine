@@ -209,8 +209,10 @@ internal sealed class Study(string output, string sha)
         var locomotion = new Locomotion { Ignores = ignores, Tracing = trace };
         var structural = new double[scenario.Actors.Length];
         var indices = new Dictionary<Engine.Simulation.EntityId, int>();
+        MovementService movement = null!;
         var run = Harness.Run(scenario, hz, reverse, session =>
         {
+            movement = session.World.Movement;
             for (var i = 0; i < session.Ids.Length; i++)
             {
                 indices.Add(session.Ids[i], i);
@@ -243,6 +245,7 @@ internal sealed class Study(string output, string sha)
             }
         });
 
+        var routePlans = movement.RoutePlans;
         _runs++;
         _pairs += oracle.Pairs;
         _overlaps += oracle.PermittedOverlaps;
@@ -282,7 +285,7 @@ internal sealed class Study(string output, string sha)
             byPolicy,
             cohorts,
             work,
-            replans = 0,
+            routePlans,
             oracle = new { oracle.Pairs, oracle.Violations, oracle.Deepest, oracle.PermittedOverlaps },
             actors,
         }, Json));

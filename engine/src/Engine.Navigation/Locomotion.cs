@@ -135,6 +135,9 @@ public sealed partial class MovementService
     /// <summary>Research: receives each published path, actor, points, batch seconds and whether it was refused.</summary>
     public Action<EntityId, IReadOnlyList<TimedPoint>, double, bool>? PathObserver { get; set; }
 
+    /// <summary>Research: routes planned since composition, first plans and replans alike.</summary>
+    public long RoutePlans => _routeSerial;
+
     internal NavigationService Navigation => _navigation;
 
     internal double PassiveDistance(SimContext context, EntityId actor, int role, double ax, double az, double bx, double bz)
