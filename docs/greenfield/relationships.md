@@ -1,6 +1,6 @@
 # Relationship storage
 
-Operative contract for sparse directed associations in `engine/` simulation, delivered by [M066](../milestones/MILESTONE-066-relationship-storage.md). It extends the [simulation core](simulation.md): the same admission, atomic scopes and observation apply. The store carries no gameplay meaning.
+Operative contract for sparse directed associations in `engine/` simulation, delivered by [M066](../milestones/MILESTONE-066-relationship-storage.md). It extends the [simulation core](simulation.md): the same admission, atomic scopes and observation apply. The store carries no gameplay meaning; [coordination claims](coordination.md) are one layer that gives it some.
 
 Code: `engine/src/Engine.Simulation/Relationships.cs` and `RelationshipEvidence.cs`.
 

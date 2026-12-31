@@ -14,6 +14,12 @@ internal sealed record NavigationScene
 
     /// <summary>A strip of costly ground: least X, least Z, greatest X, greatest Z.</summary>
     public (int, int, int, int)? Mud { get; init; }
+
+    /// <summary>How long a refused mover keeps trying; null for ever.</summary>
+    public SimulationDuration? Tolerance { get; init; } = SimulationDuration.FromMilliseconds(1100);
+
+    /// <summary>The local strategy walkers use.</summary>
+    public string Locomotion { get; init; } = "direct";
 }
 
 /// <summary>
@@ -95,7 +101,16 @@ internal sealed partial class NavigationWorkload
         Navigation = NavigationService.Compose(
             world, content, _bodies, [walker, walker with { Name = "cart", Radius = 100 }], new NavigationOptions(complexity, retained));
         Movement = MovementService.Compose(
-            Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150 }]);
+            Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150, BlockedTolerance = scene.Tolerance, Locomotion = scene.Locomotion }],
+            new MovementOptions
+            {
+                Locomotions =
+                [
+                    new SamplingLocomotion(), new BoundaryLocomotion(),
+                    new SearchingLocomotion("searching", Engine.Navigation.Locomotion.Direct),
+                    new GapKeeping("keeping-sampling", new SamplingLocomotion("kept")),
+                ],
+            });
         Ground = content.Context("ground");
         Roof = scene.Roof ? content.Context("roof") : Ground;
         _find = Operation.Define<NavigationQuery, RouteStatus>(
@@ -180,6 +195,7 @@ internal sealed partial class NavigationWorkload
                 var id = context.CreateEntity();
                 context.Write(_bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, _catalog.Id("person")));
                 context.Write(Navigation.Members).Add(id, Navigation.Actor(Ground));
+                context.Write(Movement.Interactions).Add(id, Movement.Interaction(Radius, "ground"));
                 return id;
             });
             Clock.Execute(Movement.Acquire, new MovementAcquire(actor, 0));
@@ -193,6 +209,35 @@ internal sealed partial class NavigationWorkload
                 Clock.Execute(Movement.Direction, new MoveDirection(receipt, 0, 1));
             }
         }
+    }
+
+    /// <summary>Movers 1.5 m apart who all want the middle of their block: a crowd that keeps deciding.</summary>
+    public MovementReceipt Crowd(int count)
+    {
+        var columns = (int)Math.Ceiling(Math.Sqrt(count));
+        var middle = 1_000 + (columns * 75);
+        MovementReceipt first = default;
+        for (var i = 0; i < count; i++)
+        {
+            int x = 1_000 + (i % columns * 150), z = 1_000 + (i / columns * 150);
+            var actor = Clock.Setup(context =>
+            {
+                var id = context.CreateEntity();
+                context.Write(_bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, _catalog.Id("person")));
+                context.Write(Navigation.Members).Add(id, Navigation.Actor(Ground));
+                context.Write(Movement.Interactions).Add(id, Movement.Interaction(Radius, "ground"));
+                return id;
+            });
+            Clock.Execute(Movement.Acquire, new MovementAcquire(actor, 0));
+            var receipt = Clock.Execute(Movement.Current, actor);
+            Clock.Execute(Movement.Destination, new MoveDestination(receipt, At(middle, middle)));
+            if (i == 0)
+            {
+                first = receipt;
+            }
+        }
+
+        return first;
     }
 
     /// <summary>Summaries and detail meshes constructed so far.</summary>

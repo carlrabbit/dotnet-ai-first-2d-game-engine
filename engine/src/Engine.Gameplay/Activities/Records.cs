@@ -53,6 +53,7 @@ public enum BranchPhase
 /// <param name="Acquisitions">Orders held obligations; they are released in reverse.</param>
 /// <param name="Run">How many activities this actor started in this group.</param>
 /// <param name="Changed">The instant of the last start, suspension, resumption or ending.</param>
+/// <param name="Suspended">How long this run has been suspended in suspensions that ended.</param>
 public readonly record struct ActivityRoot(
     int Activity,
     ActivityStatus Status,
@@ -65,7 +66,8 @@ public readonly record struct ActivityRoot(
     long Acquisitions,
     uint Run,
     SimulationInstant Changed,
-    long Transitions = 0);
+    long Transitions = 0,
+    SimulationDuration Suspended = default);
 
 /// <summary>Position and wait of one statically assigned branch.</summary>
 /// <param name="Node">Index into the graph's node table.</param>

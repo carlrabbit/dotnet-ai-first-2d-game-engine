@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Exploratory investigation for M069. Deliberately outside Engine.slnx and every validation suite. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <ProjectReference Include="../../src/Engine.Gameplay/Engine.Gameplay.csproj" />
+    <ProjectReference Include="../../src/Engine.Navigation/Engine.Navigation.csproj" />
+    <ProjectReference Include="../../src/Engine.Simulation/Engine.Simulation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The test fixture builder, compiled here against public engine APIs only. -->
+    <Compile Include="../../tests/Engine.Navigation.Tests/NavWorld.cs" Link="Linked/NavWorld.cs" />
+  </ItemGroup>
+</Project>

@@ -40,16 +40,31 @@ public sealed partial class MovementService
 
     public Operation<TransitionRefusal, CommitResult> RefuseTransition { get; private set; } = null!;
 
+    /// <summary>The checks <see cref="CompleteTransition"/> makes, without changing anything.</summary>
+    public Operation<TransitionQuery, TransitionFeasibility> Feasibility { get; private set; } = null!;
+
+    /// <summary>
+    /// Changes how the current request is walked. Receipt, destination, owner, route and progress stay; the
+    /// strategy's memory starts afresh.
+    /// </summary>
+    public Operation<MoveLocomotion, CommitResult> Switch { get; private set; } = null!;
+
+    /// <summary>Status, reason and progress of a request.</summary>
+    public Operation<MovementReceipt, MovementReport> Report { get; private set; } = null!;
+
     /// <summary>Everything an operation composing the control operations declares.</summary>
     public AccessSet ControlAccess { get; private set; } = null!;
 
     private void DefineOperations()
     {
         var roots = _groups.Select(g => g.RootClaim).ToArray();
-        ControlAccess = AccessSet.Of([Access.Write(Movers), Access.Structure(Movers), Access.Read(_bodies), .. roots]);
+        ControlAccess = AccessSet.Of(
+            [Access.Write(Movers), Access.Structure(Movers), Access.Read(_bodies), Access.Read(_navigation.Members),
+                Access.Read(Interactions), .. roots]);
         var read = AccessSet.Of([Access.Read(Movers), .. roots]);
         var transition = AccessSet.Union(
-            AccessSet.Of([Access.Write(Movers), Access.Write(_bodies), Access.Write(_navigation.Members), .. roots]),
+            AccessSet.Of(
+                [Access.Write(Movers), Access.Write(_bodies), Access.Write(_navigation.Members), Access.Read(Interactions), .. roots]),
             _navigation.ReadAccess);
 
         Acquire = Composed.Atomic<MovementAcquire>("movement.acquire", ControlAccess, (context, args) =>
@@ -76,14 +91,23 @@ public sealed partial class MovementService
             });
         });
         Destination = Composed.Atomic<MoveDestination>("movement.destination", ControlAccess, (context, args) =>
-            Change(context, args.Receipt, exact: false, args.Goal, static (goal, mover, now) => Requested(mover, now) with
+        {
+            // A dead or foreign target is refused here; one lost later ends the request.
+            if (!_navigation.IsValid(args.Goal) ||
+                (args.Goal.Target != default && _navigation.Resolve(context, args.Goal, out _) != RouteStatus.Success))
+            {
+                return Decision.Reject(MovementRejection.Invalid);
+            }
+
+            return Change(context, args.Receipt, exact: false, args.Goal, static (goal, mover, now) => Requested(mover, now) with
             {
                 Intent = MovementIntent.Destination,
                 Status = MovementStatus.Active,
                 Goal = goal,
                 FractionX = 0,
                 FractionZ = 0,
-            }));
+            });
+        });
         Cancel = Composed.Atomic<MovementReceipt>("movement.cancel", ControlAccess, (context, receipt) =>
         {
             // Cancelling is the outcome of this request, not a new one.
@@ -127,7 +151,29 @@ public sealed partial class MovementService
             context.Read(Movers).TryGet(receipt.Actor, out var mover) && Names(receipt, in mover)
                 ? new MovementState(mover.Status, mover.Reason, mover.Terminal, mover.Intent, mover.Connection, mover.Transition)
                 : new MovementState(MovementStatus.Superseded, MovementReason.None, true, MovementIntent.None, -1, 0));
+        Switch = Composed.Atomic<MoveLocomotion>("movement.switch", ControlAccess, (context, args) =>
+            (uint)args.Locomotion >= (uint)_locomotions.Length
+                ? Decision.Reject(MovementRejection.Invalid)
+                : Change(context, args.Receipt, exact: true, args.Locomotion, static (locomotion, mover, _) => mover.Terminal
+                    ? mover
+                    : mover with { Locomotion = locomotion, Maneuver = new Maneuver { Deviated = mover.Maneuver.Deviated } }));
+        Report = Operation.Define<MovementReceipt, MovementReport>("movement.report", read, (context, receipt) =>
+            context.Read(Movers).TryGet(receipt.Actor, out var mover) && Names(receipt, in mover)
+                ? new MovementReport(
+                    mover.Status, mover.Reason, Timed(in mover, Suspension(context, receipt.Actor, mover.Owner)).Progress)
+                : new MovementReport(MovementStatus.Superseded, MovementReason.None, default));
         CompleteTransition = Operation.Define<TransitionCompletion, CommitResult>("movement.complete-transition", transition, Complete);
+        var feasibility = AccessSet.Union(
+            AccessSet.Of([Access.Read(Movers), Access.Read(Interactions), .. roots]), _navigation.ReadAccess);
+        Feasibility = Operation.Define<TransitionQuery, TransitionFeasibility>("movement.feasibility", feasibility, (context, args) =>
+            Exit(context, args.Receipt, args.Transition, out _, out _, out _) switch
+            {
+                null => TransitionFeasibility.Feasible,
+                MovementRejection.Moved => TransitionFeasibility.NotAtEntry,
+                MovementRejection.ExitOccupied => TransitionFeasibility.Occupied,
+                MovementRejection.ExitInvalid or MovementRejection.NoInteraction => TransitionFeasibility.Invalid,
+                _ => TransitionFeasibility.NotPending,
+            });
         RefuseTransition = Composed.Atomic<TransitionRefusal>("movement.refuse-transition", ControlAccess, (context, args) =>
         {
             if (Pending(context, args.Receipt, args.Transition, out var mover, out _) is { } reason)
@@ -166,7 +212,12 @@ public sealed partial class MovementService
     };
 
     /// <summary>A new intent: the previous request's receipts stop observing anything.</summary>
-    private static Mover Requested(in Mover mover, SimulationInstant now) => Started(mover, now) with { Request = mover.Request + 1 };
+    private static Mover Requested(in Mover mover, SimulationInstant now) => Started(mover, now) with
+    {
+        Request = mover.Request + 1,
+        Maneuver = default,
+        Progress = new MovementProgress { Advanced = now },
+    };
 
     private static bool Names(in MovementReceipt receipt, in Mover mover) =>
         mover.Token == receipt.Token && mover.Request == receipt.Request && mover.Status != MovementStatus.Released;
@@ -182,7 +233,8 @@ public sealed partial class MovementService
             return Decision.Reject(MovementRejection.Stale);
         }
 
-        context.Write(Movers).Set(receipt.Actor, change(state, mover, context.Now));
+        var timed = Timed(in mover, Suspension(context, receipt.Actor, mover.Owner));
+        context.Write(Movers).Set(receipt.Actor, change(state, timed, context.Now));
         return Decision.Commit;
     }
 
@@ -196,6 +248,11 @@ public sealed partial class MovementService
         if ((uint)policy >= (uint)_policies.Length)
         {
             return Decision.Reject(MovementRejection.Invalid);
+        }
+
+        if (!context.Read(Interactions).Has(actor))
+        {
+            return Decision.Reject(MovementRejection.NoInteraction);
         }
 
         var movers = context.Write(Movers);
@@ -212,9 +269,11 @@ public sealed partial class MovementService
             Request = old.Request + 1,
             Transition = old.Transition,
             Policy = policy,
+            Locomotion = _policies[policy].Locomotion,
             Status = MovementStatus.Idle,
             Connection = -1,
             Since = context.Now,
+            Paused = Suspension(context, actor, in owner),
         };
         if (had)
         {
@@ -260,39 +319,54 @@ public sealed partial class MovementService
         return mover.Status != MovementStatus.AwaitingTransition || mover.Transition != transition ? MovementRejection.NotAwaiting : null;
     }
 
+    /// <summary>Why the pending transition cannot be completed now, and what completing it would use.</summary>
+    private string? Exit(
+        SimContext context, MovementReceipt receipt, long transition, out Mover mover, out SpatialBody body, out TerrainEndpoint exit)
+    {
+        (body, exit) = (default, default);
+        if (Pending(context, receipt, transition, out mover, out _) is { } pending)
+        {
+            return pending;
+        }
+
+        var actor = receipt.Actor;
+        var policy = _policies[mover.Policy];
+        var connection = _navigation.Content.Connections[mover.Connection];
+        body = context.Read(_bodies).Get(actor);
+        var found = context.Read(_navigation.Members).TryGet(actor, out var member);
+
+        // The actor must still stand at the end it entered by, in that end's context; standing at the other
+        // does not turn the transition round.
+        var entry = mover.EntryAtTo ? connection.To : connection.From;
+        exit = mover.EntryAtTo ? connection.From : connection.To;
+        if (!found || !At(body, member, entry))
+        {
+            return MovementRejection.Moved;
+        }
+
+        if (!_navigation.Permits(policy.Profile, mover.Connection) ||
+            !_navigation.IsClear(context, policy.Profile, exit.Context, exit.Position.X, exit.Position.Z, exit.Position.X, exit.Position.Z))
+        {
+            return MovementRejection.ExitInvalid;
+        }
+
+        if (!context.Read(Interactions).TryGet(actor, out var interaction))
+        {
+            return MovementRejection.NoInteraction;
+        }
+
+        return Occupied(context, actor, in body, interaction, exit.Context, exit.Position.X, exit.Position.Z)
+            ? MovementRejection.ExitOccupied
+            : null;
+
+        static bool At(in SpatialBody body, in NavigationBody member, in TerrainEndpoint end) =>
+            member.Contexts == 1UL << (end.Context.Value - 1) && body.Position.X == end.Position.X && body.Position.Z == end.Position.Z;
+    }
+
     private CommitResult Complete(SimContext context, TransitionCompletion args)
     {
         var actor = args.Receipt.Actor;
-        var reason = Pending(context, args.Receipt, args.Transition, out var mover, out _);
-        SpatialBody body = default;
-        NavigationBody member = default;
-        TerrainConnection connection = default;
-        TerrainEndpoint exit = default;
-        if (reason is null)
-        {
-            var policy = _policies[mover.Policy];
-            connection = _navigation.Content.Connections[mover.Connection];
-            body = context.Read(_bodies).Get(actor);
-            var found = context.Read(_navigation.Members).TryGet(actor, out member);
-
-            // The actor must still stand at the end it entered by, in that end's context; standing at the other
-            // does not turn the transition round.
-            var entry = mover.EntryAtTo ? connection.To : connection.From;
-            exit = mover.EntryAtTo ? connection.From : connection.To;
-            if (!found || !At(body, member, entry))
-            {
-                reason = MovementRejection.Moved;
-            }
-            else if (!_navigation.Permits(policy.Profile, mover.Connection) ||
-                !_navigation.IsClear(context, policy.Profile, exit.Context, exit.Position.X, exit.Position.Z, exit.Position.X, exit.Position.Z))
-            {
-                reason = MovementRejection.ExitInvalid;
-            }
-            else if (Occupied(context, actor, policy, exit.Context, exit.Position.X, exit.Position.Z))
-            {
-                reason = MovementRejection.ExitOccupied;
-            }
-        }
+        var reason = Exit(context, args.Receipt, args.Transition, out var mover, out var body, out var exit);
 
         // Rejecting inside a scope dooms an enclosing one as any refused command does.
         return context.Atomic((Service: this, args, mover, body, exit, reason), static (scope, s) =>
@@ -317,14 +391,15 @@ public sealed partial class MovementService
                 EntryAtTo = false,
                 Leg = s.mover.Leg + 1,
                 Waypoint = 0,
+                Maneuver = default,
                 FractionX = 0,
                 FractionZ = 0,
                 Since = scope.Now,
             });
+
+            // The route goes on from the exit: this is no deviation from it.
+            service.Arrive(actor, s.exit.Position.X, s.exit.Position.Z, s.exit.Context);
             return Decision.Commit;
         });
-
-        static bool At(in SpatialBody body, in NavigationBody member, in TerrainEndpoint end) =>
-            member.Contexts == 1UL << (end.Context.Value - 1) && body.Position.X == end.Position.X && body.Position.Z == end.Position.Z;
     }
 }

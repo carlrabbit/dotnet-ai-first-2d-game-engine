@@ -57,21 +57,31 @@ public sealed class PlanStore<TAction>
 {
     private readonly SequenceStore<TAction> _actions;
     private readonly ComponentStore<PlanHeader> _headers;
+    private readonly IPlanObligations<TAction>[] _obligations;
 
-    public PlanStore(SimulationWorld world, string name)
+    /// <param name="obligations">What revisions promise; retired here when a revision stops being intended.</param>
+    public PlanStore(SimulationWorld world, string name, params IPlanObligations<TAction>[] obligations)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         _actions = world.RegisterSequence<TAction>($"{name}.actions");
         _headers = world.RegisterComponent<PlanHeader>($"{name}.plan");
         ReadAccess = AccessSet.Of(Access.Read(_actions), Access.Read(_headers));
+        _obligations = [.. obligations];
         WriteAccess = AccessSet.Of(Access.Structure(_actions), Access.Structure(_headers));
+        foreach (var obligation in _obligations)
+        {
+            WriteAccess = AccessSet.Union(WriteAccess, obligation.Access);
+        }
         Inspect = Operation.Define<EntityId, PlanInspection<TAction>?>($"{name}.inspect", ReadAccess, InspectBody);
     }
 
     public AccessSet ReadAccess { get; }
 
     public AccessSet WriteAccess { get; }
+
+    /// <summary>Whether revisions carry obligations, which need an actual revision to be admitted under.</summary>
+    internal bool HasObligations => _obligations.Length != 0;
 
     public Operation<EntityId, PlanInspection<TAction>?> Inspect { get; }
 
@@ -143,6 +153,11 @@ public sealed class PlanStore<TAction>
             return PlanRejection.Obsolete;
         }
 
+        if (had && Retire(context, actor, in header) is { } held)
+        {
+            return held;
+        }
+
         var next = new PlanHeader(
             checked(header.Revision + 1), 0, PlanStatus.Active, 0, 0, checked(header.Stamp + 1), default);
         var sequence = context.Write(_actions);
@@ -194,6 +209,11 @@ public sealed class PlanStore<TAction>
         }
 
         var last = header.Cursor + 1 >= context.Read(_actions).Count(actor);
+        if (last && Retire(context, actor, in header) is { } held)
+        {
+            return held;
+        }
+
         return Write(context, actor, header with
         {
             Cursor = header.Cursor + 1,
@@ -217,6 +237,11 @@ public sealed class PlanStore<TAction>
         if (header.Status is not (PlanStatus.Active or PlanStatus.Retained))
         {
             return PlanRejection.Inactive;
+        }
+
+        if (Retire(context, actor, in header) is { } held)
+        {
+            return held;
         }
 
         return Write(context, actor, header with
@@ -270,7 +295,7 @@ public sealed class PlanStore<TAction>
 
         return header.Status switch
         {
-            PlanStatus.Active or PlanStatus.Retained =>
+            PlanStatus.Active or PlanStatus.Retained => Retire(context, actor, in header) ??
                 Write(context, actor, header with { Status = PlanStatus.Invalidated, Group = 0, Run = 0 }),
             PlanStatus.Completed => PlanRejection.Inactive,
             _ => null,
@@ -290,8 +315,46 @@ public sealed class PlanStore<TAction>
             return null;
         }
 
+        if (Retire(context, actor, in header) is { } held)
+        {
+            return held;
+        }
+
         Write(context, actor, new PlanHeader(header.Revision, 0, PlanStatus.None, 0, 0, header.Stamp, default));
         context.Write(_actions).Clear(actor);
+        return null;
+    }
+
+    /// <summary>Admits a prospective revision's obligations; the publication must follow in the same scope.</summary>
+    internal string? Admit(SimContext context, EntityId actor, long revision, ReadOnlySpan<TAction> actions)
+    {
+        foreach (var obligation in _obligations)
+        {
+            if (obligation.Admit(context, actor, revision, checked(revision + 1), actions) is { } reason)
+            {
+                return reason;
+            }
+        }
+
+        return null;
+    }
+
+    // The only place a revision's obligations end. A revision no longer intended has none left.
+    private string? Retire(SimContext context, EntityId actor, in PlanHeader header)
+    {
+        if (header.Status is not (PlanStatus.Active or PlanStatus.Retained))
+        {
+            return null;
+        }
+
+        foreach (var obligation in _obligations)
+        {
+            if (obligation.Retire(context, actor, header.Revision) is { } reason)
+            {
+                return reason;
+            }
+        }
+
         return null;
     }
 

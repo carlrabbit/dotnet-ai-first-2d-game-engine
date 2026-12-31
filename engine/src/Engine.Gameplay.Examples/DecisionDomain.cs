@@ -1,3 +1,4 @@
+using Engine.Gameplay.Coordination;
 using System.Runtime.CompilerServices;
 using Engine.Gameplay.Items;
 using Engine.Gameplay.Projections;
@@ -117,6 +118,9 @@ public sealed class DecisionView
 
     public DefinitionId<GoodsDefinition>[] Good { get; } = new DefinitionId<GoodsDefinition>[Goods];
 
+    /// <summary>Where each good stands in the goods catalog, as claim pools name it.</summary>
+    public int[] CatalogIndex { get; } = new int[Goods];
+
     /// <summary>How many of a good one recipe or the goal uses at once.</summary>
     public int[] Wanted { get; } = new int[Goods];
 
@@ -126,6 +130,13 @@ public sealed class DecisionView
     public StockBaseline<GoodsDefinition> Stock { get; } = new(StockEntries);
 
     public MassBaseline Mass { get; } = new(16);
+
+    /// <summary>What others have promised themselves of the known stock, when claims are composed.</summary>
+    public ClaimBaseline<PlaceGood> Claims { get; } = new(StockEntries);
+    public bool Claiming;
+
+    /// <summary>Every stove of the kitchen is promised to others.</summary>
+    public bool NoStove;
 
     public long[] UnitMass { get; } = new long[Goods];
 
@@ -137,6 +148,8 @@ public sealed class DecisionView
         (Facts, Duplicates, Overflows, Unknowns) = (0, 0, 0, 0);
         Stock.Clear();
         Mass.Clear();
+        Claims.Clear();
+        (Claiming, NoStove) = (false, false);
     }
 
     public int IndexOfGood(DefinitionId<GoodsDefinition> good) => Good.AsSpan(0, GoodCount).IndexOf(good);
@@ -149,20 +162,25 @@ public sealed class DecisionBranches(int slots) : IBranchStorage
 
     public BranchSlices<MassDelta> Mass { get; } = new(slots, 16);
 
+    public BranchSlices<ClaimDelta> Claims { get; } = new(slots, DecisionView.StockEntries);
+
     public void Initialize(int slot)
     {
+        Claims.Initialize(slot);
         Stock.Initialize(slot);
         Mass.Initialize(slot);
     }
 
     public void Copy(int from, int to)
     {
+        Claims.Copy(from, to);
         Stock.Copy(from, to);
         Mass.Copy(from, to);
     }
 
     public void Reset(int slot)
     {
+        Claims.Reset(slot);
         Stock.Reset(slot);
         Mass.Reset(slot);
     }
@@ -197,7 +215,7 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
                 Take(parent, expansion, here, g);
             }
 
-            if (at == view.Kitchen)
+            if (at == view.Kitchen && !view.NoStove)
             {
                 for (var r = 0; r < view.RecipeCount && !expansion.Stopped; r++)
                 {
@@ -306,13 +324,20 @@ public sealed class DecisionDomain(DecisionView view, DecisionBranches branches)
 
         var missing = view.Wanted[good] - Amount(parent.Slot, view.Actor, good);
         var amount = Math.Min(missing, Amount(parent.Slot, here, good));
+        var pool = new PlaceGood(here, good < view.GoodCount ? view.CatalogIndex[good] : 0);
+        if (view.Claiming && view.Claims.TryFree(branches.Claims, parent.Slot, pool, out var free))
+        {
+            amount = Math.Min(amount, free);
+        }
+
         if (amount <= 0 ||
             !expansion.TryBegin(new(DecisionActionKind.Take, here, view.Good[good], default, amount), out var child))
         {
             return;
         }
 
-        if ((view.Stock.TryTransfer(branches.Stock, child.Slot, here, view.Actor, view.Good[good], amount) ??
+        if (((view.Claiming ? view.Claims.TryAdd(branches.Claims, child.Slot, pool, amount) : null) ??
+            view.Stock.TryTransfer(branches.Stock, child.Slot, here, view.Actor, view.Good[good], amount) ??
             view.Mass.TryChange(branches.Mass, child.Slot, view.Actor, amount * view.UnitMass[good], default, 0)) is { } refused)
         {
             Discard(expansion, refused);

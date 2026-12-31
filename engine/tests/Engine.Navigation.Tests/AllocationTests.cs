@@ -64,6 +64,37 @@ public class AllocationTests
     }
 
     [Test]
+    public async Task Warm_local_searching_against_standing_bodies_allocates_nothing()
+    {
+        var world = new NavWorld(
+            NavWorld.Square(),
+            policies: [NavWorld.Walk("searching") with { Locomotion = "searching" }],
+            movement: new MovementOptions { Locomotions = [new SearchingLocomotion("searching", Locomotion.Direct)] });
+        for (var i = 0; i < 8; i++)
+        {
+            // Shut in on the far side, so each keeps searching.
+            var z = 200 + (i * 300);
+            world.Actor(700, z);
+            world.Actor(700, z + 62);
+            world.Actor(700, z - 62);
+            world.Go(world.Actor(636, z), world.At(1200, z), "searching");
+        }
+
+        var step = SimulationDuration.FromMilliseconds(100);
+        var round = () => world.Clock.AdvanceBy(step);
+        var before = world.Movement.LocomotionStatistics.Searches;
+        // The search grid and the crowd buffers reach their sizes while the queue settles.
+        for (var i = 0; i < 100; i++)
+        {
+            round();
+        }
+
+        var bytes = Settled(() => round());
+        await Assert.That(world.Movement.LocomotionStatistics.Searches).IsGreaterThan(before);
+        await Assert.That(bytes).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Warm_obstructed_routes_under_held_demand_allocate_nothing()
     {
         var world = new NavWorld(NavWorld.Square(10_000));
@@ -102,11 +133,69 @@ public class AllocationTests
     }
 
     [Test]
+    public async Task Warm_steps_refused_before_any_movement_allocate_nothing()
+    {
+        var world = new NavWorld(
+            NavWorld.Square(10_000).Restrict("ground", 0, 900, 700, 940),
+            policies: [NavWorld.Walk()],
+            options: new NavigationOptions());
+        for (var i = 0; i < 10; i++)
+        {
+            // Held on four sides, with a way that bends round a wall and so needs a detail mesh.
+            var x = 300 + (i * 300);
+            var actor = world.Actor(x, 500);
+            _ = world.Actor(x - 61, 500);
+            _ = world.Actor(x + 61, 500);
+            _ = world.Actor(x, 439);
+            _ = world.Actor(x, 561);
+            world.Go(actor, world.At(300, 2000));
+        }
+
+        world.Run(2);
+        var built = world.Navigation.Statistics.MeshesBuilt;
+        await Assert.That(built).IsGreaterThan(0);
+        await Assert.That(Settled(() => world.Run(0.1))).IsEqualTo(0);
+        await Assert.That(world.Navigation.Statistics.MeshesBuilt).IsEqualTo(built);
+    }
+
+    [Test]
+    [Arguments("sampling")]
+    [Arguments("boundary")]
+    [Arguments("searching")]
+    [Arguments("keeping")]
+    public async Task Warm_local_decisions_among_a_crowd_allocate_nothing(string strategy)
+    {
+        var world = new NavWorld(
+            NavWorld.Square(10_000),
+            policies: [NavWorld.Walk() with { Locomotion = strategy }],
+            options: new NavigationOptions(),
+            movement: new MovementOptions
+            {
+                Locomotions =
+                [
+                    new SamplingLocomotion(), new BoundaryLocomotion(), new SearchingLocomotion("searching", Locomotion.Direct),
+                    new GapKeeping("keeping", Locomotion.Direct),
+                ],
+            });
+        for (var i = 0; i < 40; i++)
+        {
+            // Everyone wants the same spot: a crowd that never stops deciding.
+            var actor = world.Actor(4000 + (i % 8 * 150), 4000 + (i / 8 * 150));
+            world.Go(actor, world.At(4500, 4300));
+        }
+
+        world.Run(20);
+        var before = world.Movement.LocomotionStatistics.Decisions;
+        await Assert.That(Settled(() => world.Run(0.1))).IsEqualTo(0);
+        await Assert.That(world.Movement.LocomotionStatistics.Decisions).IsGreaterThan(before);
+    }
+
+    [Test]
     public async Task Warm_batches_that_judge_categories_and_depth_allocate_nothing()
     {
         var world = new NavWorld(
             NavWorld.Square(20_000),
-            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1, CollisionCategories = 1 }],
+            policies: [NavWorld.Walk()],
             options: new NavigationOptions());
         for (var i = 0; i < 20; i++)
         {
@@ -114,12 +203,12 @@ public class AllocationTests
             var (x, z) = (500 + (i % 5 * 600), 500 + (i / 5 * 600));
             if (i < 10)
             {
-                _ = world.Actor(x, z, definition: "block");
-                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x - 30, z)), 1, 0));
+                _ = world.Passive(x, z, definition: "block");
+                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x - 30, z, collides: 1)), 1, 0));
             }
             else
             {
-                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x, z)), 0, 1));
+                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x, z, collides: 1)), 0, 1));
             }
         }
 

@@ -16,15 +16,27 @@ public sealed record MovementPolicy
     /// <summary>Speed factors by authored material, positive; others are 1.</summary>
     public IReadOnlyDictionary<string, double> MaterialSpeeds { get; init; } = new Dictionary<string, double>();
 
-    /// <summary>Consecutive blocked steps tolerated before the request ends blocked.</summary>
-    public int BlockedRetries { get; init; } = 10;
+    /// <summary>
+    /// How long, in semantic time, a request may stay refused before it ends blocked. Null, the default, never
+    /// ends it: waiting is then the game's to judge.
+    /// </summary>
+    public SimulationDuration? BlockedTolerance { get; init; }
 
-    /// <summary>Categories of other actors that obstruct.</summary>
-    public uint CollisionCategories { get; init; } = uint.MaxValue;
-
-    /// <summary>Role whose map stands for an actor without a movement request; defaults to the obstruction role.</summary>
-    public string? CollisionRole { get; init; }
+    /// <summary>Name of the strategy an acquired actor starts with.</summary>
+    public string Locomotion { get; init; } = "direct";
 }
+
+/// <summary>
+/// The persistent physical interaction of one actor, independent of who controls its movement. Make it with
+/// <see cref="MovementService.Interaction"/> and write it to <see cref="MovementService.Interactions"/>.
+/// </summary>
+/// <param name="Radius">The actor's body circle against other actors, in centimetres.</param>
+/// <param name="Collides">
+/// Categories it is kept apart from. Two actors with an interaction are kept apart when either names the other;
+/// zero names nobody.
+/// </param>
+/// <param name="PassiveRole">Catalog role whose map stands for an actor without an interaction.</param>
+public readonly record struct ActorInteraction(int Radius, uint Collides, int PassiveRole);
 
 public enum MovementIntent
 {
@@ -42,7 +54,7 @@ public enum MovementStatus
     Idle,
     Active,
 
-    /// <summary>The last step could not be taken; terminal once retries are used up.</summary>
+    /// <summary>The last step could not be taken; terminal only past the policy's tolerance.</summary>
     Blocked,
 
     /// <summary>At the entry of a connection, waiting for the game to complete or refuse the transition.</summary>
@@ -66,6 +78,12 @@ public enum MovementReason
     Unreachable,
     Unavailable,
     TransitionRefused,
+
+    /// <summary>A relative destination's body is gone, outside navigation or in another context.</summary>
+    InvalidTarget,
+
+    /// <summary>The locomotion strategy chose to stand.</summary>
+    Waiting,
 }
 
 /// <summary>Who controls an actor: a direct caller's tag, or one run of one activity group.</summary>
@@ -116,7 +134,7 @@ public readonly record struct Mover
 
     public double DirectionZ { get; init; }
 
-    public NavPoint Goal { get; init; }
+    public NavDestination Goal { get; init; }
 
     /// <summary>Offset of the exact position from the pose, at most half a centimetre per axis.</summary>
     public double FractionX { get; init; }
@@ -134,6 +152,23 @@ public readonly record struct Mover
 
     public int Blocked { get; init; }
 
+    /// <summary>Since when steps have been refused, when <see cref="Blocked"/> is not zero.</summary>
+    public SimulationInstant BlockedSince { get; init; }
+
+    /// <summary>Index of the selected strategy.</summary>
+    public int Locomotion { get; init; }
+
+    public Maneuver Maneuver { get; init; }
+
+    public MovementProgress Progress { get; init; }
+
+    /// <summary>Accepted velocity of the last step that moved, in centimetres a second.</summary>
+    public double VelocityX { get; init; }
+
+    public double VelocityZ { get; init; }
+
+    public SimulationInstant MovedAt { get; init; }
+
     /// <summary>The awaited connection, or -1.</summary>
     public int Connection { get; init; }
 
@@ -148,6 +183,12 @@ public readonly record struct Mover
 
     /// <summary>Up to where semantic time has been accounted for.</summary>
     public SimulationInstant Since { get; init; }
+
+    /// <summary>
+    /// How much suspended time of the owner's run has been taken out of <see cref="BlockedSince"/> and
+    /// <see cref="MovementProgress.Advanced"/>.
+    /// </summary>
+    public SimulationDuration Paused { get; init; }
 }
 
 /// <param name="Connection">The awaited connection, or -1.</param>
@@ -158,7 +199,32 @@ public readonly record struct MovementAcquire(EntityId Actor, int Policy, int Ta
 
 public readonly record struct MoveDirection(MovementReceipt Receipt, double X, double Z);
 
-public readonly record struct MoveDestination(MovementReceipt Receipt, NavPoint Goal);
+public readonly record struct MoveDestination(MovementReceipt Receipt, NavDestination Goal);
+
+/// <summary>What completing a pending transition would do now. Neither a claim nor a guarantee.</summary>
+public enum TransitionFeasibility
+{
+    Feasible,
+
+    /// <summary>The receipt, owner or transition number is not the one pending.</summary>
+    NotPending,
+
+    /// <summary>The actor no longer stands at the entry.</summary>
+    NotAtEntry,
+
+    /// <summary>The structure or the profile does not permit the exit.</summary>
+    Invalid,
+
+    /// <summary>Actors stand in the exit; it may clear.</summary>
+    Occupied,
+}
+
+public readonly record struct TransitionQuery(MovementReceipt Receipt, long Transition);
+
+public readonly record struct MoveLocomotion(MovementReceipt Receipt, int Locomotion);
+
+/// <summary>Watches a request for its end or, with a patience, for lack of progress.</summary>
+public readonly record struct MovementWatch(MovementReceipt Receipt, SimulationDuration Patience);
 
 /// <param name="Y">Elevation to present the actor at on the far side; null keeps it.</param>
 public readonly record struct TransitionCompletion(MovementReceipt Receipt, long Transition, int? Y = null);
@@ -179,4 +245,7 @@ public static class MovementRejection
     public const string ExitInvalid = "movement.exit-invalid";
     public const string ExitOccupied = "movement.exit-occupied";
     public const string Invalid = "movement.invalid";
+
+    /// <summary>Only an actor with a physical interaction is moved.</summary>
+    public const string NoInteraction = "movement.no-interaction";
 }

@@ -1,3 +1,4 @@
+using Engine.Gameplay.Coordination;
 using Engine.Gameplay.Perception;
 using Engine.Navigation;
 using Engine.Planning;
@@ -195,6 +196,11 @@ public sealed partial class DecisionWorld
             }
         }
 
+        if (Stocked is not null && Coordinates(context, actor))
+        {
+            Coordinate(context, view);
+        }
+
         for (var p = 0; p < view.PlaceCount; p++)
         {
             for (var g = 0; g < view.GoodCount; g++)
@@ -213,6 +219,10 @@ public sealed partial class DecisionWorld
                 else if ((amount > 0 || listed) && view.Stock.TryKnow(view.Place[p], view.Good[g], amount))
                 {
                     view.Opportunities++;
+                    if (view.Claiming)
+                    {
+                        KnowClaims(context, view, p, g, amount);
+                    }
                 }
             }
         }
@@ -231,6 +241,37 @@ public sealed partial class DecisionWorld
                 view.Travel[((from + 1) * DecisionView.Places) + to] = journey.IsKnown ? journey.Duration.Microseconds : -1;
             }
         }
+    }
+
+    // What others have promised themselves. The plan being replaced does not count against its successor.
+    private void Coordinate(SimContext context, DecisionView view)
+    {
+        view.Claiming = true;
+        for (var g = 0; g < view.GoodCount; g++)
+        {
+            view.CatalogIndex[g] = Array.IndexOf(_goodIds, view.Good[g]);
+        }
+
+        if (view.Kitchen >= 0)
+        {
+            Plans.TryRead(context, view.Actor, out var plan);
+            var owner = _plannedStoves!.Owner(plan.Revision);
+            var kitchen = view.Place[view.Kitchen];
+
+            // A stove the replaced plan holds passes to its successor; anything else the actor holds counts.
+            view.NoStove = Stoves!.Held(context, view.Actor, kitchen, owner) == 0 &&
+                Stoves.Claimed(context, kitchen, new ClaimScope(view.Actor, owner)) >= Options.Stoves;
+        }
+    }
+
+    private void KnowClaims(SimContext context, DecisionView view, int place, int good, long believed)
+    {
+        Plans.TryRead(context, view.Actor, out var plan);
+        var owner = _plannedStock!.Owner(plan.Revision);
+        var pool = new PlaceGood(view.Place[place], view.CatalogIndex[good]);
+        view.Claims.TryKnow(
+            pool, PoolAvailability.Known(believed), Stocked!.Claimed(context, pool, new ClaimScope(view.Actor, owner)),
+            replaceable: Stocked.Held(context, view.Actor, pool, owner));
     }
 
     private void Consider(

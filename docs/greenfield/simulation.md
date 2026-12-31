@@ -108,7 +108,7 @@ Pass a `static` or cached delegate to `Atomic` and `Update` on hot paths; a meth
 
 ## Identity and lifecycle
 
-`EntityId` is slot index, generation and world. A slot's generation only grows, including across rolled back creations, so a stale, rolled back or foreign id never names another entity. A slot that used every generation is retired. Creating and destroying entities needs exclusive access; destroying removes all components in the same commit. `IsAlive` and `EntityKeyBound` are readable by any execution.
+`EntityId` is slot index, generation and world. A slot's generation only grows, including across rolled back creations, so a stale, rolled back or foreign id never names another entity. A slot that used every generation is retired. Creating and destroying entities needs exclusive access; destroying removes all components in the same commit. `SimulationWorld.BeforeEntityRemoval` lets a domain drop, inside that same scope and before memberships go, what would otherwise name the entity (claim domains use it). A hook runs for every destroyed entity, must touch only what that entity owns or is named by, and cannot destroy another; one that throws poisons the scope. `IsAlive` and `EntityKeyBound` are readable by any execution.
 
 `SimulationWorld.EntityCount` and `EntityKeyBound` can be read from any thread without admission and show the latest lifecycle commit. They never include a running scope's creations or destructions, not even when read from inside it. `SimContext.EntityKeyBound` does include the execution's own staged creations; choose partition bounds there when they must cover them.
 

@@ -6,10 +6,14 @@ namespace Engine.Navigation;
 
 public readonly record struct ActivityMover(EntityId Actor, int Policy);
 
-public readonly record struct ActivityDestination(EntityId Actor, NavPoint Goal);
+public readonly record struct ActivityDestination(EntityId Actor, NavDestination Goal);
 
 /// <summary>The state of the reusable movement subactivity; set policy and goal when calling it.</summary>
-public readonly record struct MoveJob(int Policy, NavPoint Goal, MovementReceipt Receipt, MovementStatus Outcome);
+public readonly record struct MoveJob(int Policy, NavDestination Goal, MovementReceipt Receipt, MovementStatus Outcome)
+{
+    /// <summary>How long without meaningful progress before the job gives up; zero waits for the request's end.</summary>
+    public SimulationDuration Patience { get; init; }
+}
 
 /// <summary>Movement owned by the running activity of one group: ownership names the actor's current run.</summary>
 public sealed class ActivityMovement
@@ -22,10 +26,19 @@ public sealed class ActivityMovement
         Operation<ActivityDestination, CommitResult> go,
         Operation<EntityId, MovementReceipt> current,
         Operation<MovementReceipt, bool> settled,
-        Operation<MovementReceipt, MovementStatus> outcome)
+        Operation<MovementReceipt, MovementStatus> outcome,
+        Operation<MovementWatch, bool> watched,
+        Operation<MovementReceipt, MovementReport> report)
     {
-        (Acquire, Release, Go, Current, Settled, Outcome) = (acquire, release, go, current, settled, outcome);
+        (Acquire, Release, Go, Current, Settled, Outcome, Watched, Report) =
+            (acquire, release, go, current, settled, outcome, watched, report);
     }
+
+    /// <summary>Whether the request ended, or has made no progress for the watch's patience.</summary>
+    public Operation<MovementWatch, bool> Watched { get; }
+
+    /// <summary>Status, reason and progress, for a game's own thresholds.</summary>
+    public Operation<MovementReceipt, MovementReport> Report { get; }
 
     /// <summary>Takes control for the actor's run. A run already holding it is refused and keeps it.</summary>
     public Operation<ActivityMover, CommitResult> Acquire { get; }
@@ -56,7 +69,8 @@ public sealed class ActivityMovement
             held => held
                 .Command(Go, static (actor, job) => new ActivityDestination(actor, job.Goal))
                 .Query(Current, static (actor, _) => actor, static (job, receipt) => job with { Receipt = receipt })
-                .WaitFor(ActivityCondition.Polled(Settled, static (EntityId _, MoveJob job) => job.Receipt, poll))
+                .WaitFor(ActivityCondition.Polled(
+                    Watched, static (EntityId _, MoveJob job) => new MovementWatch(job.Receipt, job.Patience), poll))
                 .Query(Outcome, static (_, job) => job.Receipt, static (job, status) => job with { Outcome = status })
                 .Require(static job => job.Outcome == MovementStatus.Arrived, NotArrived)));
 }
@@ -133,6 +147,13 @@ public sealed partial class MovementService
             Operation.Define<MovementReceipt, bool>($"{prefix}.settled", Inspect.Access, (context, receipt) =>
                 Inspect.Invoke(context, receipt).Terminal),
             Operation.Define<MovementReceipt, MovementStatus>($"{prefix}.outcome", Inspect.Access, (context, receipt) =>
-                Inspect.Invoke(context, receipt).Status));
+                Inspect.Invoke(context, receipt).Status),
+            Operation.Define<MovementWatch, bool>($"{prefix}.watched", Report.Access, (context, watch) =>
+            {
+                var report = Report.Invoke(context, watch.Receipt);
+                return Inspect.Invoke(context, watch.Receipt).Terminal ||
+                    (watch.Patience > SimulationDuration.Zero && report.Progress.Stalled(context.Now, watch.Patience));
+            }),
+            Report);
     }
 }

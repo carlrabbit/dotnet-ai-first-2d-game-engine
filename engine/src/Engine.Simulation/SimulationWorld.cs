@@ -3,6 +3,9 @@ using System.Runtime.InteropServices;
 
 namespace Engine.Simulation;
 
+/// <summary>Ends state that refers to an entity being destroyed; see <see cref="SimulationWorld.BeforeEntityRemoval"/>.</summary>
+public delegate void EntityRemoval(SimContext context, EntityId id);
+
 /// <summary>
 /// One logical authority over entities and stores. All reads and writes happen inside an admitted
 /// execution; every caller, on any thread, passes the same admission point.
@@ -72,6 +75,21 @@ public sealed class SimulationWorld
     internal Store[] EntityStores { get; private set; } = [];
 
     internal CommitParticipant[] Participants { get; private set; } = [];
+
+    internal EntityRemoval[] Removals { get; private set; } = [];
+
+    /// <summary>
+    /// Lets the owner of state that refers to entities without being attached to them end it with the entity, for
+    /// the life of the world. <paramref name="removal"/> runs inside the destroying scope, before the entity's own
+    /// memberships are removed, so what it writes commits or rolls back with the destruction. It runs under the
+    /// exclusive access that destruction needs, may read and write any store, and must not create or destroy
+    /// entities. It is asked about every destroyed entity and should cost little for one it holds nothing about.
+    /// </summary>
+    public void BeforeEntityRemoval(EntityRemoval removal)
+    {
+        ArgumentNullException.ThrowIfNull(removal);
+        Quiescent(() => Removals = [.. Removals, removal]);
+    }
 
     internal MutationSubscription[] LifecycleObservers { get; private set; } = [];
 

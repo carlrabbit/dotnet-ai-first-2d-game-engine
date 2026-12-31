@@ -146,7 +146,8 @@ internal sealed class NavWorld
         NavigationOptions? options = null,
         int intervalMs = 100,
         TerrainContent? content = null,
-        Func<SimulationCoordinator, ActivityRuntime, ActivityGroup[]>? groups = null)
+        Func<SimulationCoordinator, ActivityRuntime, ActivityGroup[]>? groups = null,
+        MovementOptions? movement = null)
     {
         World = new SimulationWorld();
         Clock = World.Coordinate();
@@ -156,7 +157,7 @@ internal sealed class NavWorld
         Runtime = new ActivityRuntime(Clock);
         Groups = groups?.Invoke(Clock, Runtime) ?? [];
         Movement = MovementService.Compose(
-            Navigation, Clock, SimulationDuration.FromMilliseconds(intervalMs), policies ?? [Walk()], Groups);
+            Navigation, Clock, SimulationDuration.FromMilliseconds(intervalMs), policies ?? [Walk()], movement ?? new MovementOptions(), Groups);
     }
 
     public SimulationWorld World { get; }
@@ -201,12 +202,39 @@ internal sealed class NavWorld
         return id;
     });
 
-    public EntityId Actor(int x, int z, string context = "ground", string definition = "person") => Clock.Setup(c =>
+    /// <summary>An actor with a body circle that is kept apart from the categories it names.</summary>
+    public EntityId Actor(
+        int x, int z, string context = "ground", string definition = "person", uint collides = uint.MaxValue)
+    {
+        var id = Passive(x, z, context, definition);
+        Interact(id, collides);
+        return id;
+    }
+
+    /// <summary>An actor with no interaction: only its map stands in others' way.</summary>
+    public EntityId Passive(int x, int z, string context = "ground", string definition = "person") => Clock.Setup(c =>
     {
         var id = c.CreateEntity();
         c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, Catalog.Id(definition)));
         c.Write(Navigation.Members).Add(id, Navigation.Actor(Content.Context(context)));
         return id;
+    });
+
+    /// <summary>Gives an actor its interaction, or replaces it.</summary>
+    public void Interact(EntityId id, uint collides, int radius = Radius) => Clock.Setup(c =>
+    {
+        var interactions = c.Write(Movement.Interactions);
+        var value = Movement.Interaction(radius, "ground", collides);
+        if (interactions.Has(id))
+        {
+            interactions.Set(id, value);
+        }
+        else
+        {
+            interactions.Add(id, value);
+        }
+
+        return true;
     });
 
     public T Edit<T>(SetupBody<T> body) => Clock.Setup(body);
@@ -232,7 +260,7 @@ internal sealed class NavWorld
         return Clock.Execute(Movement.Current, actor);
     }
 
-    public MovementReceipt Go(EntityId actor, NavPoint goal, string policy = "walk")
+    public MovementReceipt Go(EntityId actor, NavDestination goal, string policy = "walk")
     {
         var receipt = Acquire(actor, policy);
         Clock.Execute(Movement.Destination, new MoveDestination(receipt, goal));
@@ -249,7 +277,7 @@ internal sealed class NavWorld
         var result = Clock.AdvanceBy(SimulationDuration.FromMicroseconds((long)(seconds * 1e6)));
         if (result.Status != AdvanceStatus.Reached || result.Rejected != 0)
         {
-            throw new InvalidOperationException($"advancement {result}");
+            throw new InvalidOperationException($"advancement {result} {(result.Status == AdvanceStatus.Faulted ? string.Join(";", Clock.Fault!.Work.Select(f => f.Error.ToString())) : "")}");
         }
     }
 

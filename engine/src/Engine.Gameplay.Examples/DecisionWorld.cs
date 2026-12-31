@@ -1,3 +1,4 @@
+using Engine.Gameplay.Coordination;
 using System.Text.Json;
 using Engine.Gameplay.Activities;
 using Engine.Gameplay.Items;
@@ -58,6 +59,21 @@ public sealed record DecisionOptions(
 
     /// <summary>Whether the world asks by itself when idle or hungry. Off, only explicit asks and plan ends do.</summary>
     public bool Triggers { get; init; } = true;
+
+    /// <summary>Plans claim the stock they mean to take and a stove for what they mean to cook.</summary>
+    public bool Claims { get; init; }
+
+    /// <summary>Stoves of each kitchen, when claimed.</summary>
+    public int Stoves { get; init; } = 1;
+
+    /// <summary>Actors are solid to each other.</summary>
+    public bool Collisions { get; init; }
+
+    /// <summary>Name of the locomotion strategy: direct, sampling, keeping, boundary or searching.</summary>
+    public string Locomotion { get; init; } = "direct";
+
+    /// <summary>Diagnostic: walk to the place's own point instead of anywhere it can be used from.</summary>
+    public bool PointTargets { get; init; }
 }
 
 /// <summary>Cumulative evidence of the evaluations of one world.</summary>
@@ -81,6 +97,14 @@ public sealed class DecisionCounters
     public long Duplicates;
     public long Overflows;
     public long StepsStarted;
+
+    /// <summary>Meals eaten and, by position in the goods catalog, what cooking used and made.</summary>
+    public long Meals;
+    public long[] Consumed { get; } = new long[64];
+    public long[] Produced { get; } = new long[64];
+
+    /// <summary>Plans that ended because a step did not complete.</summary>
+    public long Invalidated;
 
     /// <summary>Times a zombie was sent somewhere new.</summary>
     public long Redirects;
@@ -172,17 +196,33 @@ public sealed partial class DecisionWorld
             new NavigationOptions(8));
         Runtime = new ActivityRuntime(Clock);
         Group = Runtime.AddGroup("decision");
+        var sampling = new SamplingLocomotion();
         Movement = MovementService.Compose(
             Navigation,
             Clock,
             SimulationDuration.FromMilliseconds(100),
-            // Actors share destinations and do not block each other: crowding is not what this composition is about.
-            [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 200, CollisionCategories = 0 }],
+            [
+                new MovementPolicy
+                {
+                    Name = "walk", Profile = "walker", Speed = 200, Locomotion = Options.Locomotion,
+                    // Among solid actors a way can stay shut; the walk then fails and the actor thinks again.
+                    BlockedTolerance = Options.Collisions ? SimulationDuration.FromSeconds(10) : null,
+                },
+            ],
+            new MovementOptions
+            {
+                Locomotions =
+                [
+                    sampling, new GapKeeping("keeping", sampling), new BoundaryLocomotion(),
+                    new SearchingLocomotion("searching", sampling),
+                ],
+            },
             [Group]);
         Reconsider = new CoalescedRequests(Clock, "decision.reconsider", SimulationDuration.FromMilliseconds(100));
 
+        var obligations = ComposeClaims();
+        Plans = new PlanStore<DecisionAction>(world, "decision", obligations);
         DefineActivities();
-        Plans = new PlanStore<DecisionAction>(world, "decision");
         Commitment = new PlanCommitment<DecisionAction>(Plans, Runtime, new Executor(this));
         Group.Observe(DefineProgress);
         Runtime.Seal();
@@ -242,6 +282,15 @@ public sealed partial class DecisionWorld
 
     public DefinitionId<GoodsDefinition> Good(string name) => Goods.Id(name);
 
+    /// <summary>What cooking used and made of a good.</summary>
+    public (long Consumed, long Produced) Tallied(string good)
+    {
+        var index = Array.IndexOf(_goodIds, Good(good));
+        return (Counters.Consumed[index], Counters.Produced[index]);
+    }
+
+    public IReadOnlyList<EntityId> Actors => _deciders;
+
     private PlaceGood Subject(EntityId place, DefinitionId<GoodsDefinition> good) => new(place, Array.IndexOf(_goodIds, good));
 
     public AdvanceResult Run(double seconds) =>
@@ -277,6 +326,7 @@ public sealed partial class DecisionWorld
         Clock.Setup(context =>
         {
             context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
+            context.Write(Movement.Interactions).Add(id, Passing());
             context.Write(Zombies).Add(id, new Zombie(_zombies.Count));
             context.Write(Chasing).Add(id, new NavPoint(Navigation.Content.Context("ground"), -1_000, -1_000));
             return true;
@@ -323,12 +373,16 @@ public sealed partial class DecisionWorld
 
     public double HungerOf(EntityId actor) => Clock.Execute(Hunger.Read, new NeedQuery(actor)).Deprivation;
 
+    private ActorInteraction Passing() =>
+        Movement.Interaction(30, "movement", collides: Options.Collisions ? SpatialReader.AllCategories : 0);
+
     private EntityId Spawn(int x, int z, Decider decider, double hunger)
     {
         var id = Goods.SpawnPerson(x, z);
         Clock.Setup(context =>
         {
             context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
+            context.Write(Movement.Interactions).Add(id, Passing());
             context.Write(Deciders).Add(id, decider);
             context.Write(Hunger.Store).Add(id, new HungerState(Appetites.IdOf("steady"), hunger, 1, context.Now));
             Plans.Prepare(context, id, 8);
