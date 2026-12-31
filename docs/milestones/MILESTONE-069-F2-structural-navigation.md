@@ -31,3 +31,6 @@ Update operative navigation, spatial/activity/decision contracts as affected; do
 
 ## Readiness review
 Source inspection confirms Search.Plan/Expand/Push/Cross, SearchNode.Gate, CorridorLeg, MovementStep.Route/Load and ActivityMovement are existing extension points. Region intersection/quantized witnesses and committed transition progression are principal engineering risks; requirements above distinguish proof from sampled evidence and preserve semantic transitions. Existing query scratch, demand and F1 cache authority are reusable. Exact API spelling and internal algorithms remain implementer recommendations, not fixed designs. No compile/runtime verification performed by planner; executor preflight required. Parent remains draft; only F2 authorized.
+
+### Locked authoring boundary (owner confirmed)
+Structural partitions, connected free-space components, ordinary portals, request-specific route corridors and preferred crossing witnesses are engine-derived, never required authored content. Authors supply physical geometry, navigation contexts, semantic connections, traversal profiles and destination definitions. Structural changes invalidate affected derived data; moving actors do not. No manually authored navigation mesh or corridor network. Preferred crossing witnesses are guidance, not mandatory waypoints.
