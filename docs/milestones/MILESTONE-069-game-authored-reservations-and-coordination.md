@@ -230,4 +230,20 @@ Update operative navigation, activity-execution, decision-making and coordinatio
 
 ## Completion note (filled after implementation)
 
-Pending. Record delivered capability, deviations/findings and rationale, focused checks and results, known limits and deferred qualification.
+Delivered on `planning/m069-coordination-navigation`; awaiting planner review. Not merged.
+
+**Capability.** F2 native destinations and region-aware hierarchical routing ([navigation](../greenfield/navigation.md)); F3 selectable local locomotion, progress accounting and bounded local search; F4 typed claims, F5 plan obligations, activity adoption and detached claim projections ([coordination](../greenfield/coordination.md)); F6 the optional claim, collision and locomotion composition of the decision example. Evidence per package: `.execution/M069*.md`.
+
+**Deviations and findings.**
+
+- A taken region terminal is reselected only in the last area or by a filtered replan, not scored globally. A region sliver with no whole-centimetre witness answers `Unavailable`.
+- A committed local path is stored inline (at most 4 points) rather than in a `SequenceStore`.
+- `MovementPolicy.BlockedRetries` was removed (public API change).
+- Adoption is by an identity derived from the source token; it happens at the activity's first step, not inside the commitment. No activity runtime change was needed.
+- `PlanCommitment` now faults on a refused abandonment and propagates a refused invalidation; both were ignored before.
+- Claims of a raw destroyed pool stay, inert, until the holder next changes.
+- Pre-existing, unchanged: a destination naming another content's context faults the movement step.
+
+**Checks.** Windows 11, .NET SDK 10.0.404, Release: `Engine.slnx` 0 warnings and errors; Simulation 357, Navigation 235, Gameplay 187, Planning 77, Search 26, Multimedia 141, Viewer 52 tests passed. BenchmarkDotNet short jobs and `coordination` (timings diagnostic; shared host).
+
+**Limits and deferred qualification.** Heuristic locomotion has no arrival guarantee; dense crowds defer and exhaust the shared search allowance heavily. Claim queries are linear in fan in. No independent trajectory oracle, footage review, Linux, NativeAOT or GC pause qualification.

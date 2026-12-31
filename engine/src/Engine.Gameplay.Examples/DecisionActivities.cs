@@ -36,10 +36,23 @@ public sealed partial class DecisionWorld
         var stock = Goods.Goods.Transfer.Access;
         _spend = Quantities.Consume("decision.spend", Energy);
 
-        _take = Composed.Atomic<DecisionStep>("decision.take", AccessSet.Union(reach, stock), (context, step) =>
-            Reached(context, step.Actor, step.Action.Place)
-                ? Then(Goods.Goods.Transfer.Invoke(context, new(step.Action.Place, step.Actor, step.Action.Good, step.Action.Amount, step.Actor)))
-                : Decision.Reject(OutOfReach));
+        var redeem = Stocked is null ? AccessSet.None : AccessSet.Union(Stocked.WriteAccess, Plans.ReadAccess);
+        _take = Composed.Atomic<DecisionStep>("decision.take", AccessSet.Union(reach, stock, redeem), (context, step) =>
+        {
+            if (!Reached(context, step.Actor, step.Action.Place))
+            {
+                return Decision.Reject(OutOfReach);
+            }
+
+            var taken = Goods.Goods.Transfer.Invoke(
+                context, new(step.Action.Place, step.Actor, step.Action.Good, step.Action.Amount, step.Actor));
+            if (taken.Succeeded())
+            {
+                Redeem(context, step);
+            }
+
+            return Then(taken);
+        });
         _put = Composed.Atomic<DecisionStep>("decision.put", AccessSet.Union(reach, stock), (context, step) =>
             Reached(context, step.Actor, step.Action.Place)
                 ? Then(Goods.Goods.Transfer.Invoke(context, new(step.Actor, step.Action.Place, step.Action.Good, step.Action.Amount, step.Actor)))
@@ -76,13 +89,21 @@ public sealed partial class DecisionWorld
         _walking = Group.Add(walking);
         _taking = Group.Add(taking);
         _putting = Group.Add(putting);
-        _cooking = Group.Add(cooking);
+        _cooking = Group.Add(Lit(cooking));
         _eating = Group.Add(eating);
         _walkingLater = Runtime.Deferrable(_walking);
         _takingLater = Runtime.Deferrable(_taking);
         _puttingLater = Runtime.Deferrable(_putting);
         _cookingLater = Runtime.Deferrable(_cooking);
         _eatingLater = Runtime.Deferrable(_eating);
+    }
+
+    private void Tally(long[] totals, DefinitionId<GoodsDefinition> good, long amount)
+    {
+        if (amount > 0)
+        {
+            Interlocked.Add(ref totals[Array.IndexOf(_goodIds, good)], amount);
+        }
     }
 
     private static Decision Then(CommitResult result) => result.Succeeded() ? Decision.Commit : Decision.Reject(result.Reason!);
@@ -125,7 +146,15 @@ public sealed partial class DecisionWorld
             return Decision.Reject(second);
         }
 
-        return Then(Goods.Goods.Produce.Invoke(context, new(step.Actor, recipe.Output, recipe.OutputAmount, step.Actor)));
+        var made = Goods.Goods.Produce.Invoke(context, new(step.Actor, recipe.Output, recipe.OutputAmount, step.Actor));
+        if (made.Succeeded())
+        {
+            Tally(Counters.Consumed, recipe.First, recipe.FirstAmount);
+            Tally(Counters.Consumed, recipe.Second, recipe.SecondAmount);
+            Tally(Counters.Produced, recipe.Output, recipe.OutputAmount);
+        }
+
+        return Then(made);
     }
 
     /// <summary>Looking around a place one stands at, or sees, is what knowledge comes from.</summary>
@@ -192,6 +221,11 @@ public sealed partial class DecisionWorld
     private NavDestination ReachOf(SimContext context, EntityId place)
     {
         var at = PointOf(context, place);
+        if (Options.PointTargets)
+        {
+            return at;
+        }
+
         const int reach = GoodsWorld.Reach;
         return NavDestination.Rectangle(at.Context, at.X - reach, at.Z - reach, at.X + reach, at.Z + reach);
     }
@@ -217,8 +251,14 @@ public sealed partial class DecisionWorld
         public PlanProgression OnTerminal(
             SimContext context, in ActivityNotice notice, in PlanHeader header, in DecisionAction action)
         {
+            if (notice.Outcome == ActivityStatus.Completed && action.Kind == DecisionActionKind.Eat)
+            {
+                Interlocked.Increment(ref world.Counters.Meals);
+            }
+
             if (notice.Outcome != ActivityStatus.Completed)
             {
+                Interlocked.Increment(ref world.Counters.Invalidated);
                 return PlanProgression.Invalidate;
             }
 

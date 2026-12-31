@@ -446,6 +446,46 @@ public sealed class ClaimDomain<TPool>
         return true;
     }
 
+    /// <summary>
+    /// Lets go of part of a claim, as when part of what was promised has been used; the whole of it, when
+    /// <paramref name="amount"/> reaches it. Never refused; false for a stale token or no amount.
+    /// </summary>
+    public bool TryReduce(SimContext context, ClaimToken<TPool> token, long amount)
+    {
+        RequireScope(context);
+        if (amount <= 0 || !TryGet(context, token, out var claim))
+        {
+            return false;
+        }
+
+        if (amount >= claim.Amount)
+        {
+            return TryRelease(context, token);
+        }
+
+        Load(context, token.Actor);
+        _claims[IndexOf(token.Number)] = claim with { Amount = claim.Amount - amount };
+        Store(context, token.Actor);
+        return true;
+    }
+
+    /// <summary>The token of what an owner holds of a pool, if it holds any.</summary>
+    public bool TryFind(SimContext context, EntityId actor, TPool pool, ClaimOwner owner, out ClaimToken<TPool> token)
+    {
+        var claims = context.Read(Claims);
+        for (var i = 0; claims.Has(actor) && claims.TryGet(actor, i, out var claim); i++)
+        {
+            if (claim.Owner == owner && claim.Pool.Equals(pool) && claim.IsActive(context.Now))
+            {
+                token = Token(actor, claim);
+                return true;
+            }
+        }
+
+        token = default;
+        return false;
+    }
+
     /// <summary>Gives an active claim a new end. Amount and owner stay; nothing is admitted again.</summary>
     public string? Renew(SimContext context, ClaimToken<TPool> token, SimulationInstant until, out ClaimToken<TPool> renewed) =>
         until != default && until <= context.Now

@@ -47,6 +47,7 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Knowledge and perception](knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content, commands and measured limits (M067).
 - [Items, resources and inventory](inventory.md): item authoring, stock and collections, containment, mass and access policies, pickup and drop, destruction, commands and measured limits (M068).
 - [Objectives and decision-making](decision-making.md): bounded search, detached projections, plans, commitment, gather/evaluate/commit composition, commands and measured limits (M070).
+- [Coordination claims](coordination.md): voluntary exclusive and quantity claims, plan obligations, activity adoption, detached claim projections, the integrated settlement example, commands and measured limits (M069).
 
 ## Scratchpads (owner-agreed 2026-12-29)
 

@@ -64,7 +64,9 @@ public sealed partial class DecisionWorld
                 Access.Read(Shared),
                 Access.Read(Hunger.Store),
                 Access.Read(Hunger.Holds),
-                Access.Read(Intents)));
+                Access.Read(Intents)),
+            Stocked?.ReadAccess ?? AccessSet.None,
+            Stoves?.ReadAccess ?? AccessSet.None);
         var commit = AccessSet.Union(Commitment.Commit.Access, AccessSet.Of(Access.Structure(Intents)));
 
         if (Options.Staged)

@@ -71,6 +71,58 @@ public sealed class ClaimBaseline<TPool>
         return entry >= 0;
     }
 
+    /// <summary>What a branch could still claim of a known pool: none when availability is not known.</summary>
+    public bool TryFree(BranchSlices<ClaimDelta> deltas, int slot, TPool pool, out long free)
+    {
+        var entry = Find(pool);
+        free = 0;
+        if (entry < 0 || _entries[entry].Available.Status != PoolStatus.Known)
+        {
+            return false;
+        }
+
+        var (_, available, others, _) = _entries[entry];
+        var held = Held(deltas, slot, entry);
+        free = Exclusive ? (others == 0 && held == 0 ? Math.Min(1, available.Amount) : 0) : Math.Max(0, available.Amount - others - held);
+        return true;
+    }
+
+    /// <summary>Adds to the branch's claim of one pool, as a live replacement that grows only that pool would.</summary>
+    public string? TryAdd(BranchSlices<ClaimDelta> deltas, int slot, TPool pool, long amount)
+    {
+        ArgumentNullException.ThrowIfNull(deltas);
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
+        var entry = Find(pool);
+        if (entry < 0)
+        {
+            return ProjectionRejection.Unknown;
+        }
+
+        var (_, available, others, initial) = _entries[entry];
+        var had = Held(deltas, slot, entry);
+        if (long.MaxValue - had < amount)
+        {
+            return ClaimRejection.Amount;
+        }
+
+        if (ClaimRules.Judge(available, Exclusive, others, had, had + amount) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var index = IndexOf(deltas, slot, entry);
+        if (index >= 0)
+        {
+            deltas.At(slot, index) = new(entry, had + amount);
+        }
+        else if (had + amount != initial && !deltas.TryAdd(slot, new(entry, had + amount)))
+        {
+            return ProjectionRejection.Scratch;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Makes the branch's claims exactly <paramref name="proposals"/>, as a live replacement would: all of it or,
     /// with a reason, nothing. A pool the baseline does not list is unknown.

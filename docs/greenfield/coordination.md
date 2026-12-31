@@ -50,6 +50,36 @@ The release is named by the source token, known before the adoption. A deferred 
 
 `Engine.Gameplay.Projections.ClaimBaseline<TPool>` holds what an evaluating actor knows (believed availability, others' claims, its own) and judges `TryReplace` per branch slice with the same `ClaimRules` as live admission. It reads nothing live; unlisted pools are unknown. Commitment validates again against live state.
 
+`TryReduce` lets go of part of a claim (used stock) and is never refused.
+
+## The settlement example
+
+`DecisionWorld` composes all of it optionally: `DecisionOptions.Claims`, `Stoves`, `Collisions`, `Locomotion`, `PointTargets` (diagnostic). With claims a clone's plan claims the stock of its takes and a kitchen stove; a take redeems that part of the claim in its own scope; the cooking activity holds the stove. Survivors claim nothing and take what they see, so a shortfall can appear; zombies only perceive and move. `DecisionSettlement` is the matched layout used by `DecisionSettlementTests` and:
+
+```
+dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- coordination [--out <path>]
+```
+
+It reads no journey quality from congestion, plans do not wait for claims, and a plan refused by admission is simply asked again later. The projection starts each replacement from nothing held, so under shortfall it can refuse a keep that live net replacement would pass.
+
+Results of one run (8 clones, 3 survivors, 2 zombies, 150 s; counts repeat exactly, goods conserved in every case):
+
+| Case | Meals | Plans accepted / refused / invalidated | Plans still active |
+|---|---|---|---|
+| free, passing | 11 | 16 / 0 / 0 | 0 |
+| claims, passing | 11 | 14 / 0 / 0 | 0 |
+| free, solid, direct | 5 | 95 / 0 / 84 | 6 |
+| claims, solid, direct | 5 | 38 / 0 / 31 | 2 |
+| claims, solid, sampling or searching | 11 | 14 / 0 / 0 | 0 |
+| diagnostic: solid, one shared point | 1 | 151 / 0 / 140 | 10 |
+| free, scarce | 5 | 25 / 0 / 1 | 0 |
+| claims, scarce | 5 | 8 / 0 / 0 | 0 |
+| claims, staged (4 evaluators), solid, searching | 11 | 14 / 9 / 0 | 0 |
+
+100 clones over 600 s: free 207 meals in 19,060 evaluations, claims (4 stoves) 159 meals in 32,366. Plans hold a stove from commitment, including the walk there, which lowers its use; that is the authored policy, not an engine rule. Direct movement among solid actors blocks, fails after the 10 s tolerance and replans; that is expected of it.
+
+Allocation over the whole run, decisions included: 160 to 460 bytes per movement period, no gen 0 collection. Churn (12 restocks of one world, 500 s each): 2.70 MB allocated per cycle once warm, retained heap 1.42 to 1.43 MB with no growth beyond the harness's own list, no claim left between cycles.
+
 ## Measurements
 
 Windows 11, .NET 10, Release, shared host, BenchmarkDotNet short job (diagnostic), all 0 B warmed. Fan in is the number of other holders of the first pool.

@@ -195,6 +195,7 @@ After the F01–F04 corrections the direct workload was repeated; the BenchmarkD
 ## Limitations
 
 - No persistence, planning, navigation or presentation playback.
+- A `Holding` release is named from state known before the acquire. To take over something another owner holds, give it an identity derived from the source, as [claim adoption](coordination.md#plans-and-activities) does.
 - If a fault consumes a notification of a condition with a fallback, the fallback wakeup is still pending, so `Recover` refuses and progress resumes at the fallback.
 - Purity of queries and step functions is an authoring obligation and is not checked.
 - Only Windows was run. Linux and NativeAOT qualification and controlled timing and GC pause qualification are deferred to release.

@@ -170,8 +170,8 @@ After the commitment stamp and progression policy (`decision plans`): first comm
 
 ## Limitations
 
-- Nothing reserves. Two actors can plan for the same item; the loser is refused at execution and reconsiders. Coordination is M069.
-- No crowd avoidance. The reference movement profile does not collide actors with each other; with collision on, clones walking to one point obstructed each other and replanned repeatedly.
+- Nothing is reserved unless composed: see [coordination claims](coordination.md) for plan claims and their detached projection. Without them two actors can plan for the same item; the loser is refused at execution and reconsiders.
+- The reference does not collide actors with each other by default. `DecisionOptions.Collisions` with a locomotion strategy does; see [the settlement example](coordination.md#the-settlement-example).
 - Zero recurring allocation holds once pooled storage has reached the workload's size; a new peak grows it again.
 - Uncertainty covers only what the domain declares. Places, goods or producers the actor has never heard of are not counted.
 - Projections cover needs, quantities, stock and mass only.
