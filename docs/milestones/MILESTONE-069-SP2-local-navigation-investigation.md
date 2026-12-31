@@ -1,6 +1,6 @@
 # M069-SP2 — Local navigation investigation, round 2
 
-**State:** Ready for experimental implementation; no production readiness or merge authority.
+**State:** Experimental investigation delivered, awaiting review; no production readiness or merge authority.
 **Type:** scoped exploratory implementation (scratchpad research under draft M069)
 **Foundation:** accepted M069-F1 delivery at `db245dd57534d5a445924e9c1bcb998a1bce63db`. Research branch: `research/m069-local-navigation`.
 
@@ -63,4 +63,4 @@ See .execution/M069-SP2.md. Research completion is evidence, not parent mileston
 Source inspection establishes current public command reset semantics, moved actor policy, private movement integration, historical detached confounds and existing trace/CLI. Real F1 integration is the critical boundary: the isolated experimental code can be discarded after review without affecting accepted implementation. Concrete seeds, counterexamples and same-scenario controls distinguish physical correctness, local-policy effects, and purely qualitative progress. Work is bounded by research question rather than arbitrary matrix. No requirement to preserve research internals or make production decisions prematurely. Actual executor preflight and publication remain documented uncertainties.
 
 ## Completion
-Pending.
+Investigation delivered 2026-12-31, awaiting planner review. No production acceptance obligation is met. Results, limitations, commands and recommendations: `engine/scratchpads/m069-navigation/SP2-FINDINGS.md`; obligation evidence: `.execution/M069-SP2.md`.
