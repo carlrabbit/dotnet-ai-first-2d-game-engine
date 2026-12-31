@@ -110,6 +110,7 @@ internal sealed class Study3(string output, string sha, bool tune)
     [
         ("A", [Policy.A]), ("C", [Policy.C]), ("H-C+L2", [Policy.HCL2]), ("P", [Policies.P]), ("D", [Policies.D]),
         ("D-resp", [Policies.DStationary]), ("W", [Policies.W]), ("F", [Policies.F]), ("P+I300", [Policies.PI]),
+        ("P-snapshot", [Policies.PSnapshot]), ("P-h1.2", [Policies.PLong]),
         ("H-P+L2+", [Policies.HP]),
         ("A/P 50/50", [Policy.A, Policies.P]), ("A/D 50/50", [Policy.A, Policies.D]), ("A/D-resp 50/50", [Policy.A, Policies.DStationary]),
         ("P 10% of A", Minority(Policies.P, Policy.A, 10)), ("D 10% of A", Minority(Policies.D, Policy.A, 10)),
