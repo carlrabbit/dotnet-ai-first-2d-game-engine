@@ -1,7 +1,7 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** residual C2-R03 correction delivered, pending planner review; F1 accepted, F2–F6 delivered, parent acceptance pending.
+**State:** Done — accepted for merge.
 **Type:** feature
 
 ## Scoped foundation delivery
@@ -263,3 +263,8 @@ Reviewed `72be44fd39bb3f5c4e07790c17924ec5f7a05455`. **Corrections required**, l
 ### Residual C2-R03 completion (2027-01-01)
 
 Local guidance is sampled only within the search window and every candidate considered is charged to the search before it is prepared. See [parent ledger](../../.execution/M069.md#c2-residual-r03-delivery-2027-01-01) for evidence and limits. Pending planner review; no merge.
+
+
+## Final planner acceptance (2027-01-01)
+
+Accepted delivery `9757609a6f65cb132d366ce94e836e6eacdb300e`. Residual R03 clipping and candidate charging reviewed in production source; discriminating long-leg regression and reported 921 affected tests, clean Release build, zero warmed locomotion allocations and unchanged core settlement outcomes satisfy the remaining obligations. All M069 acceptance obligations accepted; F1 remains closed. Reported tests and benchmarks were not independently rerun; Linux not verified. No further correction or research required. Owner authorized merge.
