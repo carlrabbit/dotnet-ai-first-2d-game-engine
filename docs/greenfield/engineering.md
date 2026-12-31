@@ -40,13 +40,13 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Physical scene](spatial.md): metric pose, physical definitions, producer import, spatial queries, placement and measured limits (M059).
 - [Activity execution](activity-execution.md): activity authoring, continuation, waits, lifecycle, recovery, inspection, commands and measured limits (M061).
 - [Resolved terrain content](terrain-content.md): exchange v1–v3, runtime consumption, static selection and measured limits (M062, M064, M067, M063).
-- [Navigation and movement](navigation.md): exchange v2 domains, mesh queries, committed updates, movement, activity integration, commands and measured limits (M064; M063 clearance correction).
+- [Navigation and movement](navigation.md): exchange v2 domains, mesh queries, committed updates, structural corridors, native destinations, selectable locomotion, activity integration, commands and measured limits (M064; M063 clearance correction; M069).
 - [Needs and motivational state](needs.md): need authoring, progression, satisfaction, estimates, commands and measured limits (M065).
 - [Relationship storage](relationships.md): directed pair storage, endpoint policies, access, evidence, commands and measured limits (M066).
 - [Geography Bench](../../engine/benches/geography/GEOGRAPHY.md): offline geographic authoring over the reference atlas and produced asset catalog, export v3, commands and limits (M063). Developer tooling under `engine/benches/geography`; not a runtime dependency.
 - [Knowledge and perception](knowledge-perception.md): knowledge revision, sensory queries, segment obstruction, static physical content, commands and measured limits (M067).
 - [Items, resources and inventory](inventory.md): item authoring, stock and collections, containment, mass and access policies, pickup and drop, destruction, commands and measured limits (M068).
-- [Objectives and decision-making](decision-making.md): bounded search, detached projections, plans, commitment, gather/evaluate/commit composition, commands and measured limits (M070).
+- [Objectives and decision-making](decision-making.md): bounded search, detached projections, plans, commitment, gather/evaluate/commit composition, commands and measured limits (M070; M069 claim integration).
 - [Coordination claims](coordination.md): voluntary exclusive and quantity claims, plan obligations, activity adoption, detached claim projections, the integrated settlement example, commands and measured limits (M069).
 
 ## Scratchpads (owner-agreed 2026-12-29)

@@ -1,7 +1,7 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** C2 corrections delivered, awaiting planner re-review — F1 accepted; F2–F6 delivered.
+**State:** C2 re-reviewed — corrections required for residual R03 local guidance sampling; F1 accepted, F2–F6 delivered, parent acceptance pending.
 **Type:** feature
 
 ## Scoped foundation delivery
@@ -255,3 +255,7 @@ Reviewed delivery `652f0bcf85b7c4087acb53f029cccb0683e55397` against approved ha
 ### C2 completion note (2026-12-31)
 
 R01–R08 repaired on the same branch; not merged and not accepted until planner review. Per-finding source, tests, commands, measurements, deviations and remaining limits are in [the execution ledger](../../.execution/M069.md#c2-delivery-2026-12-31). Release build clean; Navigation 250, Gameplay 197, Planning 89, Simulation 358 and Search 26 tests passed on Windows.
+
+### C2 planner re-review and documentation sync (2026-12-31)
+
+Reviewed `72be44fd39bb3f5c4e07790c17924ec5f7a05455`. **Corrections required**, limited to residual R03 (AC-15/17/19; F3-05/07). Previous planner acceptance missed this issue. See [parent ledger](../../.execution/M069.md#c2-planner-re-review-and-documentation-sync-2026-12-31) for concrete repair and evidence requirements. F1 stays accepted; remaining production delivery evidence retained. Documentation synchronized for delivered behavior and current limit. Await focused recheck; no research reopening, no merge.

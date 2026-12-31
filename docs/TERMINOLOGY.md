@@ -32,7 +32,10 @@ This document is authoritative for project vocabulary.
 | Region | Durable logical partition inside one simulation world; it is not an independent world. |
 | Simulation instant | Canonical integer-microsecond point on the authoritative simulation timeline. |
 | Activity | Explicit mode-independent semantic work state with actor, stage, progress, revision, status, and causal identity. |
-| Reservation | Authoritative, deterministic claim over a contested entity, quantity, or capacity owned by an activity. |
+| Reservation (legacy) | Authoritative, deterministic claim over a contested entity, quantity, or capacity owned by an activity in the legacy engine. For greenfield, see coordination claim. |
+| Coordination claim (greenfield) | Optional typed exclusive or quantity claim in an authored coordination domain, acquired through live admission; not an inherent restriction on world access. |
+| Structural corridor (greenfield) | Derived route through connected navigation areas and portals; not an authored traffic lane or predictive congestion map. |
+| Local locomotion (greenfield) | Author-selectable movement mechanism providing guidance-relative steering, separate from strategic routing and authoritative physical resolution. |
 | Scheduled trigger | Persistent future simulation input with a due instant and guards; it is not a factual domain event. |
 | Abstract executor | Optional discrete-event strategy that advances semantic activities through shared commands without detailed pathfinding. |
 | Region fidelity | Authoritative persistent choice of `detailed` or `abstract` execution for a region. |
