@@ -182,10 +182,15 @@ internal static class Perf
     }
 }
 
-/// <summary>One warmed tick of 128 crossing walkers, comparable across strategies.</summary>
+/// <summary>
+/// Twenty warmed ticks of 128 crossing walkers. The crowd is rebuilt for every iteration, so that each times the same
+/// stretch of the same scene and never one that its walkers have left.
+/// </summary>
 [MemoryDiagnoser]
 public class LocomotionBenchmarks
 {
+    private const int Ticks = 20;
+
     private Crowd _crowd = null!;
 
     [Params("F1", "A", "B1", "C", "L1", "L2", "H-B1+L1", "mixed")]
@@ -194,7 +199,7 @@ public class LocomotionBenchmarks
     [Params(false, true)]
     public bool OneWay { get; set; }
 
-    [GlobalSetup]
+    [IterationSetup]
     public void Setup()
     {
         _crowd = new Crowd(128, 90, Config, OneWay);
@@ -204,6 +209,12 @@ public class LocomotionBenchmarks
         }
     }
 
-    [Benchmark]
-    public void Tick() => _crowd.Tick();
+    [Benchmark(OperationsPerInvoke = Ticks)]
+    public void Tick()
+    {
+        for (var i = 0; i < Ticks; i++)
+        {
+            _crowd.Tick();
+        }
+    }
 }
