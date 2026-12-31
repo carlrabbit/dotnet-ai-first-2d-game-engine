@@ -77,11 +77,15 @@ internal static class Baseline
             .Select((b, i) => NavWorld.Walk($"p{i}", speed: b.Speed) with
             {
                 BlockedRetries = retries,
-                CollisionCategories = hard && b.Hard ? uint.MaxValue : 0u,
             })
             .ToArray();
         var world = new NavWorld(scenario.Room.Manifest(), policies: policies, intervalMs: 1000 / hz);
-        var ids = bodies.Select(b => world.Actor(b.X, b.Z, definition: "red")).ToArray();
+        // Explicit ActorInteraction: resting bodies are passive maps, everyone else a circle with its own hard mask.
+        var ids = bodies
+            .Select(b => b.Kind == BodyKind.Resting
+                ? world.Passive(b.X, b.Z, definition: "red")
+                : world.Actor(b.X, b.Z, definition: "red", collides: hard && b.Hard ? uint.MaxValue : 0u))
+            .ToArray();
         var receipts = new MovementReceipt[ids.Length];
         var sent = new bool[ids.Length];
         for (var i = 0; i < ids.Length; i++)

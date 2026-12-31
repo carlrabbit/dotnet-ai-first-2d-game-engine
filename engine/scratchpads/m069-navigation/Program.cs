@@ -7,6 +7,39 @@ if (mode == "bench")
     return 0;
 }
 
+if (mode == "sp2-control" && output is not null)
+{
+    M069.Scratchpad.Sp2.Control.Write(output);
+    M069.Scratchpad.Sp2.Control.Write(output, session =>
+    {
+        var locomotion = new M069.Scratchpad.Sp2.Locomotion();
+        foreach (var id in session.Ids)
+        {
+            locomotion.Assign(id, Array.IndexOf(session.Ids, id), M069.Scratchpad.Sp2.Policy.A);
+        }
+
+        session.World.Movement.Locomotion = locomotion;
+    }, "seam-a");
+    return 0;
+}
+
+if (mode == "sp2-study" && output is not null)
+{
+    new M069.Scratchpad.Sp2.Study(output, Option("--sha") ?? "unrecorded").Run();
+    return 0;
+}
+
+if (mode == "sp2-lifetime" && output is not null)
+{
+    return M069.Scratchpad.Sp2.Lifetime.Run(output);
+}
+
+if (mode == "sp2-cost" && output is not null)
+{
+    M069.Scratchpad.Sp2.Perf.Run(output, Option("--sha") ?? "unrecorded");
+    return 0;
+}
+
 if (output is null || mode is not ("simulate" or "scale" or "guidance"))
 {
     Console.Error.WriteLine("usage: simulate|scale|guidance --out <dir> [--sha <rev>] | bench <BenchmarkDotNet args>");

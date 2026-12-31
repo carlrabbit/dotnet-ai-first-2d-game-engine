@@ -112,10 +112,10 @@ internal static class Focused
                 policies:
                 [
                     NavWorld.Walk("wary", speed: 200),
-                    NavWorld.Walk("ignoring", speed: 200) with { CollisionCategories = 0 },
+                    NavWorld.Walk("ignoring", speed: 200),
                 ]);
             var standing = world.Actor(500, 500, definition: "red");
-            var passer = world.Actor(300, 500, definition: "red");
+            var passer = world.Actor(300, 500, definition: "red", collides: 0);
             if (holds)
             {
                 world.Acquire(standing, "wary");
