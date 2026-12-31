@@ -1,12 +1,15 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** Draft — navigation research reviewed; owner agreed foundation-first production delivery (R01/R02/R04), then review before local navigation. M069-F1 scoped contract ready; remaining production scope not authorized.
+**State:** Draft — M069-F1 accepted and complete; M069-SP2 local-navigation research ready on an isolated branch; remaining production scope not authorized.
 **Type:** feature
 
 ## Scoped foundation delivery
 
-[M069-F1](MILESTONE-069-F1-navigation-foundation.md) is Ready and is the sole production execution authority for R01/R02/R04. Its separate ledger governs delivery; parent remains draft. Earlier pending-readiness statements below are historical for F1.
+[M069-F1](MILESTONE-069-F1-navigation-foundation.md) is Done (accepted at db245dd); its separate ledger records accepted delivery. Parent remains draft. Earlier pending-readiness statements below are historical for F1.
+
+## Scoped local-navigation research
+[M069-SP2](MILESTONE-069-SP2-local-navigation-investigation.md) authorizes round-two experimental implementation only on research/m069-local-navigation. The owner broadened investigation beyond A/B after F1 acceptance: traditional local detours/searches, simpler reusable mechanisms, mixed populations, hybrids, and comparative JSONL visualizations. No production-strategy selection yet; previous N05 A/B-first proposal is historical for research selection, N01–N06 architectural constraints remain. SP2 uses real F1 authority with an isolated reversible experimental seam. No merge or parent implementation authority; production outcomes remain subject to later planning.
 
 ## Implementation responsibility
 
@@ -198,7 +201,7 @@ Use focused loops during implementation, no unrelated native smoke or predecesso
 
 **Important risks:** treating valid collision-disabled/inefficient gameplay as failed engine behavior; collision-enabled overlap, stop dependencies and tentative cursor corruption; guidance trapped by interior structure; false arrival/unreachability; implicit perfect knowledge or guaranteed arrival; scenario-only plumbing; claims accidentally become inventory veto; direct plan mutation bypasses retirement; stale notices/expiry release wrong owner; projections expose hidden truth; allocation target met by unbounded retained storage. Validation above discriminates these rather than happy-path movement.
 
-**Remaining planning readiness work:** exploratory execution complete and reviewed; owner approved R01/R02/R04 and foundation-first production sequencing. Prepare and critically review a bounded foundation implementation handoff per section 7, with ready authority and seeded obligations before execution. Full M069 remains draft: review real foundation results before resuming local navigation, R03 and other remaining N/C/V discussions, then reconcile scope/ledger and complete readiness. No production implementation prompt or readiness authorization yet.
+**Remaining planning readiness work:** F1 accepted; round-two local-navigation investigation SP2 ready for isolated execution. Full M069 remains draft. Review SP2 evidence, settle R03 and remaining N/C/V topics, then reconcile scope/ledger and complete production readiness. No remaining parent production implementation authority.
 
 ## Documentation and other obligations
 

@@ -1,6 +1,6 @@
 # M069-F1 — Navigation foundation
 
-**State:** Correction C1 implemented, awaiting review; parent remains draft.
+**State:** Done — accepted after C1 review; parent remains draft.
 **Type:** feature
 
 ## Implementation responsibility
@@ -109,3 +109,7 @@ Executed from `engine/`: `dotnet build -c Release Engine.slnx` (no warnings); `d
 Warmed result: fixed, blocked and held-in-place cases are 0 B apart from the same isolated growths as before (at most 49 kB once), no gen0 collections; held-route retention is unchanged at 529 kB and 2625 kB for 100 and 500 actors. BenchmarkDotNet movement: 100 movers 146 us, 1000 movers 1.52 ms (before C1: 140 us, 1.45 ms; short job, shared machine), 0 B.
 
 Residual limits are those listed above under Completion, except that composed rollback now has tests. A committed game operation containing a batch costs one rederivation per moved route.
+
+## Planner acceptance (2026-12-31)
+
+Accepted delivery `db245dd57534d5a445924e9c1bcb998a1bce63db`: all F1 obligations accepted, no further correction required. Source review inspected the corrected time-aligned resolver, timing-preserving trajectory simplification, real composed rollback/retry regressions and execution evidence. Implementer reported Release build without warnings, all seven test projects (1002 tests, 190 navigation), warmed benchmark 0 B and unchanged held-route retention. Planner did not independently rerun the tests/benchmarks. The documented timing tolerance and remaining beginning-of-trajectory test limitation, retention opt-in, composed committed route rederivation, safe stopping and Linux deferral remain accepted limits. Owner confirmed F1 closed; this entry reconciles stale repository status, not new implementation or reopening. Next: [M069-SP2](MILESTONE-069-SP2-local-navigation-investigation.md) isolated research only; parent M069 stays draft.
