@@ -38,6 +38,9 @@ internal sealed record Spec(int X, int Z, int GoalX, int GoalZ)
     public string GoalContext { get; init; } = "ground";
 
     public string Cohort { get; init; } = "";
+
+    /// <summary>A scripted actor: it walks directly whatever policy the run gives the others.</summary>
+    public bool Fixed { get; init; }
 }
 
 internal sealed record Case(string Name, int Width, int Height, double Seconds, Spec[] Actors)
@@ -46,6 +49,9 @@ internal sealed record Case(string Name, int Width, int Height, double Seconds, 
 
     /// <summary>Adds an "upper" context reached by a connection at this point of both.</summary>
     public (int X, int Z)? Stairs { get; init; }
+
+    /// <summary>World and intent changes by the clock alone, the same whatever anybody does.</summary>
+    public Action<Session>? Script { get; init; }
 
     public Manifest Manifest()
     {
@@ -95,7 +101,14 @@ internal sealed class Session
 }
 
 /// <summary>What a locomotion strategy wanted and did, for one actor and frame.</summary>
-internal sealed record FrameExtra(double WantX, double WantZ, string Note, int[]? Local);
+internal sealed record FrameExtra(double WantX, double WantZ, string Note, int[]? Local)
+{
+    public int[]? Guide { get; init; }
+
+    public int Leader { get; init; } = -1;
+
+    public string Intent { get; init; } = "";
+}
 
 internal readonly record struct Pose(int X, int Z, MovementStatus Status, MovementReason Reason, int Context, bool Present);
 
@@ -180,6 +193,7 @@ internal static class Harness
                 }
             }
 
+            scenario.Script?.Invoke(session);
             session.Before?.Invoke(session);
             var result = world.Clock.AdvanceBy(SimulationDuration.FromMilliseconds(intervalMs));
             if (result.Status != AdvanceStatus.Reached || result.Rejected != 0)
