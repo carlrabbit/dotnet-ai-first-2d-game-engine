@@ -6,8 +6,8 @@ namespace Engine.Navigation;
 
 /// <summary>
 /// Semantic time movement of actors over one navigation service. Each step reads committed state, proposes
-/// every actor's straight or cornered sweep, resolves conflicts in entity order and commits the accepted
-/// poses and every request's progression together.
+/// every actor's straight or cornered path through the step's time, stops whole the paths that would bring
+/// colliding actors together and commits the accepted poses and every request's progression together.
 /// </summary>
 public sealed partial class MovementService
 {
@@ -15,12 +15,15 @@ public sealed partial class MovementService
     private readonly ComponentStore<SpatialBody> _bodies;
     private readonly ActivityGroup[] _groups;
     private readonly Compiled[] _policies;
-    private readonly double _largestRadius;
+
+    // How far a body's indexed bounds can lie from its position, at most.
+    private readonly double _boundsGap;
 
     private MovementService(
         NavigationService navigation,
         SimulationCoordinator clock,
         ComponentStore<Mover> movers,
+        ComponentStore<ActorInteraction> interactions,
         MovementPolicy[] policies,
         ActivityGroup[] groups)
     {
@@ -29,14 +32,25 @@ public sealed partial class MovementService
         _groups = groups;
         Clock = clock;
         Movers = movers;
+        Interactions = interactions;
         _policies = [.. policies.Select(Compile)];
-        _largestRadius = _policies.Max(p => p.Radius);
+        _boundsGap = BoundsGap(navigation.Catalog);
         DefineOperations();
     }
 
     public SimulationCoordinator Clock { get; }
 
     public ComponentStore<Mover> Movers { get; }
+
+    /// <summary>
+    /// Who takes part in actor collision, and how. An actor without one is a passive body: its map stands in the
+    /// way of those whose interaction names it, and it cannot be moved.
+    /// </summary>
+    public ComponentStore<ActorInteraction> Interactions { get; }
+
+    /// <summary>An interaction value of this composition.</summary>
+    public ActorInteraction Interaction(int radius, string passiveRole, uint collides = SpatialReader.AllCategories) =>
+        new(radius, collides, _navigation.Catalog.Role(passiveRole));
 
     public PeriodicSystem Schedule { get; private set; } = null!;
 
@@ -62,7 +76,11 @@ public sealed partial class MovementService
         }
 
         var movers = clock.World.RegisterComponent<Mover>("movement.movers");
-        var service = new MovementService(navigation, clock, movers, list, [.. activityGroups]);
+        var interactions = clock.World.RegisterComponent<ActorInteraction>("movement.interactions");
+        var roles = navigation.Catalog.Roles.Count;
+        interactions.Require("movement.interaction", (in ActorInteraction i) =>
+            i.Radius is >= 1 and <= 1_000_000 && (uint)i.PassiveRole < (uint)roles);
+        var service = new MovementService(navigation, clock, movers, interactions, list, [.. activityGroups]);
         service.Schedule = clock.AddFixedStep(service.Step, interval, clock.Now + interval);
         return service;
     }
@@ -96,9 +114,37 @@ public sealed partial class MovementService
             speeds[m] = source.Speed * source.MaterialSpeeds.GetValueOrDefault(_navigation.Content.Materials[m], 1);
         }
 
-        var definition = _navigation.Definition(profile);
-        var role = _navigation.Catalog.Role(source.CollisionRole ?? definition.ObstructionRole);
-        return new Compiled(source, profile, definition.Radius, speeds, role);
+        return new Compiled(source, profile, speeds);
+    }
+
+    private static double BoundsGap(PhysicalCatalog catalog)
+    {
+        var gap = 0.0;
+        foreach (var definition in catalog.Definitions)
+        {
+            foreach (var state in definition.States)
+            {
+                double minX = state.Bounds.X.Min * 100, maxX = state.Bounds.X.Max * 100;
+                double minZ = state.Bounds.Z.Min * 100, maxZ = state.Bounds.Z.Max * 100;
+                foreach (var role in state.Geometry)
+                {
+                    if (role.Mask is { Count: > 0 } mask)
+                    {
+                        var cell = mask.CellCentimeters;
+                        minX = Math.Min(minX, (mask.OffsetX + mask.MinColumn) * cell);
+                        maxX = Math.Max(maxX, (mask.OffsetX + mask.MaxColumn + 1) * cell);
+                        minZ = Math.Min(minZ, (mask.OffsetZ + mask.MinRow) * cell);
+                        maxZ = Math.Max(maxZ, (mask.OffsetZ + mask.MaxRow + 1) * cell);
+                    }
+                }
+
+                var x = Math.Max(0, Math.Max(minX, -maxX));
+                var z = Math.Max(0, Math.Max(minZ, -maxZ));
+                gap = Math.Max(gap, Math.Sqrt((x * x) + (z * z)));
+            }
+        }
+
+        return gap;
     }
 
     /// <summary>Whether the request's owner may still progress or be acted for, and since when.</summary>
@@ -125,7 +171,7 @@ public sealed partial class MovementService
         (_groups[owner.Group].TryReadRoot(context, actor, out var root) && root.Run == owner.Run &&
          root.Status is ActivityStatus.Running or ActivityStatus.Suspended or ActivityStatus.Ending);
 
-    private sealed record Compiled(MovementPolicy Source, int Profile, int Radius, double[] Speeds, int CollisionRole)
+    private sealed record Compiled(MovementPolicy Source, int Profile, double[] Speeds)
     {
         public double Speed(int material) => material < 0 ? Source.Speed : Speeds[material];
     }

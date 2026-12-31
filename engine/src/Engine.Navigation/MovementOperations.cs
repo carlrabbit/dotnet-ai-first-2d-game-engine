@@ -46,10 +46,12 @@ public sealed partial class MovementService
     private void DefineOperations()
     {
         var roots = _groups.Select(g => g.RootClaim).ToArray();
-        ControlAccess = AccessSet.Of([Access.Write(Movers), Access.Structure(Movers), Access.Read(_bodies), .. roots]);
+        ControlAccess = AccessSet.Of(
+            [Access.Write(Movers), Access.Structure(Movers), Access.Read(_bodies), Access.Read(Interactions), .. roots]);
         var read = AccessSet.Of([Access.Read(Movers), .. roots]);
         var transition = AccessSet.Union(
-            AccessSet.Of([Access.Write(Movers), Access.Write(_bodies), Access.Write(_navigation.Members), .. roots]),
+            AccessSet.Of(
+                [Access.Write(Movers), Access.Write(_bodies), Access.Write(_navigation.Members), Access.Read(Interactions), .. roots]),
             _navigation.ReadAccess);
 
         Acquire = Composed.Atomic<MovementAcquire>("movement.acquire", ControlAccess, (context, args) =>
@@ -198,6 +200,11 @@ public sealed partial class MovementService
             return Decision.Reject(MovementRejection.Invalid);
         }
 
+        if (!context.Read(Interactions).Has(actor))
+        {
+            return Decision.Reject(MovementRejection.NoInteraction);
+        }
+
         var movers = context.Write(Movers);
         var had = movers.TryGet(actor, out var old);
         if (had && old.Status != MovementStatus.Released && old.Owner != owner && Alive(context, actor, old.Owner))
@@ -288,7 +295,11 @@ public sealed partial class MovementService
             {
                 reason = MovementRejection.ExitInvalid;
             }
-            else if (Occupied(context, actor, policy, exit.Context, exit.Position.X, exit.Position.Z))
+            else if (!context.Read(Interactions).TryGet(actor, out var interaction))
+            {
+                reason = MovementRejection.NoInteraction;
+            }
+            else if (Occupied(context, actor, in body, interaction, exit.Context, exit.Position.X, exit.Position.Z))
             {
                 reason = MovementRejection.ExitOccupied;
             }
@@ -321,6 +332,9 @@ public sealed partial class MovementService
                 FractionZ = 0,
                 Since = scope.Now,
             });
+
+            // The route goes on from the exit: this is no deviation from it.
+            service.Arrive(actor, s.exit.Position.X, s.exit.Position.Z, s.exit.Context);
             return Decision.Commit;
         });
 

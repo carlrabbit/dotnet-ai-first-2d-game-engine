@@ -58,6 +58,7 @@ public sealed class NavigationDemo
             var id = context.CreateEntity();
             context.Write(_bodies).Add(id, new SpatialBody(new WorldPosition(Start.X, 0, Start.Z), default, catalog.Id("walker")));
             context.Write(_navigation.Members).Add(id, _navigation.Actor(ground));
+            context.Write(_movement.Interactions).Add(id, _movement.Interaction(Radius, "solid"));
             return id;
         });
         Require(_clock.Execute(_movement.Acquire, new MovementAcquire(Actor, 0)));

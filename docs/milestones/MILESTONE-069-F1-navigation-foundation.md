@@ -1,6 +1,6 @@
 # M069-F1 — Navigation foundation
 
-**State:** Ready — bounded production delivery within M069; parent remains draft.
+**State:** Implemented, awaiting foundation review; parent remains draft.
 **Type:** feature
 
 ## Implementation responsibility
@@ -51,4 +51,16 @@ Use conservative broad phase covering both moving and stationary alternatives, i
 Pinned guide v1.3.0 and repository authority checked; configured baseline GPT-5.6 Luna, documented Windows net10.0 executor, prior scratchpad and navigation tests executed there. Actual current host SDK/access unprobed; routine preflight dotnet --info, from engine/ dotnet restore Engine.slnx; fallback existing authorized capable Windows executor or report blocker. No provisioning. From engine/ run dotnet build -c Release Engine.slnx; dotnet test -c Release --project tests/Engine.Navigation.Tests/Engine.Navigation.Tests.csproj; affected Simulation, Gameplay, Planning test projects using same command pattern; dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --filter '*Navigation*' --job short (adapt to actual focused filters). Document exact sustained workload commands and results. Linux and release qualification deferred; no native or human acceptance gate. Generated outputs outside Git.
 
 ## Completion
-Pending. Record delivery, evidence, limitations and ledger states; stop for foundation review before local navigation.
+
+Delivered 2026-12-31; not reviewed. Contracts, migration, commands and measurements: [navigation](../greenfield/navigation.md#physical-interaction). Ledger: `.execution/M069-F1.md`.
+
+Choices beyond the text above:
+
+- Moving an actor requires an `ActorInteraction` (`movement.no-interaction`). `MovementPolicy.CollisionCategories` and `CollisionRole` are removed, so no author keeps or loses collision silently.
+- The body radius is authored on the interaction, independent of the profile's clearance radius.
+- Of a conflicting pair the one closing on the other's start is refused, else the later in entity order.
+- A route is reused by request identity and by where movement left the actor; any other pose derives it again.
+
+Executed from `engine/`: `dotnet build -c Release Engine.slnx` (no warnings); `dotnet test -c Release --project tests/<name>/<name>.csproj` for all seven test projects; `dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation-foundation` (with and without `--retain 67108864`); `... -- --filter '*Navigation*' --job short`.
+
+Open for review: retention stays off by default, so retargeting among structures allocates; safe stopping can be permanent and depends on the step interval; fully blocked crowds cost about 0.5 to 0.7 ms more per 1000 movers; aligned resolution and transitions have no test under a composed outer rollback; Linux unverified.

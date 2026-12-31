@@ -1,5 +1,8 @@
 # M069 navigation scratchpad — findings
 
+The harness targets the engine as it was then: build it at `06e1e74`, not against the delivered
+[M069-F1](../../../docs/milestones/MILESTONE-069-F1-navigation-foundation.md) API.
+
 Exploratory research for the M069 planner. It is not production code, not a durable test and not evidence for any
 M069 acceptance obligation.
 

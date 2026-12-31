@@ -22,6 +22,7 @@ dotnet test --project tests/Engine.Viewer.Tests -c Release -- --treenode-filter 
 dotnet run -c Release --project src/Engine.Viewer -- capture --scene navigation-oblique --frames 22 --out ../artifacts/greenfield/m064/capture-oblique
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation --island --sensitivity --out ../artifacts/greenfield/m064/characterization.json
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --filter '*Navigation*' --job short --artifacts ../artifacts/greenfield/m064/bdn
+dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation-foundation [--filter Near/crates] [--retain 67108864] [--types] --out ../artifacts/greenfield/m069-f1/measurement.json
 ```
 
 `ENGINE_GPU_BACKEND` (`direct3d12` or `vulkan`) selects the backend of the rendering tests; the viewer takes `--backend`.
@@ -36,11 +37,17 @@ dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --fil
 var navigation = NavigationService.Compose(world, content, bodies, profiles, new NavigationOptions()); // PartitionComplexity 32, RetainedDetailBytes 0
 var movement = MovementService.Compose(navigation, coordinator, interval, policies, activityGroups);
 var walkTo = group.Add(movement.ForActivity(group).Define("walk-to", pollInterval)); // before Runtime.Seal
+
+// Physical interaction belongs to the actor, not to whoever moves it. In setup or an admitted operation that
+// writes movement.Interactions:
+context.Write(navigation.Members).Add(actor, navigation.Actor(ground));
+context.Write(movement.Interactions).Add(actor, movement.Interaction(radius: 30, passiveRole: "solid"));
 ```
 
 - `NavigationProfile`: domain ids, circular `Radius`, obstruction role and categories, material cost factors, permitted connection ids and their cost. Profiles with equal domains, radius, role and categories share geometry.
 - `navigation.Members` is the component that makes a body count: `Structural(contexts...)` obstructs, in every named context; `Actor(context)` is a mover. A body without it is ignored, whatever its Y.
-- `MovementPolicy`: profile, speed in cm/s, material speed factors, `BlockedRetries`, the categories of actors it collides with.
+- `MovementPolicy`: profile, speed in cm/s, material speed factors, `BlockedRetries`. It says how an actor travels, nothing about what it bumps into.
+- `ActorInteraction` (component `movement.Interactions`): body circle `Radius`, `Collides` categories, `PassiveRole`. See [interaction](#physical-interaction).
 
 ## Geometry
 
@@ -123,20 +130,31 @@ One owner per actor. A `MovementReceipt` names a control generation (`Token`) an
 
 Read the receipt of a new request with `Current(actor)`. An older one inspects as `Superseded` and its commands are refused as `movement.stale`; it never shows a later outcome. Cancelling a request that already ended keeps its outcome. `MovementStatus` is `Idle`, `Active`, `Blocked`, `AwaitingTransition`, `Arrived`, `Unreachable`, `Cancelled`, `Failed`, `Released` or `Superseded`, with a `Terminal` flag.
 
-The coordinator runs one batch per interval: proposals from committed state, resolved in entity index order, published atomically. Elapsed semantic time is measured since the later of the last processed step and the activity's last lifecycle change; blocked and suspended time is spent, never caught up. Speed follows materials in stretches of at most 25 cm. The sub centimetre remainder is kept (at most 0.5 cm per axis) and dropped on blocking, arrival and transition.
+The coordinator runs one batch per interval: proposals from committed state, [resolved](#resolution) together and published atomically. Elapsed semantic time is measured since the later of the last processed step and the activity's last lifecycle change; blocked and suspended time is spent, never caught up. Speed follows materials in stretches of at most 25 cm. The sub centimetre remainder is kept (at most 0.5 cm per axis) and dropped on blocking, arrival and transition.
 
-**Collision.** A mover is a circle of its profile's radius, by choice of this contract: it is the movement shape and may differ from the actor's physical masks. Actors without a movement record stand for the cells of their collision role map. The whole traversed polyline (corners included, not the chord) must keep clear of walls, of the committed positions of actors its policy collides with, and of sweeps already accepted in the batch that conflict with it. A refused step is refused whole: no sliding, no partial advance, no avoidance and no fairness. A mover therefore stops up to one step short of an obstacle, and followers may wait a step behind a leader. Blocked requests end after `BlockedRetries` consecutive steps. Nothing teleports an actor that a new structure closed over: it reports `InvalidStart`.
+A route belongs to its request and to where movement last left the actor, not to progress along it. A step refused for any reason, the first included, keeps the route and advances nothing. It is derived again when the request is replaced, a structural change reaches a leaf it crosses, or the actor is found somewhere movement did not put it.
 
-**Who collides.** `CollisionCategories` is matched against the categories of the other body's current physical state; the default, all bits, matches every body, also one without categories.
+The path tested is the path from the committed pose through the waypoints reached this step to the whole centimetre pose that would be published. A waypoint within a centimetre of either end of it is left out when the straight way past is clear: the rounded pose may already be past a fractional corner, and walking back to it is an artefact. The sub centimetre remainder is independent of the path and is not travel credit.
 
-| The other actor is | The mover is refused when |
+### Physical interaction
+
+| Pair | Kept apart when |
 |---|---|
-| resting (no accepted displacement this batch) | the mover's policy matches it. One way: whether it would mind the mover does not matter |
-| already accepted to move this batch | either policy matches the other's body: the mover's matches it, or its matches the mover |
+| both have an `ActorInteraction` | either one's `Collides` matches the other's categories; their circles must not overlap |
+| one has none (a passive body) | the other's `Collides` matches the passive body's categories; the circle must keep off the map of the other's `PassiveRole` |
+| neither has one | never |
 
-The second rule is conservative. An accepted path was judged only against committed positions, so it is protected from later movers that would ignore it. Consequently, where policies are asymmetric, an actor may pass through one that rests but not across the path the same one takes in that batch; the earlier in entity order gets the path. An actor whose request leaves it in place claims no path and counts as resting.
+Categories are those of the body's current physical state; all bits, the default of `Interaction`, matches every body, also one without categories. Zero names nobody, but others may still name the actor. This holds whether an actor moves, rests, is idle, was released or was never acquired. Only an explicit write of the component changes it; acquiring, redirecting and releasing movement do not. Actors in different contexts never meet. Walls and structural clearance use the navigation profile's radius, which is independent of the body radius.
 
-**Initial overlap.** A mover that already overlaps another it collides with may only move so that the overlap does not grow: its distance to that actor's centre or mask must not shrink. Inside a mask's occupied cells that distance is zero, so there the depth below the mask's surface (to the nearest unoccupied ground) must not exceed the depth at the committed position. Depth is sampled every centimetre along the path and at its end; an excursion of up to half a centimetre between samples is possible, and cannot accumulate across steps.
+Only an actor with an interaction can be acquired (`movement.no-interaction`); a mover whose interaction is removed reports `Blocked`/`InvalidStart`. There is no implicit default: a game that wants no actor collision writes `collides: 0`. An operation that writes the component declares it like any store.
+
+**Migration** from `MovementPolicy.CollisionCategories` and `CollisionRole` (removed): give every moved actor an interaction with the profile's radius, the old categories and the old role. Actors never acquired now need one too if they are to be circles; without one they stay maps, and are now protected only from those that name them. A mover with `collides: 0` used to pass through resting actors and still does, unless the resting one names it.
+
+### Resolution
+
+One batch resolves all paths over the same semantic time, ending at the batch. A path is piecewise linear in time (corners and speed changes); an actor that is not moving stands for all of it. A moving actor is tested against everything standing, then moving actors against each other at equal instants, so followers move with leaders and paths that cross at different times both pass. A conflicting path is refused whole and its actor stands; everything that could touch it is tested again, so refusals propagate along a queue. Of a conflicting pair the one closing on where the other started is refused, else the later in entity order. There is no sliding, partial advance, avoidance, fairness or deadlock resolution: safe stopping is a valid outcome, including permanently, and `BlockedRetries` then ends the request. Contact behaviour depends on the step interval. Nothing teleports an actor that a new structure closed over: it reports `InvalidStart`.
+
+**Initial overlap.** Actors that already overlap, and are kept apart, may only move so that the overlap does not grow: in each stretch of a step their distance must not fall below what it was at the start of that stretch. Nobody is pushed or moved unasked. Inside a mask's occupied cells that distance is zero, so there the depth below the mask's surface (to the nearest unoccupied ground) must not exceed the depth at the start of the stretch. Depth is sampled every centimetre along the path and at its end; an excursion of up to half a centimetre between samples is possible, and cannot accumulate across steps.
 
 **Transitions.** Movement stops at a connection's entry in `AwaitingTransition`. The game calls `CompleteTransition` (with the elevation to present, if it changes) or `RefuseTransition` (retry or fail). The pending state records which end was entered (`Mover.Connection`, `Mover.EntryAtTo`) and completion leads only to the other one. It rechecks receipt, transition generation, running owner, that the actor still stands at that entry's X, Z and context (elevation is the game's and is not compared), exit permission, clearance and occupancy, then commits pose and context together. An actor moved elsewhere meanwhile, the other end included, is refused `movement.not-at-entry` without any change; it can complete once back at its entry. A retry keeps the entry under a new transition number. Cancelling or replacing the request ends the pending transition. Direction movement ignores connections.
 
@@ -212,6 +230,22 @@ Changing demand with no scope, routes of about 100 m, all succeeding:
 | 8 x 8 km without structures, 7,500 routes | 0.03 ms (uniform 0.28) | 568 B | 0 | 0.46 MB flat (uniform 22 MB) |
 | 600 x 600 m, a crate every 8 m, 2,187 routes in three passes | 8 ms (A01 17, uniform 2.7) | 1.7 MB (A01 1.5), complete after the first pass | 239 kB | 5.9 MB flat (uniform 12 MB) |
 
+### Physical resolution and route lifetime (M069-F1)
+
+`navigation-foundation`, Windows 11, 8 logical processors, .NET 10.0.15, Release, shared machine; 200 warmup ticks, then three cycles of 100; before is `8e80dfb`. 100, 500 and 1000 movers, 4 m and 1.3 m apart, in a 200 m square, open or with a crate every 8 m. Bytes are process wide, per cycle.
+
+| Workload | Before | After |
+|---|---|---|
+| fixed destinations or blocked crowds | 0 B, rarely up to 3 kB | the same, one buffer growth of 49 kB |
+| 5% retargeted each tick, open ground | at most 6 kB | at most 6 kB; requests 0 B |
+| 5% retargeted each tick, crates, nothing retained | 0.35 to 78 MB | 6 kB to 55 MB |
+| the same, `RetainedDetailBytes` 64 MiB | not measured | 3 kB to 2 MB; 0 or 1 mesh derived; under 2 MB retained |
+| 100 / 500 actors held in place, route round a crate | 148 / 996 MB, 16 / 85 ms a tick | 0 B, 0.24 / 1.4 ms |
+
+Attribution, by instrumenting the old step: nearly all of those bytes were inside `RefineHeld` (mesh derivation), under 0.1% in `Plan`, none in publication or reclamation. The last row was a defect: a route refused its first step was planned and derived again every tick. Retargeting among structures derives meshes because nothing holds them once their movers leave; a host that wants that bounded sets `RetainedDetailBytes`. What then remains is first derivation of newly reached ground and occasional buffer growth. Routes and ticks differ between before and after, so retargeting rows are comparable in magnitude only.
+
+Time: open ground batches with everyone moving cost 0 to 15% more; 1000 movers all blocked head on cost 1.5 to 1.9 ms a tick against 0.9 to 1.2, because both sides are now compared through time. BenchmarkDotNet short job, direction movement: 100 movers 129 to 140 us, 1000 movers 1.32 to 1.45 ms, both 0 B.
+
 ## Limitations
 
 - All derivation is synchronous, on the thread of the first search that needs it. `Prepare` moves summary construction, not meshes or exit lists. There is no background build and no incremental search.
@@ -223,6 +257,7 @@ Changing demand with no scope, routes of about 100 m, all succeeding:
 - Corridor costs are straight line estimates, and routes are not pulled taut across differing material costs: a route can be longer than the best one, and has more waypoints than before.
 - Routes and reachability are conservative by the margin above.
 - No crowd avoidance, sliding, flow fields, persistence or streaming.
+- A very large body radius widens every actor's broad phase.
 - Elevation is ignored: a structure obstructs its contexts at any height.
 - Verified on Windows with Direct3D 12. Vulkan, Linux and NativeAOT are not verified.
 

@@ -102,11 +102,37 @@ public class AllocationTests
     }
 
     [Test]
+    public async Task Warm_steps_refused_before_any_movement_allocate_nothing()
+    {
+        var world = new NavWorld(
+            NavWorld.Square(10_000).Restrict("ground", 0, 900, 700, 940),
+            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1 }],
+            options: new NavigationOptions());
+        for (var i = 0; i < 10; i++)
+        {
+            // Held on four sides, with a way that bends round a wall and so needs a detail mesh.
+            var x = 300 + (i * 300);
+            var actor = world.Actor(x, 500);
+            _ = world.Actor(x - 61, 500);
+            _ = world.Actor(x + 61, 500);
+            _ = world.Actor(x, 439);
+            _ = world.Actor(x, 561);
+            world.Go(actor, world.At(300, 2000));
+        }
+
+        world.Run(2);
+        var built = world.Navigation.Statistics.MeshesBuilt;
+        await Assert.That(built).IsGreaterThan(0);
+        await Assert.That(Settled(() => world.Run(0.1))).IsEqualTo(0);
+        await Assert.That(world.Navigation.Statistics.MeshesBuilt).IsEqualTo(built);
+    }
+
+    [Test]
     public async Task Warm_batches_that_judge_categories_and_depth_allocate_nothing()
     {
         var world = new NavWorld(
             NavWorld.Square(20_000),
-            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1, CollisionCategories = 1 }],
+            policies: [NavWorld.Walk() with { BlockedRetries = int.MaxValue - 1 }],
             options: new NavigationOptions());
         for (var i = 0; i < 20; i++)
         {
@@ -114,12 +140,12 @@ public class AllocationTests
             var (x, z) = (500 + (i % 5 * 600), 500 + (i / 5 * 600));
             if (i < 10)
             {
-                _ = world.Actor(x, z, definition: "block");
-                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x - 30, z)), 1, 0));
+                _ = world.Passive(x, z, definition: "block");
+                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x - 30, z, collides: 1)), 1, 0));
             }
             else
             {
-                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x, z)), 0, 1));
+                world.Clock.Execute(world.Movement.Direction, new MoveDirection(world.Acquire(world.Actor(x, z, collides: 1)), 0, 1));
             }
         }
 

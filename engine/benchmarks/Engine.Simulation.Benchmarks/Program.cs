@@ -35,6 +35,11 @@ if (args.Length > 0 && args[0] == "spatial")
     return SpatialCharacterization.Run(args[1..]);
 }
 
+if (args.Length > 0 && args[0] == "navigation-foundation")
+{
+    return FoundationMeasurement.Run(args[1..]);
+}
+
 if (args.Length > 0 && args[0] == "navigation")
 {
     return NavigationCharacterization.Run(args[1..]);

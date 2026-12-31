@@ -18,13 +18,19 @@ public sealed record MovementPolicy
 
     /// <summary>Consecutive blocked steps tolerated before the request ends blocked.</summary>
     public int BlockedRetries { get; init; } = 10;
-
-    /// <summary>Categories of other actors that obstruct.</summary>
-    public uint CollisionCategories { get; init; } = uint.MaxValue;
-
-    /// <summary>Role whose map stands for an actor without a movement request; defaults to the obstruction role.</summary>
-    public string? CollisionRole { get; init; }
 }
+
+/// <summary>
+/// The persistent physical interaction of one actor, independent of who controls its movement. Make it with
+/// <see cref="MovementService.Interaction"/> and write it to <see cref="MovementService.Interactions"/>.
+/// </summary>
+/// <param name="Radius">The actor's body circle against other actors, in centimetres.</param>
+/// <param name="Collides">
+/// Categories it is kept apart from. Two actors with an interaction are kept apart when either names the other;
+/// zero names nobody.
+/// </param>
+/// <param name="PassiveRole">Catalog role whose map stands for an actor without an interaction.</param>
+public readonly record struct ActorInteraction(int Radius, uint Collides, int PassiveRole);
 
 public enum MovementIntent
 {
@@ -179,4 +185,7 @@ public static class MovementRejection
     public const string ExitInvalid = "movement.exit-invalid";
     public const string ExitOccupied = "movement.exit-occupied";
     public const string Invalid = "movement.invalid";
+
+    /// <summary>Only an actor with a physical interaction is moved.</summary>
+    public const string NoInteraction = "movement.no-interaction";
 }

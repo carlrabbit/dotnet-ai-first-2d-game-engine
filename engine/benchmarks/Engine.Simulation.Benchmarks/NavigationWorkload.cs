@@ -14,6 +14,9 @@ internal sealed record NavigationScene
 
     /// <summary>A strip of costly ground: least X, least Z, greatest X, greatest Z.</summary>
     public (int, int, int, int)? Mud { get; init; }
+
+    /// <summary>Blocked steps a mover tolerates.</summary>
+    public int Retries { get; init; } = 10;
 }
 
 /// <summary>
@@ -95,7 +98,7 @@ internal sealed partial class NavigationWorkload
         Navigation = NavigationService.Compose(
             world, content, _bodies, [walker, walker with { Name = "cart", Radius = 100 }], new NavigationOptions(complexity, retained));
         Movement = MovementService.Compose(
-            Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150 }]);
+            Navigation, Clock, SimulationDuration.FromMilliseconds(100), [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 150, BlockedRetries = scene.Retries }]);
         Ground = content.Context("ground");
         Roof = scene.Roof ? content.Context("roof") : Ground;
         _find = Operation.Define<NavigationQuery, RouteStatus>(
@@ -180,6 +183,7 @@ internal sealed partial class NavigationWorkload
                 var id = context.CreateEntity();
                 context.Write(_bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, _catalog.Id("person")));
                 context.Write(Navigation.Members).Add(id, Navigation.Actor(Ground));
+                context.Write(Movement.Interactions).Add(id, Movement.Interaction(Radius, "ground"));
                 return id;
             });
             Clock.Execute(Movement.Acquire, new MovementAcquire(actor, 0));

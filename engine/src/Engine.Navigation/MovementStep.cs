@@ -18,11 +18,18 @@ public sealed partial class MovementService
     private readonly List<EntityId> _moving = [];
     private readonly List<EntityId> _stale = [];
     private readonly List<Proposal> _proposals = [];
-    private readonly List<(double X, double Z)> _path = [];
-    private readonly List<Sweep> _sweeps = [];
+    // The batch's paths, one run of timed points a proposal, and the cells they cross.
+    private readonly List<PathPoint> _path = [];
     private readonly Dictionary<long, int> _sweepCells = [];
-    private readonly List<(int Sweep, int Next)> _sweepLinks = [];
+    private readonly List<(int Proposal, int Next)> _sweepLinks = [];
+    private readonly List<int> _oversize = [];
+    private readonly List<int> _seen = [];
+    private readonly List<int> _found = [];
+    private readonly List<int> _restricted = [];
+    private readonly Dictionary<EntityId, int> _sweeping = [];
     private readonly SpatialResults _others = new(64);
+    private double _largestRadius;
+    private int _search;
     private readonly Lock _gate = new();
     private long _routeSerial;
 
@@ -30,7 +37,7 @@ public sealed partial class MovementService
     public Operation<PeriodicTick, CommitResult> Step => _step ??= Operation.Define<PeriodicTick, CommitResult>(
         "movement.step",
         AccessSet.Union(
-            AccessSet.Of([Access.Write(_bodies), Access.Write(Movers), .. _groups.Select(g => g.RootClaim)]),
+            AccessSet.Of([Access.Write(_bodies), Access.Write(Movers), Access.Read(Interactions), .. _groups.Select(g => g.RootClaim)]),
             _navigation.ReadAccess),
         Advance);
 
@@ -62,9 +69,15 @@ public sealed partial class MovementService
             _pool.TrimExcess();
             _query.TrimExcess();
             _routes.TrimExcess();
-            _sweeps.TrimExcess();
+            _path.TrimExcess();
             _sweepCells.TrimExcess();
             _sweepLinks.TrimExcess();
+            _oversize.TrimExcess();
+            _seen.TrimExcess();
+            _found.TrimExcess();
+            _restricted.TrimExcess();
+            _sweeping.TrimExcess();
+            _stale.TrimExcess();
             _moving.TrimExcess();
             _proposals.TrimExcess();
             _navigation.Reclaim();
@@ -96,7 +109,7 @@ public sealed partial class MovementService
         }
 
         // Proposals were evaluated against committed state and are published together or not at all.
-        return context.Atomic(this, static (scope, service) =>
+        var result = context.Atomic(this, static (scope, service) =>
         {
             var movers = scope.Write(service.Movers);
             var bodies = scope.Write(service._bodies);
@@ -112,15 +125,48 @@ public sealed partial class MovementService
 
             return Decision.Commit;
         });
+
+        if (result.IsCommitted)
+        {
+            lock (_gate)
+            {
+                // Where each route's actor is now meant to stand; anywhere else next time is a deviation.
+                foreach (ref readonly var p in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_proposals))
+                {
+                    if (p.Body is { } body)
+                    {
+                        Arrive(p.Actor, body.Position.X, body.Position.Z);
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Records a move movement itself made, in another context when a transition made it.</summary>
+    private void Arrive(EntityId actor, int x, int z, TerrainContextId context = default)
+    {
+        lock (_gate)
+        {
+            if (_routes.TryGetValue(actor, out var buffer))
+            {
+                (buffer.X, buffer.Z) = (x, z);
+                if (context != default)
+                {
+                    buffer.Context = context;
+                }
+            }
+        }
     }
 
     private void Propose(SimContext context)
     {
         _moving.Clear();
         _proposals.Clear();
-        _sweeps.Clear();
-        _sweepCells.Clear();
-        _sweepLinks.Clear();
+        _path.Clear();
+        _sweeping.Clear();
+        _largestRadius = LargestRadius(context);
         var movers = context.Read(Movers);
         foreach (var actor in movers)
         {
@@ -152,7 +198,7 @@ public sealed partial class MovementService
             Retire(actor);
         }
 
-        // Entity order: the earlier of two conflicting actors wins, whatever the storage order.
+        // Entity order decides every tie, whatever the storage order.
         _moving.Sort(static (a, b) => a.Index.CompareTo(b.Index));
         foreach (var actor in _moving)
         {
@@ -169,6 +215,8 @@ public sealed partial class MovementService
                 _proposals.Add(Propose(context, actor, in mover, seconds));
             }
         }
+
+        Resolve(context);
     }
 
     private Proposal Propose(SimContext context, EntityId actor, in Mover mover, double seconds)
@@ -176,7 +224,8 @@ public sealed partial class MovementService
         var policy = _policies[mover.Policy];
         var now = context.Now;
         if (!context.Read(_bodies).TryGet(actor, out var body) ||
-            !context.Read(_navigation.Members).TryGet(actor, out var member) || member.Role != NavigationRole.Actor)
+            !context.Read(_navigation.Members).TryGet(actor, out var member) || member.Role != NavigationRole.Actor ||
+            !context.Read(Interactions).TryGet(actor, out var interaction))
         {
             return Stop(actor, in mover, policy, MovementReason.InvalidStart, now);
         }
@@ -195,14 +244,23 @@ public sealed partial class MovementService
         var arrived = false;
         var entry = -1;
         var entryAtTo = false;
-        _path.Clear();
-        _path.Add((px, pz));
+        var remaining = seconds;
+        var pace = 0.0;
+        var first = _path.Count;
+
+        // Seconds are counted from the start of this actor's own span.
+        _path.Add(new PathPoint(px, pz, 0));
         if (mover.Intent == MovementIntent.Direction)
         {
-            var remaining = seconds;
             for (var i = 0; remaining > 1e-9 && i < 100_000; i++)
             {
                 var speed = SpeedAt(policy, terrain, x, z, mover.DirectionX, mover.DirectionZ, IntegrationStep);
+                if (i > 0 && speed != pace)
+                {
+                    _path.Add(new PathPoint(x, z, seconds - remaining));
+                }
+
+                pace = speed;
                 var step = Math.Min(IntegrationStep, speed * remaining);
                 x += mover.DirectionX * step;
                 z += mover.DirectionZ * step;
@@ -213,6 +271,7 @@ public sealed partial class MovementService
         {
             if (!Route(context, actor, policy, terrain, in mover, body.Position, out var route, out var reason))
             {
+                _path.RemoveRange(first, _path.Count - first);
                 return reason is MovementReason.Unreachable or MovementReason.InvalidGoal or MovementReason.NoDomain
                     ? Proposal.Of(actor, mover with
                     {
@@ -226,12 +285,12 @@ public sealed partial class MovementService
             var waypoint = same ? mover.Waypoint : 0;
             route.Drop(_navigation, leg);
             var legs = route.Corridor.Legs.Length;
-            var remaining = seconds;
             for (var i = 0; leg < legs && i < 100_000; i++)
             {
                 if (!Load(context, policy, route, leg))
                 {
                     Retire(actor);
+                    _path.RemoveRange(first, _path.Count - first);
                     return Stop(actor, in mover, policy, MovementReason.Unavailable, now);
                 }
 
@@ -255,6 +314,12 @@ public sealed partial class MovementService
                     (dx, dz) = (dx / distance, dz / distance);
                     var length = Math.Min(distance, IntegrationStep);
                     var speed = SpeedAt(policy, terrain, x, z, dx, dz, length);
+                    if (pace != 0 && speed != pace)
+                    {
+                        Mark(first, x, z, seconds - remaining);
+                    }
+
+                    pace = speed;
                     var step = Math.Min(length, speed * remaining);
                     remaining -= step / speed;
                     if (step < distance - 1e-9)
@@ -278,7 +343,7 @@ public sealed partial class MovementService
 
                 if (++waypoint < points.Length || leg + 1 < legs)
                 {
-                    _path.Add((x, z));
+                    Mark(first, x, z, seconds - remaining);
                 }
             }
 
@@ -288,6 +353,7 @@ public sealed partial class MovementService
 
         if (!(Math.Abs(x) < int.MaxValue && Math.Abs(z) < int.MaxValue))
         {
+            _path.RemoveRange(first, _path.Count - first);
             return Stop(actor, in mover, policy, MovementReason.Obstructed, now);
         }
 
@@ -297,9 +363,11 @@ public sealed partial class MovementService
             (rx, rz) = (mover.Goal.X, mover.Goal.Z);
         }
 
-        _path.Add((rx, rz));
-        if (!Free(context, actor, policy, terrain, in body))
+        Mark(first, rx, rz, seconds - Math.Max(0, remaining));
+        Straighten(context, policy, terrain, first);
+        if (!Structural(context, policy, terrain, first))
         {
+            _path.RemoveRange(first, _path.Count - first);
             return Stop(actor, in mover, policy, MovementReason.Obstructed, now);
         }
 
@@ -324,31 +392,88 @@ public sealed partial class MovementService
             };
         }
 
-        // Only an actor that leaves its place sweeps: one that stays is judged as any stationary actor.
-        var own = (Filter: policy.Source.CollisionCategories, Categories: CategoriesOf(in body));
-        if (Leaves(body.Position))
+        var moved = rx != body.Position.X || rz != body.Position.Z;
+        return new Proposal(actor, moved ? body with { Position = new WorldPosition(rx, body.Position.Y, rz) } : null, next)
         {
-            Claim(terrain, policy.Radius, own.Filter, own.Categories);
+            Prior = mover,
+            First = first,
+            Count = _path.Count - first,
+            Seconds = seconds,
+            Radius = interaction.Radius,
+            Collides = interaction.Collides,
+            PassiveRole = interaction.PassiveRole,
+            Categories = CategoriesOf(in body),
+            Context = terrain,
+            Retries = policy.Source.BlockedRetries,
+        };
+    }
+
+    /// <summary>Appends a point, or moves the last one's time on when it names the same place.</summary>
+    private void Mark(int first, double x, double z, double seconds)
+    {
+        var last = _path[^1];
+        if (_path.Count - first > 1 && last.X == x && last.Z == z && last.T == seconds)
+        {
+            return;
         }
 
-        var moved = rx != body.Position.X || rz != body.Position.Z;
-        return new Proposal(actor, moved ? body with { Position = new WorldPosition(rx, body.Position.Y, rz) } : null, next);
+        _path.Add(new PathPoint(x, z, seconds));
+    }
+
+    /// <summary>
+    /// Drops points within a centimetre of either end where the straight way past them is clear. Such a corner is
+    /// an artefact of whole centimetre poses: keeping it would walk the actor back before it goes on.
+    /// </summary>
+    private void Straighten(SimContext context, Compiled policy, TerrainContextId terrain, int first)
+    {
+        while (_path.Count - first > 2 && Near(_path[first + 1], _path[first]) &&
+               _navigation.IsClear(context, policy.Profile, terrain, _path[first].X, _path[first].Z, _path[first + 2].X, _path[first + 2].Z))
+        {
+            _path.RemoveAt(first + 1);
+        }
+
+        while (_path.Count - first > 2 && Near(_path[^2], _path[^1]) &&
+               _navigation.IsClear(context, policy.Profile, terrain, _path[^3].X, _path[^3].Z, _path[^1].X, _path[^1].Z))
+        {
+            _path.RemoveAt(_path.Count - 2);
+        }
+
+        static bool Near(in PathPoint a, in PathPoint b) => ((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)) <= 1;
+    }
+
+    /// <summary>Whether the whole path, corners included, keeps clear of walls.</summary>
+    private bool Structural(SimContext context, Compiled policy, TerrainContextId terrain, int first)
+    {
+        for (var i = first + 1; i < _path.Count; i++)
+        {
+            var (a, b) = (_path[i - 1], _path[i]);
+            if ((a.X != b.X || a.Z != b.Z || _path.Count - first == 2) &&
+                !_navigation.IsClear(context, policy.Profile, terrain, a.X, a.Z, b.X, b.Z))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>A step that was not taken: the pose stays, its time is spent, and no displacement builds up.</summary>
-    private static Proposal Stop(EntityId actor, in Mover mover, Compiled policy, MovementReason reason, SimulationInstant now)
+    private static Proposal Stop(EntityId actor, in Mover mover, Compiled policy, MovementReason reason, SimulationInstant now) =>
+        Proposal.Of(actor, Stopped(in mover, policy.Source.BlockedRetries, reason, now));
+
+    private static Mover Stopped(in Mover mover, int retries, MovementReason reason, SimulationInstant now)
     {
         var blocked = mover.Blocked + 1;
-        return Proposal.Of(actor, mover with
+        return mover with
         {
             Status = MovementStatus.Blocked,
             Reason = reason,
             Blocked = blocked,
-            Terminal = blocked > policy.Source.BlockedRetries,
+            Terminal = blocked > retries,
             FractionX = 0,
             FractionZ = 0,
             Since = now,
-        });
+        };
     }
 
     private double SpeedAt(Compiled policy, TerrainContextId context, double x, double z, double dx, double dz, double length)
@@ -373,10 +498,17 @@ public sealed partial class MovementService
         out MovementReason reason)
     {
         reason = MovementReason.None;
-        if (_routes.TryGetValue(actor, out route!) && route.Serial == mover.Route && route.Token == mover.Token &&
-            _navigation.Revalidate(context, policy.Profile, route.Corridor, mover.Leg))
+
+        // A route belongs to its request and to where its actor was left, not to any progress along it: one that
+        // was refused its very first step is as good as any other.
+        if (_routes.TryGetValue(actor, out route!) && route.Token == mover.Token && route.Request == mover.Request &&
+            route.X == position.X && route.Z == position.Z && route.Context == terrain)
         {
-            return true;
+            var leg = route.Serial == mover.Route ? mover.Leg : 0;
+            if (_navigation.Revalidate(context, policy.Profile, route.Corridor, leg))
+            {
+                return true;
+            }
         }
 
         if (route is null)
@@ -407,6 +539,7 @@ public sealed partial class MovementService
         }
 
         route.Start(++_routeSerial, mover.Token, mover.Request);
+        (route.X, route.Z, route.Context) = (position.X, position.Z, terrain);
         return true;
     }
 
@@ -424,102 +557,6 @@ public sealed partial class MovementService
         }
 
         return true;
-    }
-
-    /// <summary>Whether the whole path keeps clear of walls, committed actors and accepted sweeps.</summary>
-    private bool Free(SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain, in SpatialBody body)
-    {
-        var categories = CategoriesOf(in body);
-        for (var i = 1; i < _path.Count; i++)
-        {
-            var (ax, az) = _path[i - 1];
-            var (bx, bz) = _path[i];
-            if ((ax == bx && az == bz && _path.Count > 2) ||
-                (_navigation.IsClear(context, policy.Profile, terrain, ax, az, bx, bz) &&
-                 !Collides(context, actor, policy, terrain, ax, az, bx, bz) &&
-                 !Crosses(terrain, policy.Radius, policy.Source.CollisionCategories, categories, ax, az, bx, bz)))
-            {
-                continue;
-            }
-
-            return false;
-        }
-
-        return true;
-    }
-
-    private bool Occupied(SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain, int x, int z)
-    {
-        lock (_gate)
-        {
-            return Collides(context, actor, policy, terrain, x, z, x, z, starting: false);
-        }
-    }
-
-    /// <summary>
-    /// Every other actor of the context is taken where it was committed, whether or not it moves this step,
-    /// so that a refused mover never turns out to stand in a place already given away.
-    /// </summary>
-    private bool Collides(
-        SimContext context,
-        EntityId actor,
-        Compiled policy,
-        TerrainContextId terrain,
-        double ax,
-        double az,
-        double bx,
-        double bz,
-        bool starting = true)
-    {
-        var reach = policy.Radius + _largestRadius + 1;
-        var area = new SpatialArea(
-            Saturate(Math.Floor(Math.Min(ax, bx) - reach)), Saturate(Math.Floor(Math.Min(az, bz) - reach)),
-            Saturate(Math.Ceiling(Math.Max(ax, bx) + reach)), Saturate(Math.Ceiling(Math.Max(az, bz) + reach)));
-        context.Spatial(_bodies).Query(in area, _others, policy.Source.CollisionCategories);
-        var members = context.Read(_navigation.Members);
-        var bodies = context.Read(_bodies);
-        var movers = context.Read(Movers);
-        var bit = 1UL << (terrain.Value - 1);
-        var own = starting ? bodies.Get(actor).Position : default;
-        foreach (var other in _others.Items)
-        {
-            if (other == actor || !members.TryGet(other, out var member) || member.Role != NavigationRole.Actor || member.Contexts != bit)
-            {
-                continue;
-            }
-
-            var body = bodies.Get(other);
-            double distance, separation, initial;
-            var masked = false;
-            if (movers.TryGet(other, out var mover) && mover.Status != MovementStatus.Released)
-            {
-                double cx = body.Position.X, cz = body.Position.Z;
-                separation = policy.Radius + _policies[mover.Policy].Radius;
-                distance = Geometry2.PointSegment(cx, cz, ax, az, bx, bz);
-                initial = starting ? Geometry2.PointSegment(cx, cz, own.X, own.Z, own.X, own.Z) : double.MaxValue;
-            }
-            else
-            {
-                masked = true;
-                separation = policy.Radius;
-                distance = MaskDistance(in body, policy.CollisionRole, ax, az, bx, bz);
-                initial = starting ? MaskDistance(in body, policy.CollisionRole, own.X, own.Z, own.X, own.Z) : double.MaxValue;
-            }
-
-            // Actors that already overlap may only move apart.
-            if (distance < separation - 1e-6 && (initial >= separation || distance < initial - 1e-6))
-            {
-                return true;
-            }
-
-            // Inside a mask every distance is zero, so there the depth below its surface must not grow.
-            if (masked && initial <= 0 && distance <= 0 && Deepens(in body, policy.CollisionRole, own, ax, az, bx, bz))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>Distance from a segment to the occupied cells of a body's map, in the body's own frame.</summary>
@@ -558,18 +595,17 @@ public sealed partial class MovementService
     }
 
     /// <summary>
-    /// Whether a segment goes further below the surface of a body's map than <paramref name="own"/> lies. It is
-    /// sampled every centimetre and at its end; as committed positions are segment ends, depth never builds up.
+    /// Whether a segment goes further below the surface of a body's map than its own start lies. It is sampled
+    /// every centimetre and at its end; as each segment is held to its start, depth never builds up.
     /// </summary>
-    private bool Deepens(in SpatialBody body, int role, WorldPosition own, double ax, double az, double bx, double bz)
+    private bool Deepens(in SpatialBody body, int role, double ax, double az, double bx, double bz)
     {
         var state = _navigation.Catalog.Find(body.Definition, body.State)!;
         var mask = state.Geometry[role].Mask!;
         var turn = SpatialGeometry.Turn(state.BakedYaw - (double)body.Yaw.Degrees);
-        var (ox, oz) = SpatialGeometry.Rotate(turn, (double)own.X - body.Position.X, (double)own.Z - body.Position.Z);
         var (x0, z0) = SpatialGeometry.Rotate(turn, ax - body.Position.X, az - body.Position.Z);
         var (x1, z1) = SpatialGeometry.Rotate(turn, bx - body.Position.X, bz - body.Position.Z);
-        var limit = Depth(mask, ox, oz) + 1e-6;
+        var limit = Depth(mask, x0, z0) + 1e-6;
         var samples = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(((x1 - x0) * (x1 - x0)) + ((z1 - z0) * (z1 - z0)))));
         for (var i = 1; i <= samples; i++)
         {
@@ -629,80 +665,23 @@ public sealed partial class MovementService
 
     private static int Cell(double value) => (int)Math.Floor(value / SweepCell);
 
-    private bool Crosses(
-        TerrainContextId terrain, double radius, uint filter, uint categories, double ax, double az, double bx, double bz)
+    /// <summary>What one actor's step would do; <see cref="Body"/> is null when its pose stays.</summary>
+    private record struct Proposal(EntityId Actor, SpatialBody? Body, Mover Mover)
     {
-        if (_sweeps.Count == 0)
-        {
-            return false;
-        }
+        // Set only for a path that has to be resolved against others.
+        public Mover Prior;
+        public int First;
+        public int Count;
+        public double Seconds;
+        public int Radius;
+        public uint Collides;
+        public int PassiveRole;
+        public uint Categories;
+        public TerrainContextId Context;
+        public int Retries;
+        public bool Sweeps;
+        public bool Refused;
 
-        var reach = radius + _largestRadius;
-        for (var cz = Cell(Math.Min(az, bz) - reach); cz <= Cell(Math.Max(az, bz) + reach); cz++)
-        {
-            for (var cx = Cell(Math.Min(ax, bx) - reach); cx <= Cell(Math.Max(ax, bx) + reach); cx++)
-            {
-                if (!_sweepCells.TryGetValue(NavigationService.Key(cx, cz), out var link))
-                {
-                    continue;
-                }
-
-                for (; link >= 0; link = _sweepLinks[link].Next)
-                {
-                    var s = _sweeps[_sweepLinks[link].Sweep];
-                    // Either side's policy is enough: an accepted path is protected from those it ignores too.
-                    if (s.Context == terrain.Value && (Matches(filter, s.Categories) || Matches(s.Filter, categories)) &&
-                        Geometry2.SegmentSegment(ax, az, bx, bz, s.Ax, s.Az, s.Bx, s.Bz) < radius + s.Radius - 1e-6)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private bool Leaves(WorldPosition from)
-    {
-        foreach (var (x, z) in _path)
-        {
-            if (x != from.X || z != from.Z)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Records the accepted path, so that later actors cannot cross it.</summary>
-    private void Claim(TerrainContextId terrain, double radius, uint filter, uint categories)
-    {
-        for (var i = 1; i < _path.Count; i++)
-        {
-            var (ax, az) = _path[i - 1];
-            var (bx, bz) = _path[i];
-            var index = _sweeps.Count;
-            _sweeps.Add(new Sweep(terrain.Value, radius, filter, categories, ax, az, bx, bz));
-            for (var cz = Cell(Math.Min(az, bz)); cz <= Cell(Math.Max(az, bz)); cz++)
-            {
-                for (var cx = Cell(Math.Min(ax, bx)); cx <= Cell(Math.Max(ax, bx)); cx++)
-                {
-                    var key = NavigationService.Key(cx, cz);
-                    var head = _sweepCells.TryGetValue(key, out var first) ? first : -1;
-                    _sweepCells[key] = _sweepLinks.Count;
-                    _sweepLinks.Add((index, head));
-                }
-            }
-        }
-    }
-
-    private readonly record struct Sweep(
-        int Context, double Radius, uint Filter, uint Categories, double Ax, double Az, double Bx, double Bz);
-
-    private readonly record struct Proposal(EntityId Actor, SpatialBody? Body, Mover Mover)
-    {
         public static Proposal Of(EntityId actor, Mover mover) => new(actor, null, mover);
     }
 
@@ -720,6 +699,13 @@ public sealed partial class MovementService
         public long Token { get; private set; }
 
         public long Request { get; private set; }
+
+        /// <summary>Where the actor was planned from, or left by the last step published.</summary>
+        public int X { get; set; }
+
+        public int Z { get; set; }
+
+        public TerrainContextId Context { get; set; }
 
         /// <summary>The first leg not refined yet.</summary>
         public int End => _first + _loaded.Count;

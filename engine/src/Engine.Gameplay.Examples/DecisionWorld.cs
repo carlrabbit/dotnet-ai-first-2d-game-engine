@@ -176,8 +176,7 @@ public sealed partial class DecisionWorld
             Navigation,
             Clock,
             SimulationDuration.FromMilliseconds(100),
-            // Actors share destinations and do not block each other: crowding is not what this composition is about.
-            [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 200, CollisionCategories = 0 }],
+            [new MovementPolicy { Name = "walk", Profile = "walker", Speed = 200 }],
             [Group]);
         Reconsider = new CoalescedRequests(Clock, "decision.reconsider", SimulationDuration.FromMilliseconds(100));
 
@@ -277,6 +276,7 @@ public sealed partial class DecisionWorld
         Clock.Setup(context =>
         {
             context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
+            context.Write(Movement.Interactions).Add(id, Passing());
             context.Write(Zombies).Add(id, new Zombie(_zombies.Count));
             context.Write(Chasing).Add(id, new NavPoint(Navigation.Content.Context("ground"), -1_000, -1_000));
             return true;
@@ -323,12 +323,16 @@ public sealed partial class DecisionWorld
 
     public double HungerOf(EntityId actor) => Clock.Execute(Hunger.Read, new NeedQuery(actor)).Deprivation;
 
+    // Actors share destinations and do not block each other: crowding is not what this composition is about.
+    private ActorInteraction Passing() => Movement.Interaction(30, "movement", collides: 0);
+
     private EntityId Spawn(int x, int z, Decider decider, double hunger)
     {
         var id = Goods.SpawnPerson(x, z);
         Clock.Setup(context =>
         {
             context.Write(Navigation.Members).Add(id, Navigation.Actor(Navigation.Content.Context("ground")));
+            context.Write(Movement.Interactions).Add(id, Passing());
             context.Write(Deciders).Add(id, decider);
             context.Write(Hunger.Store).Add(id, new HungerState(Appetites.IdOf("steady"), hunger, 1, context.Now));
             Plans.Prepare(context, id, 8);
