@@ -1,6 +1,6 @@
 # M069-F1 — Navigation foundation
 
-**State:** Implemented, awaiting foundation review; parent remains draft.
+**State:** Implementing — foundation review correction C1 required; parent remains draft.
 **Type:** feature
 
 ## Implementation responsibility
@@ -64,3 +64,33 @@ Choices beyond the text above:
 Executed from `engine/`: `dotnet build -c Release Engine.slnx` (no warnings); `dotnet test -c Release --project tests/<name>/<name>.csproj` for all seven test projects; `dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation-foundation` (with and without `--retain 67108864`); `... -- --filter '*Navigation*' --job short`.
 
 Open for review: retention stays off by default, so retargeting among structures allocates; safe stopping can be permanent and depends on the step interval; fully blocked crowds cost about 0.5 to 0.7 ms more per 1000 movers; aligned resolution and transitions have no test under a composed outer rollback; Linux unverified.
+
+
+## Correction C1 — foundation review (2026-12-31)
+
+Reviewed delivery: `da22a9a77acfacdf0aac52ec51139286f0368b81` (PR #48). Outcome: corrections required. This is a defect/verification correction within the existing F1 contract, not a new scope amendment. Retain the original completion evidence above; do not open the remaining M069 scope.
+
+### C1-01 — time-aligned resolution (AC-18-F1, AC-14-F1): required repair
+
+`MovementResolution.cs:134–185`, `Conflicts`/`At`: the interval sweep merges the next segment ends but omits the start instant of a shorter-duration proposal (`_window - Seconds`). Clamping interpolation before that instant does not make the relative trajectory affine across the omitted breakpoint. Consequently the distance to the relative chord can miss a real collision while an actor is still stationary or just starting. This violates existing physical authority, not a throughput or fairness concern.
+
+Recommended seed (analytical, not executed): over a common 1 s window, A moves (100,100) -> (200,100); B stands at (160,100) until 0.6 s, then moves to (160,200) by 1 s. With radii 10 cm each, the true minimum separation is zero at 0.6 s, yet the endpoint relative chord (-60,0) -> (40,-100) stays about 42.4 cm from zero. The resolver must refuse at least the unsafe proposal and recheck restrictions; it need not select a particular winner. Adapt positions/timing to actual navigation fixtures and semantic request timestamps.
+
+Include both actors' actual start and end times and every intermediate velocity/waypoint breakpoint in the common-window interval sweep; stationary/refused and finished spans remain stationary. Evaluate each affine relative interval with the existing hard separation/non-deepening semantics, handling coincident breakpoints without skipping physical displacement or looping. Keep deterministic stop-whole and affected-pair recheck, conservative indexing and warmed reusable storage; no new local steering. Add a durable real movement/scheduler regression with staggered starts that fails the delivered resolver, plus a nearby safe case (or existing discriminating differently-timed crossing if it exercises the same new boundary). Check selected physical paths with an independent piecewise oracle, not simply endpoint distances or mirrored production logic.
+
+### C1-02 — quantized integration (AC-22, AC-14-F1): focused investigation, repair only if warranted
+
+`MovementStep.cs` `Propose` and `Straighten`: integration starts at integer pose plus residue, while the physical path starts at the integer pose; corner straightening can remove near-endpoint guidance points and retain surrounding times. The known sliver is repaired; no further concrete defect has been demonstrated. Inspect and exercise direction changes with nonzero residue, material-speed/waypoint changes within a tick and quantized short segments, including whether nonzero displacement can be represented at zero duration. Distinguish ordinary centimetre rounding from fictitious reverse motion, unsafe geometric shortcuts or accumulated extra motion. Preserve bounded residue, accepted semantic-time/material integration, no banked blocked displacement, structural and connection constraints, exact arrival and validation of the actual selected timed trajectory. Use a small focused real fixture or analytical/disposable check as appropriate; retain a durable regression if a material reproducible defect is found. If none, document why the current representation is sound for the established semantics and the evidence; avoid a speculative rewrite or new coordinate system.
+
+### C1-03 — composed rollback (AC-18-F1, AC-23, AC-14-F1): required verification, repair if warranted
+
+`MovementStep.cs` `Step` publication/`Arrive`, `Route`, `RouteBuffer.Drop`; `MovementOperations.cs` transition completion calls `Arrive` within its atomic scope. The delivered tests do not establish that derived route pose/context, held mesh demand and refined-leg cursor remain coherent after a successful nested operation followed by outer rejection. Pose mismatch may already recover correctly; do not assume a defect or introduce a transaction framework.
+
+Use real composed atomic rejection for transition completion and the movement batch where supported by actual simulation authority. Exercise a nontrivial routed actor, confirm rollback of authoritative pose/context, receipt ownership/status, cursor/residue and relevant progress, and then retry/advance successfully with correct route reuse or necessary rederivation. Check demand/lifetime and cache coherence including the case where a rolled-back cursor becomes earlier than the refined buffer's first leg (especially if pose does not change). If movement batch cannot be nested through supported authority, explain the actual boundary and verify the corresponding rejected-publication path there rather than adding an artificial production API. Repair proven stale-cache/demand or publication bugs within existing authority. No requirement to preserve a derived cache across failure if safe rebuild is necessary.
+
+### Focused re-verification and delivery
+
+- Carry forward AC-21 and AC-15-F1's accepted evidence and AC-23's accepted route-retention/attribution direction. Recheck affected portions only; completion of AC-18-F1, AC-22, AC-23 (rollback evidence), AC-14-F1 and DOC-01-F1 remains open.
+- Release build and actual navigation tests; affected consumer tests if their behavior/contract changes. Re-run representative existing warmed movement/resolution and blocked-route allocation checks, with established capacity, and comparable focused benchmark if hot-path code changes. Report bytes/GC and retained-demand observations; timing diagnostic only. No wholesale repetition of the baseline attribution campaign unless the correction invalidates it.
+- Reconcile operative navigation docs and completion note with actual corrections and limits (including passive/actor distinctions, rollback and quantization if changed). Record pre-fix failure/post-fix pass for C1-01, C1-02 investigation outcome, C1-03 rollback/retry evidence, exact commands and residual limitations in the existing ledger/completion note. Preserve unrelated work and accepted F1 scope.
+- Return for planner review; no merge, parent completion or R03/A/B execution.
