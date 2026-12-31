@@ -34,3 +34,6 @@ Update operative navigation and affected simulation/activity/decision contracts;
 
 ## Planning review
 Existing source confirms Mover is authoritative, MovementStep.Advance publishes body and mover together, Propose uses common committed state, research Published callback excludes staged commits and mutable dictionaries are not transactional. Existing BlockedRetries is tick-based and needs explicit migration. Main risks: transactional variable-length path state, estimate comparability after replan, F2 guidance seam and policy extension storage. Use the final parent handoff's checked ComponentStore/SequenceStore and estimate-rebase technical seeds; reconcile exact representation and actual F2 APIs after F2 dependency verification. F1 accepted; remaining parent delivery authorized.
+
+## Review corrections
+Implement the parent cross-package requirements for additive composition (shared speed adjustment and local-path guidance), local terminal reselection, actual ActivityMovement receipt/semantic-wait consumption and authored insufficient-progress response, and aggregate search preparation/clearance/expansion work accounting. Verify real integration and rollback. Commit a coherent buildable checkpoint before dependent work; no separate planner gate.
