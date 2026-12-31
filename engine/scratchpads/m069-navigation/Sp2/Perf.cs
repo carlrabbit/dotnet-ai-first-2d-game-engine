@@ -39,10 +39,12 @@ internal sealed class Crowd
         if (config != "F1")
         {
             Locomotion = new Locomotion();
-            var mix = new[] { Policy.A, Policy.B2All, Policy.C, Policy.L2, Policy.HB1L1 };
+            var mix = config == "mixed3"
+                ? [Policy.A, Policy.C, Sp3.Policies.P, Sp3.Policies.D, Sp3.Policies.W, Sp3.Policies.F, Policy.HCL2, Sp3.Policies.HP]
+                : new[] { Policy.A, Policy.B2All, Policy.C, Policy.L2, Policy.HB1L1 };
             for (var i = 0; i < count; i++)
             {
-                Locomotion.Assign(_ids[i], i, config == "mixed" ? mix[i % mix.Length] : Named(config));
+                Locomotion.Assign(_ids[i], i, config is "mixed" or "mixed3" ? mix[i % mix.Length] : Named(config));
             }
 
             _world.Movement.Locomotion = Locomotion;
@@ -51,7 +53,7 @@ internal sealed class Crowd
 
     public Locomotion? Locomotion { get; }
 
-    public static Policy Named(string name) => Policy.Main.First(p => p.Name == name);
+    public static Policy Named(string name) => Policy.Main.Concat(Sp3.Policies.Main).First(p => p.Name == name);
 
     public void Tick()
     {

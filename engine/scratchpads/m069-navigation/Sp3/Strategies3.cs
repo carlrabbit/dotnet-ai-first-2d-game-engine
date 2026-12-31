@@ -24,6 +24,10 @@ internal sealed partial class ActorState
     public int NextTurn;
     public double TraceX;
     public double TraceZ;
+
+    // The heading a decision chose; it becomes the trace heading only once that step is published.
+    public double NextTraceX;
+    public double NextTraceZ;
     public double EntryX;
     public double EntryZ;
     public double EntryRemaining;
@@ -417,6 +421,7 @@ internal sealed partial class Locomotion
 
             s.Turn = s.NextTurn != 0 ? s.NextTurn : left <= right ? 1 : -1;
             (s.TraceX, s.TraceZ) = s.Turn == 1 ? (lx, lz) : (rx, rz);
+            (s.NextTraceX, s.NextTraceZ) = (s.TraceX, s.TraceZ);
             (s.Tracing, s.Travelled, s.EntrySeconds, s.EntryRemaining) = (true, 0, now, remaining);
             (s.EntryX, s.EntryZ) = (view.X, view.Z);
             s.Anchored = false;
@@ -444,7 +449,7 @@ internal sealed partial class Locomotion
                 s.Work.Candidates++;
                 if (Open(in view, x, z, probe, 2))
                 {
-                    (s.TraceX, s.TraceZ, found) = (x, z, true);
+                    (s.NextTraceX, s.NextTraceZ, found) = (x, z, true);
                 }
             }
 
@@ -457,7 +462,7 @@ internal sealed partial class Locomotion
 
         s.Note = "tracing";
         var reach = Math.Max(probe, view.Speed * view.Seconds);
-        return LocomotionDecision.Toward(view.X + (s.TraceX * reach), view.Z + (s.TraceZ * reach));
+        return LocomotionDecision.Toward(view.X + (s.NextTraceX * reach), view.Z + (s.NextTraceZ * reach));
     }
 
     /// <summary>F: a compatible actor strictly ahead is trailed for a while, at a speed the room allows.</summary>

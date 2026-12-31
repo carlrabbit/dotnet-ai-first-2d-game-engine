@@ -253,6 +253,11 @@ internal sealed partial class Locomotion : ILocomotion
             return;
         }
 
+        if (s.Tracing)
+        {
+            (s.TraceX, s.TraceZ) = (s.NextTraceX, s.NextTraceZ);
+        }
+
         if (refused)
         {
             (s.Vx, s.Vz) = (0, 0);
