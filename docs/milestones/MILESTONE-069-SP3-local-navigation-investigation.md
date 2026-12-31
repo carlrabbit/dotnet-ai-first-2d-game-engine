@@ -1,6 +1,6 @@
 # M069-SP3 — Local navigation investigation, round 3
 
-**State:** Ready — exploratory implementation only.
+**State:** Exploratory investigation delivered, awaiting review.
 **Type:** scoped scratchpad research under draft M069.
 **Baseline:** SP2 delivery 9d5384686200d5a4de7e2f987602034c5d8b0290; accepted F1 db245dd57534d5a445924e9c1bcb998a1bce63db. Work on research/m069-local-navigation-sp3 only.
 
@@ -46,4 +46,4 @@ Ledger seeded separately. Each required candidate must have executable implement
 Checked: branch SP2 exact baseline, LocomotionView/strategies/study/measure/detours/source, predecessor ledger, guide v1.3.0 and project policy. Documented: Windows net10.0, SP2 Release 1002 tests, scratchpad and BDN executed, shared Games publication. Configured baseline executor GPT-5.6 Luna; SP2 actually run on Windows. Assumed only current host availability: preflight dotnet --info, git status, restore/build from engine/, verify GAMES_ROOT and existing artifact mount; if unavailable use already-authorized capable executor or report blocker; no provisioning or new dependency. Build dotnet build -c Release Engine.slnx; dotnet test -c Release --project tests/Engine.Navigation.Tests/Engine.Navigation.Tests.csproj; dotnet build -c Release scratchpads/m069-navigation/M069.Navigation.Scratchpad.csproj; reuse sp2-control/sp2-lifetime and add documented sp3-study/sp3-cost and bench filters using existing runner (see SP2-FINDINGS.md); record actual command/flags, targeted consumer checks when affected. Linux deferred, no release qualification. Critical review: bounded research on isolated branch, matched controls and held-out prevent flattering tuned fixtures, R09 qualified safety, mixed H and differing reciprocal assumptions, capped aggregate work not merely per-agent, real authority and semantic cadence, no claims of production seam lifecycle. Ready for this research only; parent M069 remains draft.
 
 ## Completion
-Pending. Record delivery and actual evidence; return for planner review before production decisions.
+Investigation delivered 2026-12-31, awaiting planner review. No production decision or parent acceptance. Results, limitations, commands and recommendations: `engine/scratchpads/m069-navigation/SP3-FINDINGS.md`; obligation evidence: `.execution/M069-SP3.md`.
