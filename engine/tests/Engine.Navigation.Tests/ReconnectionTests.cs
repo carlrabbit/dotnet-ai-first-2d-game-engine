@@ -92,6 +92,44 @@ public class ReconnectionTests
     }
 
     [Test]
+    public async Task A_distant_next_waypoint_costs_a_small_search_window_nothing_more()
+    {
+        // One open field, the actor touching a body on its way; only how far the straight leg goes on differs.
+        const int Far = 1_900_000;
+        var options = new MovementOptions { SearchCells = 8 };
+        async Task<(LocomotionStatistics Statistics, string Path, LocalSearchOutcome Outcome)> First(int goal)
+        {
+            var world = Scene(NavWorld.Square(2_000_000), options);
+            world.Actor(700, 500);
+            var actor = world.Actor(636, 500);
+            world.Go(actor, world.At(goal, 500), "searching");
+            for (var i = 0; i < 100 && world.Movement.LocomotionStatistics.Searches == 0; i++)
+            {
+                world.Run(0.1);
+            }
+
+            var (_, query) = world.Find(world.At(636, 500), world.At(goal, 500));
+            var first = query.Waypoints.ToArray()[0];
+            await Assert.That((first.X, first.Z)).IsEqualTo((goal, 500));
+            var maneuver = world.Mover(actor).Maneuver;
+            var path = string.Join(" ", Enumerable.Range(0, maneuver.Path.Count).Select(i => maneuver.Path[i]));
+            return (world.Movement.LocomotionStatistics, path, maneuver.Search);
+        }
+
+        var near = await First(1500);
+        var far = await First(Far);
+
+        await Assert.That(far.Statistics.Searches).IsEqualTo(1);
+        await Assert.That(far.Outcome).IsEqualTo(LocalSearchOutcome.Complete);
+        await Assert.That((far.Outcome, far.Path)).IsEqualTo((near.Outcome, near.Path));
+        await Assert.That(far.Statistics).IsEqualTo(near.Statistics);
+
+        // A few marks, spaced a body apart, across a window 4.8 m wide; the leg is 19 km.
+        await Assert.That(far.Statistics.Candidates).IsBetween(2, 20);
+        await Assert.That(far.Statistics.PeakStepWork).IsLessThanOrEqualTo(options.SearchWork);
+    }
+
+    [Test]
     public async Task A_suspended_searcher_holds_no_allowance_and_the_active_ones_are_served()
     {
         ActivityGroup group = null!;

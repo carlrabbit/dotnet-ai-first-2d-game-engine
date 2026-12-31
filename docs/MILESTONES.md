@@ -37,12 +37,12 @@ This document indexes planned and completed implementation milestones.
 
 | ID | Topic | State |
 |---|---|---|
-| M069 | [Actor coordination and dynamic navigation](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | C2 delivered and re-reviewed — focused R03 correction remains; [F1 Done](milestones/MILESTONE-069-F1-navigation-foundation.md) |
+| M069 | [Actor coordination and dynamic navigation](milestones/MILESTONE-069-game-authored-reservations-and-coordination.md) | C2 and residual R03 delivered, pending planner review; [F1 Done](milestones/MILESTONE-069-F1-navigation-foundation.md) |
 | M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Complete |
 | M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
 | M072 | [Dynamic navigation (superseded by M069)](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Superseded by M069 |
 
-M069: Combined actor coordination and navigation. F1 accepted at db245dd; SP1–SP3 research complete on isolated branches. F2–F6 production delivery and C2 corrections provide native destination/action regions, structural routing, selectable locomotion, independent collision and avoidance, qualified movement outcomes, optional typed claims, revision-scoped commitments and detached projections through existing state authority. C2 re-review leaves a narrow R03 correction for local guidance preparation bounded independently of global route length. See parent milestone and ledger for review/evidence; no milestone acceptance yet. Settlement is a validation fixture, M071 separate, M072 superseded. No mandatory predictive congestion intelligence or DES fidelity transitions.
+M069: Combined actor coordination and navigation. F1 accepted at db245dd; SP1–SP3 research complete on isolated branches. F2–F6 production delivery and C2 corrections provide native destination/action regions, structural routing, selectable locomotion, independent collision and avoidance, qualified movement outcomes, optional typed claims, revision-scoped commitments and detached projections through existing state authority. The residual R03 correction bounds local guidance preparation independently of global route length and awaits review. See parent milestone and ledger for review/evidence; no milestone acceptance yet. Settlement is a validation fixture, M071 separate, M072 superseded. No mandatory predictive congestion intelligence or DES fidelity transitions.
 
 M072 is superseded by M069. Its full navigation scope is retained in M069, with independent technical contracts and joint settlement validation. Collision-disabled M070 evidence does not qualify autonomous crowd movement.
 

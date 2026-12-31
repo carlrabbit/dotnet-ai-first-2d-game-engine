@@ -58,9 +58,9 @@ public record struct MovementProgress
 /// <summary>What a composed movement has spent deciding, since composition. Derived; not simulation state.</summary>
 public readonly record struct LocomotionStatistics(
     long Decisions, long Reconsiderations, long Searches, long Deferred, long Cells, long Bodies, long Clearances, long Expansions,
-    int PeakStepWork, long Queued, long Retraced)
+    int PeakStepWork, long Queued, long Retraced, long Candidates)
 {
-    public long Work => Cells + Bodies + Clearances + Expansions + Queued + Retraced;
+    public long Work => Cells + Bodies + Clearances + Expansions + Queued + Retraced + Candidates;
 }
 
 public readonly record struct MovementReport(MovementStatus Status, MovementReason Reason, MovementProgress Progress);
@@ -91,7 +91,7 @@ public sealed partial class MovementService
             {
                 return new(
                     _decisions, _reconsiderations, _searches, _deferrals, _grid.Cells, _grid.Bodies, _grid.Clearances, _grid.Expansions,
-                    _peakStepWork, _grid.Queued, _grid.Retraced);
+                    _peakStepWork, _grid.Queued, _grid.Retraced, _grid.Candidates);
             }
         }
     }
@@ -372,16 +372,31 @@ public sealed partial class MovementService
             // Places past it, spaced along the guidance and at its corners: the nearest few and the furthest few.
             var (near, far, furthest) = (0, 0, 0.0);
             var spacing = 2 * grid.Cell;
-            var mark = spacing;
             (ax, az, along) = (context.X, context.Z, 0);
             for (var i = 0; i < count && along <= 2 * grid.Reach; i++)
             {
                 var (bx, bz) = _guide[i];
                 double dx = bx - ax, dz = bz - az, length = Math.Sqrt((dx * dx) + (dz * dz));
-                while (true)
+
+                // Only the stretch in the window is stepped along, however long the segment is. The marks stay whole
+                // multiples of the spacing from the start of the guidance.
+                var end = along + length;
+                var within = grid.Clip(ax, az, dx, dz, out var from, out var to);
+                var mark = within ? Math.Max(1, Math.Ceiling((along + (from * length)) / spacing)) * spacing : 0;
+                while (within)
                 {
-                    var corner = mark >= along + length;
-                    var at = corner ? along + length : mark;
+                    var corner = mark >= end || mark > along + (to * length);
+                    if (corner && to < 1)
+                    {
+                        break;
+                    }
+
+                    if (!grid.TryPrepare())
+                    {
+                        return;
+                    }
+
+                    var at = corner ? end : mark;
                     var t = length > 1e-9 ? (at - along) / length : 1;
                     double x = ax + (dx * t), z = az + (dz * t);
                     if (at > blocked && grid.Inside(x, z))
@@ -440,6 +455,11 @@ public sealed partial class MovementService
                     var points = route.Leg(i);
                     for (var w = i == _leg ? _waypoint : 0; w < points.Length && count < Vertices; w++)
                     {
+                        if (!grid.TryPrepare())
+                        {
+                            return count;
+                        }
+
                         _guide[count++] = (points[w].X, points[w].Z);
                         if (points[w].Connection >= 0)
                         {
@@ -449,6 +469,11 @@ public sealed partial class MovementService
                 }
                 else
                 {
+                    if (!grid.TryPrepare())
+                    {
+                        return count;
+                    }
+
                     _guide[count++] = (legs[i].ToX, legs[i].ToZ);
                     if (legs[i].Connection >= 0)
                     {
@@ -485,6 +510,11 @@ public sealed partial class MovementService
                 {
                     for (var side = -1; side <= 1; side += 2)
                     {
+                        if (!grid.TryPrepare())
+                        {
+                            return;
+                        }
+
                         var at = preferred + (side * k * step);
                         if (at >= 0 && at <= width)
                         {
@@ -509,6 +539,11 @@ public sealed partial class MovementService
             var step = (2.0 * context.Radius) + 1;
             for (var i = 0; i < 8; i++)
             {
+                if (!grid.TryPrepare())
+                {
+                    return;
+                }
+
                 var (sin, cos) = Math.SinCos(i * Math.PI / 4);
                 double x = chosen.X + (cos * step), z = chosen.Z + (sin * step);
                 if (_goal.Contains(Math.Round(x), Math.Round(z)))
@@ -524,7 +559,7 @@ public sealed partial class MovementService
 /// A bounded A* over a temporary grid round one actor toward a small set of goals: points at which the guidance can
 /// be taken up again. It avoids structure and the observed bodies where they are now, on every edge it keeps.
 /// <para>
-/// One unit of work is one candidate or cell prepared, body inspected, clearance asked, queue entry taken, node
+/// One unit of work is one guidance vertex, sample or other candidate considered (kept or not), goal or cell prepared, body inspected, clearance asked, queue entry taken, node
 /// expanded or path node retraced. Each is paid for before it is done, and what retracing the path found so far
 /// would cost stays in reserve, so the limit is never passed.
 /// </para>
@@ -576,7 +611,9 @@ internal sealed class LocalGrid
 
     public long Retraced { get; private set; }
 
-    public long Work => Cells + Bodies + Clearances + Expansions + Queued + Retraced;
+    public long Candidates { get; private set; }
+
+    public long Work => Cells + Bodies + Clearances + Expansions + Queued + Retraced + Candidates;
 
     /// <summary>Half the side of the window in centimetres.</summary>
     public double Reach => _half * _cell;
@@ -605,6 +642,40 @@ internal sealed class LocalGrid
     }
 
     public bool Inside(double x, double z) => Math.Abs(x - _x) <= Reach && Math.Abs(z - _z) <= Reach;
+
+    /// <summary>
+    /// The part of a segment, as shares of its length, that may lie in the window (a centimetre wider, so that
+    /// <see cref="Inside"/> still decides); false when none does.
+    /// </summary>
+    public bool Clip(double x, double z, double dx, double dz, out double from, out double to)
+    {
+        (from, to) = (0, 1);
+        return Slab(x - _x, dx, Reach + 1, ref from, ref to) && Slab(z - _z, dz, Reach + 1, ref from, ref to);
+
+        static bool Slab(double at, double delta, double reach, ref double from, ref double to)
+        {
+            if (delta == 0)
+            {
+                return Math.Abs(at) <= reach;
+            }
+
+            double a = (-reach - at) / delta, b = (reach - at) / delta;
+            (from, to) = (Math.Max(from, Math.Min(a, b)), Math.Min(to, Math.Max(a, b)));
+            return from <= to;
+        }
+    }
+
+    /// <summary>Pays for considering one candidate, before it is computed; false ends the search.</summary>
+    public bool TryPrepare()
+    {
+        if (!Can(1))
+        {
+            return false;
+        }
+
+        Candidates++;
+        return true;
+    }
 
     /// <summary>Pays for work done while choosing goals; false, ending the search, when it is not affordable.</summary>
     public bool TryInspect(int bodies)
