@@ -146,12 +146,37 @@ public sealed partial class MovementService
                     if (p.Body is { } body)
                     {
                         Arrive(p.Actor, body.Position.X, body.Position.Z);
+                        if (Accepted is { } trace)
+                        {
+                            Trace(trace, context.Now, in p);
+                        }
                     }
                 }
             }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// For independent verification only: each committed path as physical resolution laid it out in time. Instants
+    /// are seconds of semantic time; the actor stands before the first and after the last. Null costs nothing.
+    /// </summary>
+    internal Action<AcceptedPath>? Accepted { get; set; }
+
+    internal readonly record struct AcceptedPath(EntityId Actor, (double At, double X, double Z)[] Points);
+
+    private void Trace(Action<AcceptedPath> trace, SimulationInstant now, in Proposal proposal)
+    {
+        var start = ((now - default(SimulationInstant)).Microseconds / 1e6) - proposal.Seconds;
+        var points = new (double, double, double)[proposal.Count];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var point = _path[proposal.First + i];
+            points[i] = (start + point.T, point.X, point.Z);
+        }
+
+        trace(new AcceptedPath(proposal.Actor, points));
     }
 
     /// <summary>Records a move movement itself made, in another context when a transition made it.</summary>
@@ -221,21 +246,18 @@ public sealed partial class MovementService
             }
 
             // Suspended time counts neither as waiting nor against progress.
-            if (changed > mover.Since)
-            {
-                var paused = changed - mover.Since;
-                mover = mover with
-                {
-                    BlockedSince = mover.BlockedSince + paused,
-                    Progress = mover.Progress with { Advanced = mover.Progress.Advanced + paused },
-                };
-            }
-
+            mover = Timed(in mover, Suspension(context, actor, mover.Owner));
             var from = mover.Since > changed ? mover.Since : changed;
             var seconds = (context.Now - from).Microseconds / 1e6;
             if (seconds > 0)
             {
                 _proposals.Add(Propose(context, actor, in mover, seconds));
+            }
+
+            // An allowance granted and not asked for is another's again.
+            if (_granted.Remove(actor))
+            {
+                _reserved -= _options.SearchWork;
             }
         }
 
@@ -354,6 +376,22 @@ public sealed partial class MovementService
                 memory = new Maneuver { DeferredSince = memory.DeferredSince, Data = memory.Data };
             }
 
+            // A local path walked to its goal: the guidance goes on from there, not from where it was left.
+            if (memory.Reconnect && Reached(in memory, x, z))
+            {
+                var at = _navigation.Locate(context, policy.Profile, route.Corridor, leg, terrain, x, z);
+                if (at >= 0)
+                {
+                    route.Corridor.List[at] = route.Corridor.Legs[at] with { FromX = x, FromZ = z };
+                    route.Rewind(_navigation, at);
+                    (leg, waypoint) = (at, 0);
+                }
+
+                memory.Reconnect = false;
+                memory.Path = default;
+                memory.PathAt = 0;
+            }
+
             // Off the straight guidance, it is taken up again from where the actor really is.
             if (memory.Deviated && !Rejoin(context, policy, terrain, route, ref leg, ref waypoint, x, z))
             {
@@ -384,7 +422,7 @@ public sealed partial class MovementService
                 {
                     steering = Decide(
                         context, actor, policy, terrain, in body, interaction, in mover, strategy, ref memory,
-                        guide[waypoint].X, guide[waypoint].Z, seconds, now, route, leg, waypoint);
+                        guide[waypoint].X, guide[waypoint].Z, seconds, now, route, goal, leg, waypoint);
                     remaining = seconds * Math.Clamp(steering.SpeedScale, 0, 1);
                     if (steering.Mode == SteeringMode.To)
                     {
@@ -803,7 +841,7 @@ public sealed partial class MovementService
         SimContext context, EntityId actor, Compiled policy, TerrainContextId terrain, in SpatialBody body,
         ActorInteraction interaction, in Mover mover, Locomotion strategy, ref Maneuver memory,
         double targetX, double targetZ, double seconds, SimulationInstant now,
-        RouteBuffer? route = null, int leg = 0, int waypoint = 0)
+        RouteBuffer? route = null, ResolvedDestination goal = default, int leg = 0, int waypoint = 0)
     {
         Observe(context, actor, in body, interaction, terrain, strategy.ObservationRadius);
         if (route is not null)
@@ -812,7 +850,7 @@ public sealed partial class MovementService
         }
 
         var geometry = _local ??= new Geometry(this);
-        geometry.Set(policy.Profile, terrain);
+        geometry.Set(policy.Profile, terrain, route, in goal, leg, waypoint);
         double x = body.Position.X, z = body.Position.Z;
         var fresh = mover.MovedAt >= now - (Schedule.Interval + Schedule.Interval);
         var view = new LocomotionContext(context, geometry, ref memory)
@@ -834,11 +872,29 @@ public sealed partial class MovementService
         };
         _decisions++;
         var steering = strategy.Steer(ref view);
+        if (_granted.Remove(actor))
+        {
+            // It had its turn and did not search: it waits for none.
+            _reserved -= _options.SearchWork;
+            memory.DeferredSince = default;
+        }
 
         // Whatever a strategy says is bounded here; a heading that is no number stands.
         return double.IsFinite(steering.X) && double.IsFinite(steering.Z) && double.IsFinite(steering.SpeedScale)
             ? steering
             : Steering.Wait;
+    }
+
+    /// <summary>Whether a local path is walked to its end, or has been consumed.</summary>
+    private static bool Reached(in Maneuver memory, double x, double z)
+    {
+        if (memory.Path.Count == 0)
+        {
+            return true;
+        }
+
+        var (gx, gz) = memory.Path[memory.Path.Count - 1];
+        return Distance(x, z, gx, gz) <= 2;
     }
 
     /// <summary>A straight stretch at a point, no further than it, in the material's speed.</summary>

@@ -343,6 +343,8 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
         return id;
     }
 
+    private bool _removing;
+
     public bool DestroyEntity(EntityId id)
     {
         RequireExclusive("destroy an entity");
@@ -359,6 +361,30 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
                 return Decision.Commit;
             });
             return true;
+        }
+
+        if (_removing)
+        {
+            throw Fail("entity.reentrant", $"'{Origin}' destroys an entity while another is being removed.");
+        }
+
+        _removing = true;
+        try
+        {
+            foreach (var removal in World.Removals)
+            {
+                removal(new SimContext(this), id);
+            }
+        }
+        catch
+        {
+            // A half ended association must not commit, whatever the caller does with the exception.
+            _poisoned = true;
+            throw;
+        }
+        finally
+        {
+            _removing = false;
         }
 
         foreach (var store in World.EntityStores)

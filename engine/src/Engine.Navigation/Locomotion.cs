@@ -99,6 +99,9 @@ public record struct Maneuver
 
     public LocalSearchOutcome Search { get; set; }
 
+    /// <summary>The path ends where the guidance is taken up anew: a search's goal.</summary>
+    internal bool Reconnect { get; set; }
+
     /// <summary>The actor has left the straight guidance, which is then checked before it is followed again.</summary>
     internal bool Deviated { get; set; }
 
@@ -112,10 +115,13 @@ public enum LocalSearchOutcome : byte
 {
     None,
 
-    /// <summary>A path to a guidance goal.</summary>
+    /// <summary>The whole way to a place where the guidance can be taken up again is kept.</summary>
     Complete,
 
-    /// <summary>A path part of the way, ending nearer than it began.</summary>
+    /// <summary>
+    /// A way whose kept end is nearer than where it began, but is no such place: cut off by the window, the kept
+    /// corners or the work limit.
+    /// </summary>
     Partial,
 
     /// <summary>No allowance was left in this step; asked again later.</summary>
@@ -315,7 +321,8 @@ public static class Mechanisms
 
     /// <summary>
     /// Walks the current detour on; false when none is left or its next stretch is no longer free. A refused step also
-    /// drops it, unless it was <paramref name="found"/> just now, in answer to that refusal.
+    /// drops it, unless it was <paramref name="found"/> just now, in answer to that refusal. Every observed body is
+    /// looked for on the stretch about to be walked, as the search that found the path looked for them.
     /// </summary>
     public static bool ContinuePath(in LocomotionContext context, out Steering steering, bool found = false)
     {
@@ -333,8 +340,10 @@ public static class Mechanisms
             }
 
             var probe = Math.Min(distance, Math.Max(2 * context.Radius, context.Speed * context.Seconds));
-            if ((context.Obstructed && !found) || context.Free(dx / distance, dz / distance, probe, 0) < probe - 1)
+            if ((context.Obstructed && !found) || context.Free(dx / distance, dz / distance, probe, 0) < probe - 1 ||
+                Crowded(in context, context.X + (dx * probe / distance), context.Z + (dz * probe / distance)))
             {
+                memory.Reconnect = false;
                 break;
             }
 
@@ -344,6 +353,23 @@ public static class Mechanisms
 
         memory.Path = default;
         memory.PathAt = 0;
+        return false;
+    }
+
+    // A centimetre of slack: poses are whole, and a kept path may touch.
+    private static bool Crowded(in LocomotionContext context, double toX, double toZ)
+    {
+        foreach (ref readonly var o in context.Observations)
+        {
+            double separation = context.Radius + o.Radius - 1;
+            var closest = Geometry2.PointSegment(o.X, o.Z, context.X, context.Z, toX, toZ);
+            if (closest < separation &&
+                closest < Math.Sqrt(((o.X - context.X) * (o.X - context.X)) + ((o.Z - context.Z) * (o.Z - context.Z))) - 1)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 }

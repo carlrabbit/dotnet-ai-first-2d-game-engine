@@ -159,7 +159,8 @@ public sealed partial class MovementService
                     : mover with { Locomotion = locomotion, Maneuver = new Maneuver { Deviated = mover.Maneuver.Deviated } }));
         Report = Operation.Define<MovementReceipt, MovementReport>("movement.report", read, (context, receipt) =>
             context.Read(Movers).TryGet(receipt.Actor, out var mover) && Names(receipt, in mover)
-                ? new MovementReport(mover.Status, mover.Reason, mover.Progress)
+                ? new MovementReport(
+                    mover.Status, mover.Reason, Timed(in mover, Suspension(context, receipt.Actor, mover.Owner)).Progress)
                 : new MovementReport(MovementStatus.Superseded, MovementReason.None, default));
         CompleteTransition = Operation.Define<TransitionCompletion, CommitResult>("movement.complete-transition", transition, Complete);
         var feasibility = AccessSet.Union(
@@ -232,7 +233,8 @@ public sealed partial class MovementService
             return Decision.Reject(MovementRejection.Stale);
         }
 
-        context.Write(Movers).Set(receipt.Actor, change(state, mover, context.Now));
+        var timed = Timed(in mover, Suspension(context, receipt.Actor, mover.Owner));
+        context.Write(Movers).Set(receipt.Actor, change(state, timed, context.Now));
         return Decision.Commit;
     }
 
@@ -271,6 +273,7 @@ public sealed partial class MovementService
             Status = MovementStatus.Idle,
             Connection = -1,
             Since = context.Now,
+            Paused = Suspension(context, actor, in owner),
         };
         if (had)
         {

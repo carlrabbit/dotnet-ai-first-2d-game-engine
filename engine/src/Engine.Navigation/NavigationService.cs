@@ -208,6 +208,11 @@ public sealed partial class NavigationService
             try
             {
                 var status = Resolve(context, in goal, out var resolved);
+                if (status == RouteStatus.Success && !Owns(start.Context))
+                {
+                    status = RouteStatus.InvalidStart;
+                }
+
                 return status == RouteStatus.Success
                     ? Plan(context, _profiles[profile], start, in resolved, query, corridor, out _)
                     : status;

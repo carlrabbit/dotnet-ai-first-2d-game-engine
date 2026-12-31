@@ -183,6 +183,12 @@ public readonly record struct Mover
 
     /// <summary>Up to where semantic time has been accounted for.</summary>
     public SimulationInstant Since { get; init; }
+
+    /// <summary>
+    /// How much suspended time of the owner's run has been taken out of <see cref="BlockedSince"/> and
+    /// <see cref="MovementProgress.Advanced"/>.
+    /// </summary>
+    public SimulationDuration Paused { get; init; }
 }
 
 /// <param name="Connection">The awaited connection, or -1.</param>

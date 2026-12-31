@@ -1,4 +1,6 @@
 using Engine.Gameplay.Coordination;
+using Engine.Gameplay.Projections;
+using Engine.Search;
 using Engine.Simulation;
 
 namespace Engine.Gameplay.Tests;
@@ -58,6 +60,13 @@ public class ClaimTests
         public CommitResult Do(Func<SimContext, string?> body) => Clock.Execute(_do, body);
 
         public void Destroy(EntityId id) => Clock.Setup(context => context.DestroyEntity(id));
+
+        public CommitResult DestroyThenReject(EntityId id) => Clock.Execute(
+            Composed.Atomic<EntityId>("test.destroy-rejected", AccessSet.Exclusive, static (context, id) =>
+            {
+                context.DestroyEntity(id);
+                return Decision.Reject("test.no");
+            }), id);
 
         public void Stock(EntityId id, long amount) => Do(context =>
         {
@@ -159,6 +168,47 @@ public class ClaimTests
     }
 
     [Test]
+    [Arguments(long.MaxValue, long.MaxValue - 4, 0L)]
+    [Arguments(long.MaxValue, long.MaxValue - 4, 4L)]
+    [Arguments(10L, long.MaxValue - 4, 4L)]
+    [Arguments(10L, 4L, 4L)]
+    [Arguments(6L, 4L, 4L)]
+    [Arguments(5L, 2L, 4L)]
+    [Arguments(0L, 0L, 4L)]
+    [Arguments(10L, 10L, 0L)]
+    public async Task The_detached_judgement_is_the_live_one_for_the_same_facts(long amount, long others, long held)
+    {
+        var lab = new Lab();
+        var (pool, a, b) = (lab.Entity(long.MaxValue), lab.Entity(), lab.Entity());
+        var scope = new ClaimScope(a, Plan);
+        if (others > 0)
+        {
+            lab.Take(b, pool, others);
+        }
+
+        if (held > 0)
+        {
+            await Assert.That(lab.Take(a, pool, held).Reason).IsNull();
+        }
+
+        lab.Stock(pool, amount);
+        var baseline = new ClaimBaseline<EntityId>(1);
+        baseline.TryKnow(pool, PoolAvailability.Known(amount), others, replaceable: held);
+        var deltas = new BranchSlices<ClaimDelta>(1, 1);
+        deltas.Initialize(0);
+        await Assert.That(baseline.TryFree(deltas, 0, pool, out var free)).IsTrue();
+
+        foreach (var total in (long[])[0, 1, 3, held, held + 1, free, free == long.MaxValue ? free : free + 1])
+        {
+            deltas.Initialize(0);
+            var projected = baseline.TryReplace(deltas, 0, [new(pool, total)]) is null;
+            var live = lab.Do(c => lab.Things.Replace(c, scope, [new(pool, total)]) ?? "test.undo").Reason;
+            await Assert.That(projected).IsEqualTo(live == "test.undo" || total == 0);
+            await Assert.That(projected).IsEqualTo(total <= free);
+        }
+    }
+
+    [Test]
     public async Task Transfer_and_renewal_give_a_new_identity_without_admitting_again()
     {
         var lab = new Lab();
@@ -213,12 +263,68 @@ public class ClaimTests
         lab.Run(5);
         await Assert.That(lab.Held(next, pool)).IsEqualTo(5);
 
-        // A raw destruction of the pool hides its claims; the actor's next change drops them.
+        // A raw destruction of the pool takes its claims with it, whatever the holder does.
         lab.Take(next, other, 1);
         lab.Destroy(pool);
         await Assert.That(lab.Held(next, pool)).IsEqualTo(0);
-        lab.Take(next, other, 1, Work);
-        await Assert.That(lab.Ask(c => c.Read(lab.Things.Claims).Count(next))).IsEqualTo(2);
+        await Assert.That(lab.Ask(c => c.Read(lab.Things.Claims).Count(next))).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Destroying_a_pool_removes_every_record_of_it_while_its_holders_stay_idle()
+    {
+        var lab = new Lab();
+        var (doomed, kept, a, b) = (lab.Entity(10), lab.Entity(10), lab.Entity(), lab.Entity());
+        lab.Take(a, doomed, 2, until: lab.In(100_000));
+        lab.Take(a, doomed, 3, Work, lab.In(200_000));
+        lab.Take(a, kept, 1, until: lab.In(100_000));
+        lab.Take(b, doomed, 4);
+        lab.Take(b, kept, 4, Work);
+        lab.Do(c => lab.Shelves.TryAcquire(c, new(a, Plan), new(new(kept, 1), 1, lab.In(100_000)), out _));
+
+        (long Claims, long Pairs, long Expiries) Records() => (
+            lab.Ask(c => c.Read(lab.Things.Claims).Count(a) + c.Read(lab.Things.Claims).Count(b)),
+            lab.Ask(c => c.Read(lab.Things.Members).Count),
+            lab.Ask(c => c.Read(lab.Things.Expiries).Count));
+        await Assert.That(Records()).IsEqualTo((5, 4, 3));
+
+        // A destruction that does not commit releases nothing.
+        var rolledBack = lab.DestroyThenReject(doomed);
+        await Assert.That(rolledBack.Reason).IsEqualTo("test.no");
+        await Assert.That(Records()).IsEqualTo((5, 4, 3));
+        await Assert.That((lab.Held(a, doomed), lab.Claimed(doomed))).IsEqualTo((5, 9));
+
+        lab.Destroy(doomed);
+        await Assert.That(Records()).IsEqualTo((2, 2, 1));
+        await Assert.That((lab.Held(a, kept), lab.Held(b, kept))).IsEqualTo((1, 4));
+        var reused = lab.Entity(10);
+        await Assert.That(reused.Index).IsEqualTo(doomed.Index);
+        await Assert.That((lab.Claimed(reused), lab.Held(a, reused))).IsEqualTo((0, 0));
+
+        // The holder's own end takes its scheduled ends with it, also those on composite pools.
+        lab.Destroy(a);
+        await Assert.That(lab.Ask(c => c.Read(lab.Things.Expiries).Count + c.Read(lab.Shelves.Expiries).Count)).IsEqualTo(0);
+        await Assert.That(lab.Claimed(kept)).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task Pools_created_and_destroyed_under_one_idle_holder_leave_no_history()
+    {
+        var lab = new Lab();
+        var holder = lab.Entity();
+        for (var i = 0; i < 500; i++)
+        {
+            var pool = lab.Entity(3);
+            lab.Take(holder, pool, 3, until: lab.In(1_000_000));
+            lab.Destroy(pool);
+        }
+
+        await Assert.That(lab.Ask(c => c.Read(lab.Things.Claims).Count(holder))).IsEqualTo(0);
+        await Assert.That(lab.Ask(c => c.Read(lab.Things.Members).Count)).IsEqualTo(0);
+        await Assert.That(lab.Ask(c => c.Read(lab.Things.Expiries).Count)).IsEqualTo(0);
+        await Assert.That(lab.Clock.Setup(c => c.Read(lab.Things.Expiries).Count)).IsEqualTo(0);
+        await Assert.That(lab.Clock.Storage(lab.Things.Expiries).Capacity).IsLessThanOrEqualTo(16);
+        await Assert.That(lab.Ask(c => c.Read(lab.Things.Members).Storage.Slots)).IsLessThanOrEqualTo(2);
     }
 
     [Test]

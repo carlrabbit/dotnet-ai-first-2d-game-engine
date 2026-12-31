@@ -1,4 +1,6 @@
+using Engine.Gameplay.Coordination;
 using Engine.Gameplay.Examples;
+using Engine.Search;
 
 namespace Engine.Planning.Tests;
 
@@ -95,6 +97,63 @@ public class DecisionSettlementTests
         await Assert.That(world.Counters.Meals).IsEqualTo(2);
         await Assert.That(settlement.Claimed()).IsEqualTo(0);
         await Assert.That(settlement.Unaccounted()).IsEquivalentTo(new long[4]);
+    }
+
+    [Test]
+    public async Task A_reconsidering_plan_is_judged_as_the_replacement_of_what_it_already_holds()
+    {
+        static RecipeText Gruel(int grain, int milliseconds) =>
+            new($"gruel{grain}", DecisionContent.Meal, 1, DecisionContent.Grain, grain, Milliseconds: milliseconds);
+        var world = new DecisionWorld(new()
+        {
+            Claims = true,
+            Triggers = false,
+            MoreRecipes = [Gruel(3, 2000), Gruel(4, 1000), Gruel(5, 500)],
+        });
+        var settlement = world.SpawnSettlement();
+        var (store, kitchen) = (world.SpawnPlace(3000, 3000), world.SpawnPlace(600, 600, kitchen: true));
+        var actor = world.SpawnClone(600, 3000, settlement, kitchen, hunger: 40);
+        var other = world.SpawnSurvivor(1200, 1200, hunger: 0);
+        world.Put(store, "grain", 8);
+        world.Report(settlement, store, "grain", 4);
+        world.Ask(actor);
+        world.Run(0.3);
+        var subject = new PlaceGood(store, world.Goods.Catalog.Ids.ToList().IndexOf(world.Good("grain")));
+        long Held() => world.Clock.Setup(c => world.Stocked!.Held(c, actor, subject));
+        long Taken((DecisionGoal Goal, SearchResult<long> Result, DecisionAction[] Actions) found) =>
+            found.Actions.Where(a => a.Kind == DecisionActionKind.Take).Sum(a => (long)a.Amount);
+        await Assert.That((world.Plan(actor).Status, Held())).IsEqualTo((PlanStatus.Active, 4L));
+
+        // A later report supersedes an earlier one only at a later instant.
+        void Believe(long grain)
+        {
+            world.Run(0.1);
+            world.Report(settlement, store, "grain", grain);
+        }
+
+        // With nobody else's claims the larger amount is chosen: only admission can keep it out below.
+        Believe(6);
+        await Assert.That(Taken(world.Consider(actor))).IsEqualTo(5);
+
+        // Another actor, and another purpose of this one, hold one each.
+        var mine = new ClaimScope(actor, new ClaimOwner(9, 1));
+        world.Clock.Setup(c =>
+        {
+            world.Stocked!.TryAcquire(c, new(other, new(9, 2)), new(subject, 1), out _);
+            return world.Stocked.TryAcquire(c, mine, new(subject, 1), out _);
+        });
+        var before = (world.Claimed(store, "grain"), Held(), world.Plan(actor));
+
+        // Believed supply four, two of it others': the four held stay holdable, or three of them.
+        Believe(4);
+        await Assert.That(Taken(world.Consider(actor))).IsEqualTo(4);
+        Believe(3);
+        await Assert.That(Taken(world.Consider(actor))).IsEqualTo(3);
+
+        // Six believed, four of them this plan's to replace: five would be growth into others' share.
+        Believe(6);
+        await Assert.That(Taken(world.Consider(actor))).IsEqualTo(4);
+        await Assert.That((world.Claimed(store, "grain"), Held(), world.Plan(actor))).IsEqualTo(before);
     }
 
     [Test]

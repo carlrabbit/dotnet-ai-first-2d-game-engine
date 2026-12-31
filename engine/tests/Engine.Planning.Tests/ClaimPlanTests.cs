@@ -265,6 +265,57 @@ public class ClaimPlanTests
     }
 
     [Test]
+    [Arguments(long.MaxValue, long.MaxValue, 0L, 0L)]
+    [Arguments(long.MaxValue, long.MaxValue, long.MaxValue, 0L)]
+    [Arguments(10L, long.MaxValue, long.MaxValue, 0L)]
+    [Arguments(long.MaxValue, 0L, long.MaxValue, 0L)]
+    [Arguments(long.MaxValue, 1L, 0L, long.MaxValue - 1)]
+    [Arguments(10L, 4L, 6L, 0L)]
+    [Arguments(10L, 4L, 2L, 4L)]
+    [Arguments(10L, 12L, 0L, 0L)]
+    [Arguments(0L, 0L, 0L, 0L)]
+    [Arguments(-5L, long.MaxValue, 0L, 0L)]
+    public async Task Free_quantity_never_wraps_and_never_goes_below_nothing(long amount, long others, long held, long free)
+    {
+        var pool = new SimulationWorld().Setup(static context => context.CreateEntity());
+        var baseline = new ClaimBaseline<EntityId>(1);
+        await Assert.That(baseline.TryKnow(pool, PoolAvailability.Known(amount), others, held)).IsTrue();
+        var deltas = new BranchSlices<ClaimDelta>(2, 1);
+        deltas.Initialize(0);
+
+        await Assert.That(baseline.TryFree(deltas, 0, pool, out var found)).IsTrue();
+        await Assert.That(found).IsEqualTo(free);
+        deltas.Copy(0, 1);
+        if (free > 0)
+        {
+            await Assert.That(baseline.TryAdd(deltas, 1, pool, free)).IsNull();
+        }
+
+        await Assert.That(baseline.TryAdd(deltas, 1, pool, 1)).IsNotNull();
+        await Assert.That(baseline.TryFree(deltas, 1, pool, out var left)).IsTrue();
+        await Assert.That(left).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Exclusive_unknown_and_unmentioned_pools_report_no_free_quantity_they_do_not_have()
+    {
+        var world = new SimulationWorld();
+        var (open, taken, unknown, mine) = world.Setup(static context =>
+            (context.CreateEntity(), context.CreateEntity(), context.CreateEntity(), context.CreateEntity()));
+        var baseline = new ClaimBaseline<EntityId>(4, exclusive: true);
+        baseline.TryKnow(open, PoolAvailability.Known(long.MaxValue), 0);
+        baseline.TryKnow(taken, PoolAvailability.Known(long.MaxValue), long.MaxValue);
+        baseline.TryKnow(unknown, PoolAvailability.Unknown, 0);
+        baseline.TryKnow(mine, PoolAvailability.Known(0), 0, replaceable: 1);
+        var deltas = new BranchSlices<ClaimDelta>(1, 4);
+        deltas.Initialize(0);
+
+        long? Free(EntityId pool) => baseline.TryFree(deltas, 0, pool, out var free) ? free : null;
+        await Assert.That((Free(open), Free(taken), Free(mine), Free(default))).IsEqualTo((1L, 0L, 1L, (long?)null));
+        await Assert.That(Free(unknown) ?? 0).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task A_branch_judges_replacements_as_live_admission_does()
     {
         var (near, far, hidden) = (Pool(1), Pool(2), Pool(3));

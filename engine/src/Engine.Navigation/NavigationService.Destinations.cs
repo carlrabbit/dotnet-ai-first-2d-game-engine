@@ -31,7 +31,7 @@ public sealed partial class NavigationService
     public bool IsValid(in NavDestination destination)
     {
         static bool In(int v) => v is >= -NavDestination.Limit and <= NavDestination.Limit;
-        if (destination.Context == default ? destination.Target == default : destination.Context.Value > Content.Contexts.Count)
+        if (destination.Context == default ? destination.Target == default : !Owns(destination.Context))
         {
             return false;
         }
@@ -47,6 +47,10 @@ public sealed partial class NavigationService
             _ => false,
         };
     }
+
+    // The ordinal alone does not say which content issued a context.
+    private bool Owns(TerrainContextId context) =>
+        context.Value > 0 && context.Value <= Content.Contexts.Count && Content.Context(Content.Contexts[context.Value - 1]) == context;
 
     /// <summary>
     /// Places a destination in the world from what the context sees. <see cref="RouteStatus.InvalidGoal"/> for a

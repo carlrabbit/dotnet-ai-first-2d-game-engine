@@ -199,6 +199,31 @@ public sealed class ClaimDomain<TPool>
             return Decision.Commit;
         });
         coordinator.Handle(_expiries, expire);
+        world.BeforeEntityRemoval(Removing);
+    }
+
+    // Destruction ends what it was promised from and what it promised: no claim outlives either.
+    private void Removing(SimContext context, EntityId id)
+    {
+        if (typeof(TPool) == typeof(EntityId))
+        {
+            var pool = Unsafe.As<EntityId, TPool>(ref id);
+            var holders = context.Read(Members).To(pool).GetEnumerator();
+            if (holders.MoveNext())
+            {
+                Remove(context, pool);
+            }
+        }
+
+        // The sequence and memberships of an actor go with it; its scheduled ends would otherwise wait until due.
+        var claims = context.Read(Claims);
+        for (var i = 0; claims.Has(id) && claims.TryGet(id, i, out var claim); i++)
+        {
+            if (!claim.Expiry.IsNone)
+            {
+                context.Write(_expiries).Cancel(claim.Expiry);
+            }
+        }
     }
 
     public string Name { get; }
@@ -209,6 +234,8 @@ public sealed class ClaimDomain<TPool>
     public int Id { get; }
 
     public SequenceStore<Claim<TPool>> Claims { get; }
+
+    internal RequestQueue<ClaimExpiry<TPool>> Expiries => _expiries;
 
     public RelationshipStore<EntityId, TPool, ClaimMember> Members { get; }
 
@@ -228,7 +255,10 @@ public sealed class ClaimDomain<TPool>
     /// </summary>
     public Operation<ClaimAdoption<TPool>, CommitResult> Adopt { get; }
 
-    /// <summary>Drops every claim of a pool. Call it in the scope that removes a composite or destroyed pool.</summary>
+    /// <summary>
+    /// Drops every claim of a pool. Destroying an entity pool does this by itself; call it in the scope that removes a
+    /// composite pool.
+    /// </summary>
     public Operation<TPool, CommitResult> Invalidate { get; }
 
     public PoolAvailability Availability(SimContext context, TPool pool) =>

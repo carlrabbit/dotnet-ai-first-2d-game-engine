@@ -607,6 +607,7 @@ public sealed class ActivityGroup
             Blocker = 0,
             FailedNode = failedNode,
             Cleanup = default,
+            Suspended = root.Status == ActivityStatus.Suspended ? root.Suspended + (context.Now - root.Changed) : root.Suspended,
             Changed = context.Now,
         });
         Publish(context, actor, held ? ActivityNoticeKind.Ending : ActivityNoticeKind.Terminated);
@@ -699,7 +700,13 @@ public sealed class ActivityGroup
         }
 
         var roots = context.Write(Roots);
-        roots.Set(actor, roots.Get(actor) with { Status = ActivityStatus.Running, Changed = context.Now });
+        var suspended = roots.Get(actor);
+        roots.Set(actor, suspended with
+        {
+            Status = ActivityStatus.Running,
+            Suspended = suspended.Suspended + (context.Now - suspended.Changed),
+            Changed = context.Now,
+        });
         Publish(context, actor, ActivityNoticeKind.Resumed);
         return Decision.Commit;
     }

@@ -1,7 +1,7 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** Corrections required — F1 accepted; F2–F6 delivered, planner review identified focused C2 repairs.
+**State:** C2 corrections delivered, awaiting planner re-review — F1 accepted; F2–F6 delivered.
 **Type:** feature
 
 ## Scoped foundation delivery
@@ -251,3 +251,7 @@ Delivered on `planning/m069-coordination-navigation`; awaiting planner review. N
 ## Planner review and correction — C2 (2026-12-31)
 
 Reviewed delivery `652f0bcf85b7c4087acb53f029cccb0683e55397` against approved handoff `5d464a788516b7fa2eea3642d7bef3209e040edd`. Outcome: **Corrections required**, not accepted. [M069-C2 — Focused production delivery corrections](MILESTONE-069-C2-production-corrections.md) is the operative next handoff and records R01–R08 with concrete technical seeds and focused rechecks. Existing acceptance IDs and original delivery evidence remain effective; no scope amendment or new study. F1 remains accepted. The preceding completion note describes the reviewed implementation, not a final acceptance. The independent trajectory oracle is required by F3-07; footage remains optional. Settlement utilization is characterization, not an engine correctness target. Implement C2 on the same draft PR and return for planner review; no merge.
+
+### C2 completion note (2026-12-31)
+
+R01–R08 repaired on the same branch; not merged and not accepted until planner review. Per-finding source, tests, commands, measurements, deviations and remaining limits are in [the execution ledger](../../.execution/M069.md#c2-delivery-2026-12-31). Release build clean; Navigation 250, Gameplay 197, Planning 89, Simulation 358 and Search 26 tests passed on Windows.

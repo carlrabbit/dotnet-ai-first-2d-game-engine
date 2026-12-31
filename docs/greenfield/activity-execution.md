@@ -95,7 +95,7 @@ Running -> Failed                         (through Ending while obligations are 
 
 | Operation | Effect |
 |---|---|
-| `Suspend` | Withdraws wakeups and registrations, keeps what remains of delays. Domain claims are retained. |
+| `Suspend` | Withdraws wakeups and registrations, keeps what remains of delays. Domain claims are retained. `ActivityRoot.Suspended` accumulates the run's suspended time at resume and end, so domains can count active time. |
 | `Resume` | Delays get their remainder; a passed deadline runs now; conditions are reevaluated. |
 | `Cancel` | Stops progression in one commit. Cleanup of held obligations runs as scheduled work of the same instant, one commit per release, newest first, within the activation budget. |
 | `Retry` | Tries a refused release again. |

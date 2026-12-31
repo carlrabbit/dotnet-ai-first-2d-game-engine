@@ -64,6 +64,37 @@ public class AllocationTests
     }
 
     [Test]
+    public async Task Warm_local_searching_against_standing_bodies_allocates_nothing()
+    {
+        var world = new NavWorld(
+            NavWorld.Square(),
+            policies: [NavWorld.Walk("searching") with { Locomotion = "searching" }],
+            movement: new MovementOptions { Locomotions = [new SearchingLocomotion("searching", Locomotion.Direct)] });
+        for (var i = 0; i < 8; i++)
+        {
+            // Shut in on the far side, so each keeps searching.
+            var z = 200 + (i * 300);
+            world.Actor(700, z);
+            world.Actor(700, z + 62);
+            world.Actor(700, z - 62);
+            world.Go(world.Actor(636, z), world.At(1200, z), "searching");
+        }
+
+        var step = SimulationDuration.FromMilliseconds(100);
+        var round = () => world.Clock.AdvanceBy(step);
+        var before = world.Movement.LocomotionStatistics.Searches;
+        // The search grid and the crowd buffers reach their sizes while the queue settles.
+        for (var i = 0; i < 100; i++)
+        {
+            round();
+        }
+
+        var bytes = Settled(() => round());
+        await Assert.That(world.Movement.LocomotionStatistics.Searches).IsGreaterThan(before);
+        await Assert.That(bytes).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Warm_obstructed_routes_under_held_demand_allocate_nothing()
     {
         var world = new NavWorld(NavWorld.Square(10_000));

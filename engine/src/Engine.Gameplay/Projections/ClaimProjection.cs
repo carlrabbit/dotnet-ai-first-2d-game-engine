@@ -15,12 +15,12 @@ public readonly record struct ClaimDelta(int Entry, long Held);
 public sealed class ClaimBaseline<TPool>
     where TPool : unmanaged, IEquatable<TPool>
 {
-    private readonly (TPool Pool, PoolAvailability Available, long Others, long Held)[] _entries;
+    private readonly (TPool Pool, PoolAvailability Available, long Others, long Held, long Replaceable)[] _entries;
 
     public ClaimBaseline(int capacity, bool exclusive = false)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
-        _entries = new (TPool, PoolAvailability, long, long)[capacity];
+        _entries = new (TPool, PoolAvailability, long, long, long)[capacity];
         Exclusive = exclusive;
     }
 
@@ -30,11 +30,18 @@ public sealed class ClaimBaseline<TPool>
 
     public void Clear() => Count = 0;
 
-    /// <summary>False when the baseline is full. A repeated pool keeps one entry with the newer knowledge.</summary>
-    public bool TryKnow(TPool pool, PoolAvailability available, long others, long held = 0)
+    /// <summary>
+    /// False when the baseline is full. A repeated pool keeps one entry with the newer knowledge.
+    /// <paramref name="held"/> is what every branch starts holding. <paramref name="replaceable"/> is what an
+    /// undertaking the branch's plan would replace holds now: it is not part of what the branch holds, but a branch
+    /// total up to it is no growth, as for a live replacement. It must not also be counted in
+    /// <paramref name="others"/>.
+    /// </summary>
+    public bool TryKnow(TPool pool, PoolAvailability available, long others, long held = 0, long replaceable = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(others);
         ArgumentOutOfRangeException.ThrowIfNegative(held);
+        ArgumentOutOfRangeException.ThrowIfNegative(replaceable);
         var entry = Find(pool);
         if (entry < 0)
         {
@@ -46,7 +53,7 @@ public sealed class ClaimBaseline<TPool>
             entry = Count++;
         }
 
-        _entries[entry] = (pool, available, others, held);
+        _entries[entry] = (pool, available, others, held, replaceable);
         return true;
     }
 
@@ -81,9 +88,20 @@ public sealed class ClaimBaseline<TPool>
             return false;
         }
 
-        var (_, available, others, _) = _entries[entry];
+        var (_, available, others, _, replaceable) = _entries[entry];
         var held = Held(deltas, slot, entry);
-        free = Exclusive ? (others == 0 && held == 0 ? Math.Min(1, available.Amount) : 0) : Math.Max(0, available.Amount - others - held);
+
+        // The largest total the branch may hold. Every term is made nonnegative before it is subtracted.
+        var capacity = Math.Max(0, available.Amount);
+        var most = Exclusive
+            ? Math.Max(Math.Min(1, replaceable), others == 0 ? Math.Min(1, capacity) : 0)
+            : Math.Max(replaceable, capacity > others ? capacity - others : 0);
+        free = most > held ? most - held : 0;
+        if (Exclusive && held != 0)
+        {
+            free = 0;
+        }
+
         return true;
     }
 
@@ -98,14 +116,14 @@ public sealed class ClaimBaseline<TPool>
             return ProjectionRejection.Unknown;
         }
 
-        var (_, available, others, initial) = _entries[entry];
+        var (_, available, others, initial, replaceable) = _entries[entry];
         var had = Held(deltas, slot, entry);
         if (long.MaxValue - had < amount)
         {
             return ClaimRejection.Amount;
         }
 
-        if (ClaimRules.Judge(available, Exclusive, others, had, had + amount) is { } refusal)
+        if (ClaimRules.Judge(available, Exclusive, others, Math.Max(had, replaceable), had + amount) is { } refusal)
         {
             return refusal;
         }
@@ -152,8 +170,8 @@ public sealed class ClaimBaseline<TPool>
             }
 
             var had = Held(deltas, slot, entry);
-            var (_, available, others, _) = _entries[entry];
-            if (ClaimRules.Judge(available, Exclusive, others, had, next) is { } refusal)
+            var (_, available, others, _, replaceable) = _entries[entry];
+            if (ClaimRules.Judge(available, Exclusive, others, Math.Max(had, replaceable), next) is { } refusal)
             {
                 return refusal;
             }

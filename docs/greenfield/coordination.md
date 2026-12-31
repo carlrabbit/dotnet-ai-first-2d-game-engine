@@ -7,7 +7,9 @@ var fires = new ClaimDomain<EntityId>(world, coordinator, "fire-spots", AccessSe
     (context, fire) => context.Read(spots).TryGet(fire, out var n) ? PoolAvailability.Known(n) : PoolAvailability.Invalid);
 ```
 
-One instance is one kind of claim; instances are independent. `exclusive: true` allows one claim of one per pool. Amounts are positive integers in whatever unit the pool is authored in. An `EntityId` pool is a live endpoint; a composite key (a place and a good) is a domain value whose remover calls `Invalidate` in the same scope. A pool entity destroyed without it hides its claims, and they are dropped at the holder's next change.
+One instance is one kind of claim; instances are independent. `exclusive: true` allows one claim of one per pool. Amounts are positive integers in whatever unit the pool is authored in. An `EntityId` pool is a live endpoint; a composite key (a place and a good) is a domain value whose remover calls `Invalidate` in the same scope.
+
+Destroying an entity, by any path, removes in the same atomic scope the claims on it as an `EntityId` pool, with their scheduled expiries, and the scheduled expiries of the claims it held; a rollback keeps them all. The domain does this through `SimulationWorld.BeforeEntityRemoval`, and visits only the claims of that entity. A composite key naming a destroyed entity still needs `Invalidate`.
 
 ## State and identity
 
@@ -48,7 +50,7 @@ The release is named by the source token, known before the adoption. A deferred 
 
 ## Detached decisions
 
-`Engine.Gameplay.Projections.ClaimBaseline<TPool>` holds what an evaluating actor knows (believed availability, others' claims, its own) and judges `TryReplace` per branch slice with the same `ClaimRules` as live admission. It reads nothing live; unlisted pools are unknown. Commitment validates again against live state.
+`Engine.Gameplay.Projections.ClaimBaseline<TPool>` holds what an evaluating actor knows (believed availability, others' claims, its own and what the replaced scope holds) and judges `TryReplace` per branch slice with the same `ClaimRules` as live admission. It reads nothing live; unlisted pools are unknown. Commitment validates again against live state.
 
 `TryReduce` lets go of part of a claim (used stock) and is never refused.
 
@@ -60,7 +62,7 @@ The release is named by the source token, known before the adoption. A deferred 
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- coordination [--out <path>]
 ```
 
-It reads no journey quality from congestion, plans do not wait for claims, and a plan refused by admission is simply asked again later. The projection starts each replacement from nothing held, so under shortfall it can refuse a keep that live net replacement would pass.
+It reads no journey quality from congestion, plans do not wait for claims, and a plan refused by admission is simply asked again later. The projection judges a replacement as net of what the replaced revision holds (`TryKnow(..., replaceable:)`), as live admission does: under shortfall the holdings may be kept or reduced, not grown.
 
 Results of one run (8 clones, 3 survivors, 2 zombies, 150 s; counts repeat exactly, goods conserved in every case):
 

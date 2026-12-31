@@ -191,6 +191,37 @@ public sealed partial class MovementService
         return true;
     }
 
+    /// <summary>How long the owner's run has been suspended, a suspension still going on included.</summary>
+    private SimulationDuration Suspension(SimContext context, EntityId actor, in MovementOwner owner)
+    {
+        if (owner.Group < 0 || !_groups[owner.Group].TryReadRoot(context, actor, out var root) || root.Run != owner.Run)
+        {
+            return default;
+        }
+
+        return root.Status == ActivityStatus.Suspended ? root.Suspended + (context.Now - root.Changed) : root.Suspended;
+    }
+
+    /// <summary>
+    /// The request's timing with its owner's suspended time taken out, so that now less a kept instant is time the
+    /// request was active. Applying it again changes nothing.
+    /// </summary>
+    private static Mover Timed(in Mover mover, SimulationDuration suspended)
+    {
+        if (suspended <= mover.Paused)
+        {
+            return mover;
+        }
+
+        var paused = suspended - mover.Paused;
+        return mover with
+        {
+            Paused = suspended,
+            BlockedSince = mover.BlockedSince + paused,
+            Progress = mover.Progress with { Advanced = mover.Progress.Advanced + paused },
+        };
+    }
+
     /// <summary>Whether the owner can still release: its run has not been settled or replaced.</summary>
     private bool Alive(SimContext context, EntityId actor, in MovementOwner owner) =>
         owner.Group < 0 ||

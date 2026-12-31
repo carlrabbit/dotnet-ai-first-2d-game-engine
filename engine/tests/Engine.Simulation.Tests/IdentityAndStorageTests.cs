@@ -35,6 +35,37 @@ public sealed class IdentityAndStorageTests
     }
 
     [Test]
+    public async Task RemovalHooksSeeTheEntityBeforeItsMembershipsGoAndAThrowingOnePoisons()
+    {
+        var world = new SimulationWorld();
+        var positions = world.RegisterComponent<Position>("position");
+        var seen = new List<(EntityId Id, bool Had)>();
+        var fail = false;
+        world.BeforeEntityRemoval((context, id) =>
+        {
+            seen.Add((id, context.Read(positions).Has(id)));
+            if (fail)
+            {
+                throw new InvalidOperationException("hook");
+            }
+        });
+        var (a, b) = world.Setup(s =>
+        {
+            var (a, b) = (s.CreateEntity(), s.CreateEntity());
+            s.Write(positions).Add(a, new Position(1, 2));
+            s.Write(positions).Add(b, new Position(3, 4));
+            return (a, b);
+        });
+
+        world.Setup(s => s.DestroyEntity(a));
+        await Assert.That(seen).IsEquivalentTo(new[] { (a, true) });
+
+        fail = true;
+        await Assert.That(() => world.Setup(s => s.DestroyEntity(b))).Throws<Exception>();
+        await Assert.That(world.Setup(s => (s.IsAlive(b), s.Read(positions).Has(b)))).IsEqualTo((true, true));
+    }
+
+    [Test]
     public async Task AbsentAttributesAndForeignIdsAreExplicit()
     {
         var world = new SimulationWorld();

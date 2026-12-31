@@ -48,7 +48,7 @@ public sealed partial class MovementService
     public Journey EstimateCoarse(int policy, NavPoint from, NavPoint to)
     {
         var compiled = _policies[policy];
-        if (from.Context != to.Context)
+        if (from.Context != to.Context || !_navigation.IsValid(NavDestination.At(from) with { X = 0, Z = 0 }))
         {
             return default;
         }

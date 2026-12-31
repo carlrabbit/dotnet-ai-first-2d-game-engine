@@ -255,17 +255,23 @@ public sealed partial class DecisionWorld
         if (view.Kitchen >= 0)
         {
             Plans.TryRead(context, view.Actor, out var plan);
-            var own = new ClaimScope(view.Actor, _plannedStoves!.Owner(plan.Revision));
-            view.NoStove = Stoves!.Claimed(context, view.Place[view.Kitchen], own) >= Options.Stoves;
+            var owner = _plannedStoves!.Owner(plan.Revision);
+            var kitchen = view.Place[view.Kitchen];
+
+            // A stove the replaced plan holds passes to its successor; anything else the actor holds counts.
+            view.NoStove = Stoves!.Held(context, view.Actor, kitchen, owner) == 0 &&
+                Stoves.Claimed(context, kitchen, new ClaimScope(view.Actor, owner)) >= Options.Stoves;
         }
     }
 
     private void KnowClaims(SimContext context, DecisionView view, int place, int good, long believed)
     {
         Plans.TryRead(context, view.Actor, out var plan);
-        var own = new ClaimScope(view.Actor, _plannedStock!.Owner(plan.Revision));
+        var owner = _plannedStock!.Owner(plan.Revision);
         var pool = new PlaceGood(view.Place[place], view.CatalogIndex[good]);
-        view.Claims.TryKnow(pool, PoolAvailability.Known(believed), Stocked!.Claimed(context, pool, own));
+        view.Claims.TryKnow(
+            pool, PoolAvailability.Known(believed), Stocked!.Claimed(context, pool, new ClaimScope(view.Actor, owner)),
+            replaceable: Stocked.Held(context, view.Actor, pool, owner));
     }
 
     private void Consider(
