@@ -1,7 +1,7 @@
 # Milestone — Actor coordination and dynamic navigation
 
 **ID:** M069
-**State:** Ready — F1 accepted; remaining F2–F6 production implementation authorized in dependency order.
+**State:** Corrections required — F1 accepted; F2–F6 delivered, planner review identified focused C2 repairs.
 **Type:** feature
 
 ## Scoped foundation delivery
@@ -247,3 +247,7 @@ Delivered on `planning/m069-coordination-navigation`; awaiting planner review. N
 **Checks.** Windows 11, .NET SDK 10.0.404, Release: `Engine.slnx` 0 warnings and errors; Simulation 357, Navigation 235, Gameplay 187, Planning 77, Search 26, Multimedia 141, Viewer 52 tests passed. BenchmarkDotNet short jobs and `coordination` (timings diagnostic; shared host).
 
 **Limits and deferred qualification.** Heuristic locomotion has no arrival guarantee; dense crowds defer and exhaust the shared search allowance heavily. Claim queries are linear in fan in. No independent trajectory oracle, footage review, Linux, NativeAOT or GC pause qualification.
+
+## Planner review and correction — C2 (2026-12-31)
+
+Reviewed delivery `652f0bcf85b7c4087acb53f029cccb0683e55397` against approved handoff `5d464a788516b7fa2eea3642d7bef3209e040edd`. Outcome: **Corrections required**, not accepted. [M069-C2 — Focused production delivery corrections](MILESTONE-069-C2-production-corrections.md) is the operative next handoff and records R01–R08 with concrete technical seeds and focused rechecks. Existing acceptance IDs and original delivery evidence remain effective; no scope amendment or new study. F1 remains accepted. The preceding completion note describes the reviewed implementation, not a final acceptance. The independent trajectory oracle is required by F3-07; footage remains optional. Settlement utilization is characterization, not an engine correctness target. Implement C2 on the same draft PR and return for planner review; no merge.
