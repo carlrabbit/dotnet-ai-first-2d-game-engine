@@ -422,23 +422,40 @@ public sealed partial class MovementService
 
     /// <summary>
     /// Drops points within a centimetre of either end where the straight way past them is clear. Such a corner is
-    /// an artefact of whole centimetre poses: keeping it would walk the actor back before it goes on.
+    /// an artefact of whole centimetre poses: keeping it would walk the actor back before it goes on. A point the
+    /// actor reaches or leaves much later or earlier than the straight way would is not one: it stays.
     /// </summary>
     private void Straighten(SimContext context, Compiled policy, TerrainContextId terrain, int first)
     {
         while (_path.Count - first > 2 && Near(_path[first + 1], _path[first]) &&
+               InTime(_path[first], _path[first + 1], _path[first + 2]) &&
                _navigation.IsClear(context, policy.Profile, terrain, _path[first].X, _path[first].Z, _path[first + 2].X, _path[first + 2].Z))
         {
             _path.RemoveAt(first + 1);
         }
 
-        while (_path.Count - first > 2 && Near(_path[^2], _path[^1]) &&
+        while (_path.Count - first > 2 && Near(_path[^2], _path[^1]) && InTime(_path[^3], _path[^2], _path[^1]) &&
                _navigation.IsClear(context, policy.Profile, terrain, _path[^3].X, _path[^3].Z, _path[^1].X, _path[^1].Z))
         {
             _path.RemoveAt(_path.Count - 2);
         }
 
         static bool Near(in PathPoint a, in PathPoint b) => ((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)) <= 1;
+
+        // Without the point, the actor is within two centimetres of it at the instant it would have been there:
+        // as far as rounding alone can put the two apart, one in place and one in distance already covered.
+        static bool InTime(in PathPoint from, in PathPoint point, in PathPoint to)
+        {
+            if (to.T <= from.T)
+            {
+                return true;
+            }
+
+            var part = (point.T - from.T) / (to.T - from.T);
+            var x = from.X + ((to.X - from.X) * part) - point.X;
+            var z = from.Z + ((to.Z - from.Z) * part) - point.Z;
+            return (x * x) + (z * z) <= 4;
+        }
     }
 
     /// <summary>Whether the whole path, corners included, keeps clear of walls.</summary>

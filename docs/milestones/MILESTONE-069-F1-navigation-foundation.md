@@ -1,6 +1,6 @@
 # M069-F1 — Navigation foundation
 
-**State:** Implementing — foundation review correction C1 required; parent remains draft.
+**State:** Correction C1 implemented, awaiting review; parent remains draft.
 **Type:** feature
 
 ## Implementation responsibility
@@ -94,3 +94,18 @@ Use real composed atomic rejection for transition completion and the movement ba
 - Release build and actual navigation tests; affected consumer tests if their behavior/contract changes. Re-run representative existing warmed movement/resolution and blocked-route allocation checks, with established capacity, and comparable focused benchmark if hot-path code changes. Report bytes/GC and retained-demand observations; timing diagnostic only. No wholesale repetition of the baseline attribution campaign unless the correction invalidates it.
 - Reconcile operative navigation docs and completion note with actual corrections and limits (including passive/actor distinctions, rollback and quantization if changed). Record pre-fix failure/post-fix pass for C1-01, C1-02 investigation outcome, C1-03 rollback/retry evidence, exact commands and residual limitations in the existing ledger/completion note. Preserve unrelated work and accepted F1 scope.
 - Return for planner review; no merge, parent completion or R03/A/B execution.
+
+### C1 completion (2026-12-31)
+
+Implemented on the planner revision `092e6c5`; not reviewed. Regressions: `engine/tests/Engine.Navigation.Tests/CorrectionTests.cs`.
+
+- **C1-01, repaired.** Before: a passer and an actor that asked to move 60 ms into the tick published paths with a least distance of 0 cm where 20 cm is required, in either entity order. After: the passer is refused and the late actor moves; the case with room lets both move. The interval sweep now breaks at each span's start instant and holds the actor at its start until then.
+- **C1-02, one defect repaired.** `Straighten` dropped a point by distance alone. With slow ground beginning 25 cm along, the point where the actor slows was dropped, the compared path spread the walk over the whole tick, and a crosser came within 15 cm (required 20). A point now stays when dropping it would move the actor more than 2 cm from it at that instant. 2 cm and not 1: rounding alone can account for 1 cm of position and about 1 cm of distance already covered. The end-of-path case is tested; the start-of-path case uses the same rule and has no test of its own.
+- **C1-02, otherwise sound by reading.** A new direction or destination clears the residue, so no residue crosses intents. Within a request it is at most 0.5 cm per axis and integration continues from the unrounded position, so it does not accumulate. The final rounding can be a displacement of zero duration; the sweep compares it as a segment against the other's position at that instant. Blocked, arrival and transition clear the residue.
+- **C1-03, no defect found, no change.** Through `Operation.Invoke` inside `context.Atomic`: a transition completion that succeeds and is then refused leaves mover (including leg, waypoint and residue), body, context and receipt unchanged, and the retry arrives; batches refused across a routed walk leave pose and mover unchanged, and the walk arrives. Route buffers and, without retention, meshes are released afterwards. A batch in the same operation as a completion moves that actor by nothing, because the completion starts its time anew. A refined cursor past the committed leg would need two movements of one actor inside one operation, which the clock does not allow; this last point rests on reading, not on a test.
+
+Executed from `engine/`: `dotnet build -c Release Engine.slnx` (no warnings); `dotnet test -c Release --no-build --project tests/<name>/<name>.csproj` for all seven test projects (1002 tests, navigation 190, none failed); `dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- navigation-foundation --filter <Fixed/open|Blocked/open|Surrounded|Fixed/crates/500>`; `... -- --filter '*NavigationMovement*' --job short`. Before the fix, the new tests failed three cases (C1-01 twice, C1-02 once) and passed the rest.
+
+Warmed result: fixed, blocked and held-in-place cases are 0 B apart from the same isolated growths as before (at most 49 kB once), no gen0 collections; held-route retention is unchanged at 529 kB and 2625 kB for 100 and 500 actors. BenchmarkDotNet movement: 100 movers 146 us, 1000 movers 1.52 ms (before C1: 140 us, 1.45 ms; short job, shared machine), 0 B.
+
+Residual limits are those listed above under Completion, except that composed rollback now has tests. A committed game operation containing a batch costs one rederivation per moved route.

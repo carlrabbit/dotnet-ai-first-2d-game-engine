@@ -145,19 +145,22 @@ public sealed partial class MovementService
         int aLast = aStands ? ai : ai + a.Count - 1, bLast = bStands ? bi : bi + b.Count - 1;
         var (ax, az) = (_path[ai].X, _path[ai].Z);
         var (bx, bz) = (_path[bi].X, _path[bi].Z);
+        var t = 0.0;
         while (ai < aLast || bi < bLast)
         {
-            var aNext = ai < aLast ? _path[ai + 1].T + aShift : double.PositiveInfinity;
-            var bNext = bi < bLast ? _path[bi + 1].T + bShift : double.PositiveInfinity;
-            var t = Math.Min(aNext, bNext);
+            // A span that starts within the window stands until it does: that instant is a breakpoint too.
+            bool aWaits = t < aShift, bWaits = t < bShift;
+            var aNext = ai < aLast ? aWaits ? aShift : _path[ai + 1].T + aShift : double.PositiveInfinity;
+            var bNext = bi < bLast ? bWaits ? bShift : _path[bi + 1].T + bShift : double.PositiveInfinity;
+            t = Math.Min(aNext, bNext);
             double rx = ax - bx, rz = az - bz;
-            if (ai < aLast)
+            if (ai < aLast && !aWaits)
             {
                 (ax, az) = At(ai, aShift, t);
                 ai += aNext <= t ? 1 : 0;
             }
 
-            if (bi < bLast)
+            if (bi < bLast && !bWaits)
             {
                 (bx, bz) = At(bi, bShift, t);
                 bi += bNext <= t ? 1 : 0;
