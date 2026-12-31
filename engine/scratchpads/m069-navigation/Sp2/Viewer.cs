@@ -5,16 +5,29 @@ namespace M069.Scratchpad.Sp2;
 /// <summary>The scratchpad replay, extended: two synchronized runs, strategy colours, selection and overlays.</summary>
 internal static class Viewer
 {
-    public static void Write(string path, List<object> traces)
+    public static void Write(string path, List<object> traces) =>
+        Write(path, [.. traces.Select(t => JsonSerializer.Serialize(t, Study.Json))], "M069-SP2 local navigation replays");
+
+    public static void Write(string path, List<string> traces, string title)
     {
-        var data = JsonSerializer.Serialize(traces, Study.Json);
-        File.WriteAllText(path, Page.Replace("__DATA__", data, StringComparison.Ordinal));
+        var parts = Page.Replace("__TITLE__", title, StringComparison.Ordinal).Split("__DATA__");
+        using var file = new StreamWriter(path);
+        file.Write(parts[0]);
+        file.Write('[');
+        for (var i = 0; i < traces.Count; i++)
+        {
+            file.Write(i == 0 ? "" : ",\n");
+            file.Write(traces[i]);
+        }
+
+        file.Write(']');
+        file.Write(parts[1]);
     }
 
     private const string Page = """
         <!doctype html>
         <meta charset="utf-8">
-        <title>M069-SP2 local navigation replays</title>
+        <title>__TITLE__</title>
         <style>
           body{font:14px system-ui;margin:16px;background:#fff;color:#111}
           .pane{display:inline-block;vertical-align:top;width:calc(50% - 8px);min-width:420px}
@@ -23,7 +36,7 @@ internal static class Viewer
           .key span{display:inline-block;margin-right:12px} .key i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:4px}
           pre{margin:4px 0;white-space:pre-wrap;font-size:12px;min-height:3em}
         </style>
-        <h1>M069-SP2 local navigation replays</h1>
+        <h1>__TITLE__</h1>
         <p>REAL engine: F1 MovementService with the experimental locomotion seam. Nothing here is a detached simulation.
            Click an actor to inspect it in both panes.</p>
         <div>
@@ -37,13 +50,18 @@ internal static class Viewer
           <label><input type="checkbox" id="got" checked> accepted velocity</label>
           <label><input type="checkbox" id="local" checked> detour waypoints</label>
           <label><input type="checkbox" id="goal"> goals</label>
+          <label><input type="checkbox" id="guide"> route target and look ahead (dotted)</label>
+          <label><input type="checkbox" id="leader" checked> leader link</label>
+          <label><input type="checkbox" id="intent" checked> held intention</label>
         </div>
         <div class="key" id="key"></div>
         <div id="panes"></div>
         <script>
         const traces = __DATA__;
         const palette = {'A':'#1f6fd1','B1':'#d9710c','B2':'#8a4fbf','B2-side-cont-noretreat':'#c2378f','C':'#178a43',
-          'L1':'#b8960b','L2':'#0e8f99','H-B1+L1':'#c43232','H-C+L2':'#6b6b00','Holder':'#888','Standing':'#888','Passive':'#555'};
+          'L1':'#b8960b','L2':'#0e8f99','H-B1+L1':'#c43232','H-C+L2':'#6b6b00',
+          'P':'#d9710c','D':'#8a4fbf','D-resp':'#c2378f','W':'#b8960b','F':'#7a4a22','C+I300':'#5aa02c','P+I300':'#e0457b',
+          'L2+':'#005f73','H-P+L2+':'#c43232','H-W+L2+':'#444bb0','Holder':'#888','Standing':'#888','Passive':'#555'};
         const $ = id => document.getElementById(id);
         const names = [...new Set(traces.map(t => t.header.name))];
         names.forEach(n => $('scenario').add(new Option(n, n)));
@@ -112,6 +130,17 @@ internal static class Viewer
                 g.stroke(); g.setLineDash([]);
                 for (let k = 0; k < local.length; k += 2) g.strokeRect(local[k] * s - 3, local[k + 1] * s - 3, 6, 6);
               }
+              const guide = frame[i][9] || [], leader = frame[i][10] ?? -1, intent = frame[i][11] || '';
+              if (guide.length && ($('guide').checked || i === selected)) {
+                g.strokeStyle = colour; g.setLineDash([1, 5]); g.beginPath(); g.moveTo(x * s, z * s);
+                for (let k = 0; k < guide.length; k += 2) g.lineTo(guide[k] * s, guide[k + 1] * s);
+                g.stroke(); g.setLineDash([]); g.strokeRect(guide[0] * s - 2, guide[1] * s - 2, 4, 4);
+              }
+              if ($('leader').checked && leader >= 0) {
+                g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.moveTo(x * s, z * s);
+                g.lineTo(frame[leader][0] * s, frame[leader][1] * s); g.stroke(); g.lineWidth = 2;
+              }
+              if ($('intent').checked && intent) { g.fillStyle = '#111'; g.fillText(intent, x * s - 14, (z - a.radius) * s - 3); }
               if (a.kind === 'Mover' && ($('goal').checked || i === selected)) {
                 const [gx, gz] = a.goal; g.strokeStyle = colour; g.beginPath();
                 g.moveTo(gx * s - 6, gz * s - 6); g.lineTo(gx * s + 6, gz * s + 6); g.moveTo(gx * s + 6, gz * s - 6); g.lineTo(gx * s - 6, gz * s + 6); g.stroke();
@@ -121,7 +150,8 @@ internal static class Viewer
             if (selected >= 0 && selected < t.actors.length) {
               const a = t.actors[selected], [x, z, status, wx, wz, vx, vz, note] = frame[selected];
               p.info.textContent = `actor ${selected} ${a.policy} radius ${a.radius} hard ${a.hard} soft ${a.soft} ${a.cohort}\n` +
-                `at ${x},${z} → goal ${a.goal} ${status}\nwanted ${wx},${wz} accepted ${vx},${vz} cm/s ${note}`;
+                `at ${x},${z} → goal ${a.goal} ${status}\nwanted ${wx},${wz} accepted ${vx},${vz} cm/s ${note}\n` +
+                `target ${(frame[selected][9] || []).slice(0, 2)} leader ${frame[selected][10] ?? -1} ${frame[selected][11] || ''}`;
             } else {
               const movers = t.actors.filter(a => a.kind === 'Mover').length;
               const arrived = frame.filter((f, i) => t.actors[i].kind === 'Mover' && f[2].startsWith('Ar')).length;
@@ -137,7 +167,7 @@ internal static class Viewer
         $('scenario').onchange = load;
         $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
         $('t').oninput = () => { playing = false; $('play').textContent = 'Play'; time = +$('t').value; draw(); };
-        ['trail', 'want', 'got', 'local', 'goal'].forEach(id => $(id).onchange = draw);
+        ['trail', 'want', 'got', 'local', 'goal', 'guide', 'leader', 'intent'].forEach(id => $(id).onchange = draw);
         function tick(now) {
           if (playing) { time += Math.min(0.1, (now - last) / 1000) * +$('rate').value; if (time > duration()) time = 0; draw(); }
           last = now; requestAnimationFrame(tick);

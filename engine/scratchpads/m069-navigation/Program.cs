@@ -34,6 +34,17 @@ if (mode == "sp2-lifetime" && output is not null)
     return M069.Scratchpad.Sp2.Lifetime.Run(output);
 }
 
+if (mode == "sp3-verify" && output is not null)
+{
+    return M069.Scratchpad.Sp3.Verify.Run(output);
+}
+
+if (mode is "sp3-study" or "sp3-tune" && output is not null)
+{
+    new M069.Scratchpad.Sp3.Study3(output, Option("--sha") ?? "unrecorded", mode == "sp3-tune").Run();
+    return 0;
+}
+
 if (mode == "sp2-cost" && output is not null)
 {
     M069.Scratchpad.Sp2.Perf.Run(output, Option("--sha") ?? "unrecorded");

@@ -54,10 +54,16 @@ internal sealed partial class Locomotion
                 return false;
             }
 
-            if (view.Now.Ticks / 1e6 >= s.RetryAt)
+            var budget = 0;
+            if (view.Now.Ticks / 1e6 >= s.RetryAt && (s.Policy.Detour != Detour.Search || Granted(view.Actor, s, out budget)))
             {
                 s.Work.Searches++;
-                var found = s.Policy.Detour == Detour.Geometric ? Tangents(in view, s) : Grid(in view, s);
+                var found = s.Policy.Detour switch
+                {
+                    Detour.Geometric => Tangents(in view, s),
+                    Detour.Search => Explore(in view, s, budget),
+                    _ => Grid(in view, s),
+                };
                 if (found)
                 {
                     s.Work.Detours++;

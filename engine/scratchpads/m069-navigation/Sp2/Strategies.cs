@@ -9,6 +9,18 @@ internal enum Steering
     Speed,
     Separation,
     Sampling,
+
+    /// <summary>SP3 P: velocity candidates judged by their own time to contact.</summary>
+    Predictive,
+
+    /// <summary>SP3 D: reciprocal velocity half planes.</summary>
+    Reciprocal,
+
+    /// <summary>SP3 W.</summary>
+    Boundary,
+
+    /// <summary>SP3 F.</summary>
+    Leader,
 }
 
 internal enum Detour
@@ -16,6 +28,9 @@ internal enum Detour
     None,
     Geometric,
     Grid,
+
+    /// <summary>SP3 L2+: several acceptable rejoins and a qualified partial way.</summary>
+    Search,
 }
 
 /// <summary>One authored locomotion policy. Immutable and shared; all mutable state is per actor.</summary>
@@ -52,6 +67,27 @@ internal sealed record Policy(string Name, Steering Steering)
     public double Cell { get; init; } = 20;
 
     public int Budget { get; init; } = 1500;
+
+    /// <summary>Seconds a velocity is assumed to last by P and D.</summary>
+    public double Horizon { get; init; } = 0.6;
+
+    /// <summary>P as if everybody stood where they are: the control for prediction.</summary>
+    public bool Snapshot { get; init; }
+
+    /// <summary>Seconds a passing side is kept by the sampling strategies; 0 reconsiders every update.</summary>
+    public double Hold { get; init; }
+
+    /// <summary>D's share of the correction: 0 half for everyone, 1 whole for those not moving, 2 whole for everyone.</summary>
+    public int Responsibility { get; init; }
+
+    /// <summary>D: degrees the preferred velocity is turned, the same way for every walker, to break exact symmetry.</summary>
+    public double Bias { get; init; }
+
+    /// <summary>D: centimetres added to summed radii, against whole centimetre poses turning a graze into a refusal.</summary>
+    public double Margin { get; init; }
+
+    /// <summary>F without a chosen leader: the headings of those ahead are blended.</summary>
+    public bool AlignOnly { get; init; }
 
     /// <summary>Soft avoidance. Independent of the hard collision the engine applies.</summary>
     public bool Soft { get; init; } = true;
@@ -93,8 +129,40 @@ internal sealed class Work
     public long Refused;
     public double DetourSeconds;
 
+    // SP3.
+    public long Checks;
+    public long Constraints;
+    public long Infeasible;
+    public long Reconsidered;
+    public long Expired;
+    public long Invalid;
+    public long SideFlips;
+    public long LeaderChanges;
+    public long Maneuvers;
+    public long Abandoned;
+    public long Cycles;
+    public long Partial;
+    public long Exhausted;
+    public long Enclosed;
+    public long Deferred;
+
     public void Add(Work o)
     {
+        Checks += o.Checks;
+        Constraints += o.Constraints;
+        Infeasible += o.Infeasible;
+        Reconsidered += o.Reconsidered;
+        Expired += o.Expired;
+        Invalid += o.Invalid;
+        SideFlips += o.SideFlips;
+        LeaderChanges += o.LeaderChanges;
+        Maneuvers += o.Maneuvers;
+        Abandoned += o.Abandoned;
+        Cycles += o.Cycles;
+        Partial += o.Partial;
+        Exhausted += o.Exhausted;
+        Enclosed += o.Enclosed;
+        Deferred += o.Deferred;
         Decisions += o.Decisions;
         Neighbours += o.Neighbours;
         Candidates += o.Candidates;
@@ -110,7 +178,7 @@ internal sealed class Work
     }
 }
 
-internal sealed class ActorState
+internal sealed partial class ActorState
 {
     public int Index;
     public Policy Policy = Policy.A;
@@ -142,6 +210,7 @@ internal sealed class ActorState
     {
         Path.Clear();
         (Next, Stuck, RetryAt, HeadX, HeadZ) = (0, 0, 0, 0, 0);
+        ForgetManeuvers();
     }
 }
 
@@ -186,6 +255,7 @@ internal sealed partial class Locomotion : ILocomotion
 
         if (refused)
         {
+            (s.Vx, s.Vz) = (0, 0);
             s.Work.Refused++;
             s.Stuck += s.Seconds;
             return;
@@ -196,6 +266,13 @@ internal sealed partial class Locomotion : ILocomotion
         if (length > 0)
         {
             (s.HeadX, s.HeadZ) = (dx / length, dz / length);
+        }
+
+        // Only movement that was accepted is remembered as velocity or travel.
+        (s.Vx, s.Vz) = s.Seconds > 0 ? (dx / s.Seconds, dz / s.Seconds) : (0, 0);
+        if (s.Tracing)
+        {
+            s.Travelled += length;
         }
 
         // Progress is measured against the way the actor was headed, a detour's way while it has one.
@@ -222,6 +299,18 @@ internal sealed partial class Locomotion : ILocomotion
         s.Work.Decisions++;
         var policy = s.Policy;
         s.Note = "";
+        s.LeaderShown = -1;
+        NewUpdate(view.Now.Ticks);
+        if (Tracing)
+        {
+            var shown = view.Ahead.Length < 3 ? view.Ahead.Length : 3;
+            s.Guide = new int[2 + (2 * shown)];
+            (s.Guide[0], s.Guide[1]) = ((int)view.TargetX, (int)view.TargetZ);
+            for (var k = 0; k < shown; k++)
+            {
+                (s.Guide[2 + (2 * k)], s.Guide[3 + (2 * k)]) = ((int)view.Ahead[k].X, (int)view.Ahead[k].Z);
+            }
+        }
         _near.Clear();
         if (policy.Steering != Steering.Direct || policy.Detour != Detour.None)
         {
@@ -229,6 +318,15 @@ internal sealed partial class Locomotion : ILocomotion
             if (policy.Detour != Detour.None && (s.Path.Count > 0 || policy.Delay == 0 || s.Stuck >= policy.Delay))
             {
                 range = Math.Max(range, policy.Window * 0.71);
+            }
+
+            if (policy.Steering is Steering.Predictive or Steering.Reciprocal)
+            {
+                range = Math.Max(range, (2 * view.Speed * policy.Horizon) + 100);
+            }
+            else if (policy.Steering == Steering.Leader)
+            {
+                range = Math.Max(range, 350);
             }
 
             view.Neighbours(range, _near);
@@ -250,6 +348,10 @@ internal sealed partial class Locomotion : ILocomotion
                 Steering.Speed => Slow(in view, s),
                 Steering.Separation => Separate(in view, s),
                 Steering.Sampling => Sample(in view, s),
+                Steering.Predictive => Predict(in view, s),
+                Steering.Reciprocal => Reciprocate(in view, s),
+                Steering.Boundary => Trace(in view, s),
+                Steering.Leader => Accompany(in view, s),
                 _ => LocomotionDecision.Follow(),
             };
         }
@@ -397,8 +499,14 @@ internal sealed partial class Locomotion : ILocomotion
         var best = double.MinValue;
         double bx = 0, bz = 0, scale = 0, chosen = 0;
         int blocked = 0, walled = 0;
+        var held = Held(in view, s);
         foreach (var degrees in Angles)
         {
+            if (held != 0 && degrees * held < 0)
+            {
+                continue;
+            }
+
             var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
             double qx = (view.PreferredX * cos) - (view.PreferredZ * sin), qz = (view.PreferredX * sin) + (view.PreferredZ * cos);
             s.Work.Candidates++;
@@ -428,6 +536,18 @@ internal sealed partial class Locomotion : ILocomotion
             {
                 break;
             }
+        }
+
+        if (best == double.MinValue && held != 0)
+        {
+            // Nothing left on the held side: the intention is given up now, not at its expiry.
+            Release(s);
+            return Sample(in view, s);
+        }
+
+        if (best != double.MinValue)
+        {
+            Keep(in view, s, Math.Sign(chosen), held);
         }
 
         if (best == double.MinValue)

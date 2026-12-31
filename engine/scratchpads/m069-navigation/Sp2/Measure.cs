@@ -184,7 +184,7 @@ internal sealed class Oracle
 
 internal static class Measure
 {
-    public static List<ActorResult> Actors(RunResult run, Func<int, string> policy, Oracle oracle, double[] structural)
+    public static List<ActorResult> Actors(RunResult run, Func<int, string> policy, IReadOnlyDictionary<int, double> lengths, double[] structural)
     {
         var results = new List<ActorResult>();
         var scenario = run.Case;
@@ -243,7 +243,7 @@ internal static class Measure
             double from = Math.Sqrt(Math.Pow(start.X - spec.GoalX, 2) + Math.Pow(start.Z - spec.GoalZ, 2));
             double left = Math.Sqrt(Math.Pow(end.X - spec.GoalX, 2) + Math.Pow(end.Z - spec.GoalZ, 2));
             r.NetProgress = from == 0 ? 1 : Math.Round(r.Arrived ? 1 : (from - left) / from, 3);
-            r.PathCm = Math.Round(oracle.Lengths.GetValueOrDefault(i));
+            r.PathCm = Math.Round(lengths.GetValueOrDefault(i));
             r.WaitingSeconds = Math.Round(r.WaitingSeconds, 2);
             r.LongestWaitSeconds = Math.Round(r.LongestWaitSeconds, 2);
             r.BlockedSeconds = Math.Round(r.BlockedSeconds, 2);

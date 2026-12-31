@@ -250,7 +250,7 @@ internal sealed class Study(string output, string sha)
         _pairs += oracle.Pairs;
         _overlaps += oracle.PermittedOverlaps;
         _violations.AddRange(oracle.Repro.Select(r => $"[{set}/{config}] {r}"));
-        var actors = Measure.Actors(run, i => pick(i).Name, oracle, structural);
+        var actors = Measure.Actors(run, i => pick(i).Name, oracle.Lengths, structural);
         var byPolicy = actors.GroupBy(a => a.Policy).ToDictionary(g => g.Key, g => Measure.Summary([.. g]));
         var cohorts = actors.Where(a => a.Cohort != "").GroupBy(a => a.Cohort).ToDictionary(g => g.Key, g => Measure.Summary([.. g]));
         var work = locomotion.States.GroupBy(s => s.Policy.Name).ToDictionary(g => g.Key, g =>

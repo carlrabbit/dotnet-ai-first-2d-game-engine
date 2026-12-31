@@ -2,6 +2,8 @@ using M069.Scratchpad.Sp2;
 
 namespace M069.Scratchpad.Sp3;
 
+using Case = M069.Scratchpad.Sp2.Case;
+
 /// <summary>
 /// Layouts and seeds chosen before any SP3 strategy was run or tuned, and left as written. Reported apart from the
 /// fixtures used while developing.
