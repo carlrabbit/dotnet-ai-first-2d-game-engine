@@ -559,9 +559,10 @@ public sealed partial class MovementService
 /// A bounded A* over a temporary grid round one actor toward a small set of goals: points at which the guidance can
 /// be taken up again. It avoids structure and the observed bodies where they are now, on every edge it keeps.
 /// <para>
-/// One unit of work is one guidance vertex, sample or other candidate considered (kept or not), goal or cell prepared, body inspected, clearance asked, queue entry taken, node
-/// expanded or path node retraced. Each is paid for before it is done, and what retracing the path found so far
-/// would cost stays in reserve, so the limit is never passed.
+/// One unit of work is one guidance vertex, sample or other candidate considered (kept or not), goal or cell
+/// prepared, body inspected, clearance asked, queue entry taken, node expanded or path node retraced. Each is paid
+/// for before it is done, and what retracing the path found so far would cost stays in reserve, so the limit is
+/// never passed.
 /// </para>
 /// </summary>
 internal sealed class LocalGrid
