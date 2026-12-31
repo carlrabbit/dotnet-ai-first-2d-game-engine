@@ -14,10 +14,12 @@ parent M069 acceptance criterion.
 - **Predicting the other's movement matters in crowds.** P arrives 230/288 in mixed streams; the same sampler treating
   everybody as standing arrives 178/288 (held-out seeds: 203 against 149). On the focused fixtures they are level.
 - **Holding a passing side did not help** in any total.
-- **ORCA (D) does poorly here** and **leader following (F) does nothing that direct walking does not**, apart from
-  queues.
+- **The ORCA reference (D), with two adaptations, is competitive in crowds**: 251/288 in mixed streams, level with C
+  (251) and close to W (257). It has no way out of concave obstacles. **Leader following (F) adds nothing to direct
+  walking** in any total.
 - **A few capable actors still do not rescue a direct majority.** With 10% P or D among direct walkers, the direct ones
   arrive 0/254 (development seeds) and at most 2/252 (held out).
+- **An earlier D result was wrong.** A bug in my adaptation made D look poor (52/132); see "Order of work".
 - **Physical authority held.** No violation in 1766 study runs; no F1 defect found.
 
 ## What was built
@@ -68,7 +70,7 @@ dotnet run -c Release --no-build --project $P -- sp3-cost     --out $O/cost --sh
 dotnet run -c Release --no-build --project $P -- bench --filter '*Sp3Benchmarks*' --job short --artifacts $O/bdn
 ```
 
-Study evidence is from `4175c3f`; cost and BenchmarkDotNet from `aa448e5`. Development seeds 47, 48, 49; held-out
+Study, cost and BenchmarkDotNet evidence are from `0769b9c`. Development seeds 47, 48, 49; held-out
 61, 62, 63. Release build without warnings; all engine test projects pass (1002 tests, 190 navigation); 27 analytic
 checks, 22 SP2 and 77 SP3 lifetime checks pass. Windows only.
 
@@ -79,27 +81,31 @@ checks, 22 SP2 and 77 SP3 lifetime checks pass. Windows only.
 3. After the freeze: a namespace alias in `HeldOut.cs` (no layout change); W's trace heading now applies on publication
    (all 1474 development runs identical); two crowd populations (P-snapshot, P-h1.2) added as comparisons after the
    held-out results had been seen. No value was changed.
+4. Also after the held-out results: **a D bug was fixed** (`0769b9c`). D made its own wall check even when
+   unconstrained, and stood where a whole-centimetre pose sat beside a corner. It now follows as A does. D's totals rose
+   (focused 52 to 81, mixed 139 to 251), so D's figures below, held-out ones included, are not first-run results. The
+   same check was probed in P on development data: its totals did not change.
 
 ## Focused fixtures (10 Hz; arrived / eligible)
 
 | Fixture | A | C | L2 | H-C+L2 | P | D | W | F | C+I300 | P+I300 | L2+ | H-P+L2+ | H-W+L2+ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| follow, 60 cm | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| follow, 60 cm | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 2/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
 | slow leader | 3/3 | 3/3 | 2/3 | 3/3 | 2/3 | 3/3 | 2/3 | 3/3 | 3/3 | 2/3 | 3/3 | 2/3 | 2/3 |
-| stopped leader | 0/2 | 2/2 | 0/2 | 2/2 | 2/2 | 0/2 | 1/2 | 0/2 | 2/2 | 1/2 | 2/2 | 2/2 | 1/2 |
+| stopped leader | 0/2 | 2/2 | 0/2 | 2/2 | 2/2 | 1/2 | 1/2 | 0/2 | 2/2 | 1/2 | 2/2 | 2/2 | 1/2 |
 | opposing pair | 0/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 0/2 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
 | standing actor | 0/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 0/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 |
 | stop and go | 0/1 | 1/1 | 0/1 | 1/1 | 1/1 | 1/1 | 1/1 | 0/1 | 1/1 | 1/1 | 0/1 | 1/1 | 1/1 |
-| overtaking | 0/3 | 2/3 | 2/3 | 2/3 | 2/3 | 1/3 | 2/3 | 0/3 | 2/3 | 2/3 | 2/3 | 2/3 | 2/3 |
-| group crossing | 0/32 | 32/32 | 26/32 | 26/32 | 26/32 | 16/32 | 31/32 | 0/32 | 23/32 | 24/32 | 29/32 | 27/32 | 31/32 |
-| transverse | 0/7 | 7/7 | 7/7 | 7/7 | 4/7 | 5/7 | 7/7 | 0/7 | 7/7 | 5/7 | 7/7 | 7/7 | 7/7 |
+| overtaking | 0/3 | 2/3 | 2/3 | 2/3 | 2/3 | 2/3 | 2/3 | 0/3 | 2/3 | 2/3 | 2/3 | 2/3 | 2/3 |
+| group crossing | 0/32 | 32/32 | 26/32 | 26/32 | 26/32 | 26/32 | 31/32 | 0/32 | 23/32 | 24/32 | 29/32 | 27/32 | 31/32 |
+| transverse | 0/7 | 7/7 | 7/7 | 7/7 | 4/7 | 7/7 | 7/7 | 0/7 | 7/7 | 5/7 | 7/7 | 7/7 | 7/7 |
 | U-trap | 0/1 | 0/1 | 1/1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 | 0/1 | 1/1 | 1/1 | 1/1 |
 | irregular U (both) | 0/2 | 0/2 | 0/2 | 2/2 | 0/2 | 0/2 | 2/2 | 0/2 | 0/2 | 0/2 | 2/2 | 2/2 | 2/2 |
 | cluster | 0/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 | 0/1 | 1/1 | 1/1 | 1/1 |
 | wall corner | 0/1 | 0/1 | 1/1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 | 0/1 | 1/1 | 0/1 | 1/1 |
-| door 90, one way | 4/8 | 3/8 | 2/8 | 3/8 | 0/8 | 0/8 | 8/8 | 4/8 | 2/8 | 0/8 | 8/8 | 8/8 | 8/8 |
+| door 90, one way | 4/8 | 3/8 | 2/8 | 3/8 | 0/8 | 2/8 | 8/8 | 4/8 | 2/8 | 0/8 | 8/8 | 8/8 | 8/8 |
 | door 90, two way | 0/16 | 0/16 | 0/16 | 0/16 | 0/16 | 0/16 | 14/16 | 0/16 | 0/16 | 0/16 | 13/16 | 10/16 | 14/16 |
-| door 180, two way | 0/16 | 0/16 | 0/16 | 0/16 | 0/16 | 6/16 | 15/16 | 0/16 | 0/16 | 0/16 | 16/16 | 16/16 | 16/16 |
+| door 180, two way | 0/16 | 0/16 | 0/16 | 0/16 | 0/16 | 4/16 | 15/16 | 0/16 | 0/16 | 0/16 | 16/16 | 16/16 | 16/16 |
 
 Nobody arrives on an occupied goal, as expected. The other fixtures are in `summaries.jsonl`.
 
@@ -107,11 +113,11 @@ Nobody arrives on an occupied goal, as expected. The other fixtures are in `summ
 
 | Set | A | C | H-C+L2 | P | D | W | F | L2+ | H-P+L2+ | H-W+L2+ |
 |---|---|---|---|---|---|---|---|---|---|---|
-| focused (132) | 36 | 87 | 87 | 74 | 52 | 124 | 34 | 122 | 116 | 125 |
-| reversed subset (75) | 2 | 39 | 38 | 33 | 28 | 68 | 2 | 57 | 57 | 68 |
-| held-out layouts, both orders (60) | 10 | 53 | 57 | 47 | 34 | 59 | 14 | 54 | 57 | 59 |
-| mixed streams 47–49, both orders (288) | 0 | 251 | 274 | 230 | 139 | 257 | 0 | – | 261 | – |
-| held-out streams 61–63, both orders (288) | 0 | 250 | 268 | 203 | 158 | 253 | 0 | – | 261 | – |
+| focused (132) | 36 | 87 | 87 | 74 | 81 | 124 | 34 | 122 | 116 | 125 |
+| reversed subset (75) | 2 | 39 | 38 | 33 | 38 | 68 | 2 | 57 | 57 | 68 |
+| held-out layouts, both orders (60) | 10 | 53 | 57 | 47 | 56 | 59 | 14 | 54 | 57 | 59 |
+| mixed streams 47–49, both orders (288) | 0 | 251 | 274 | 230 | 251 | 257 | 0 | – | 261 | – |
+| held-out streams 61–63, both orders (288) | 0 | 250 | 268 | 203 | 252 | 253 | 0 | – | 261 | – |
 
 ## By mechanism
 
@@ -125,10 +131,11 @@ Nobody arrives on an occupied goal, as expected. The other fixtures are in `summ
 - **P.** Fewer waits and refusals than walking directly, few side flips; no way out of concave obstacles. Horizon
   0.3 s is worse; 1.2 s is level on fixtures and better on held-out streams (232 against 203).
 - **D.** In its plain form an exactly head-on pair only brakes, and whole-centimetre poses turn grazing solutions into
-  refusals. With a walker-relative 1° tie break and 2 cm margin it goes from 37 to 52 of 132. Many updates have no
-  velocity satisfying all constraints (2694 on the fixtures). Taking the whole correction for unmoving peers made
-  little difference. This is an adaptation with no wall half planes and whole-step refusal underneath, so ORCA's
-  published guarantees do not apply and these numbers are not a judgement on ORCA.
+  refusals. A walker-relative 1° tie break and a 2 cm margin take it from 55 to 81 of 132 (tie break alone 70, margin
+  alone 63). Strong in crowds; no way round the trap, cluster, corner or narrow two-way door. Many updates have no
+  velocity satisfying all constraints (1782 on the focused fixtures). Taking the whole correction for unmoving peers
+  made little difference (84 against 81; mixed 257 against 251). This is an adaptation with no wall half planes and
+  whole-step refusal underneath, so ORCA's published guarantees do not apply.
 - **F.** Keeps a file together (stream 4/4) but has no way past anything stationary or head-on; without a leader it is A.
   Pure alignment is the same.
 - **Held intention (I).** C+I300 is below C (77 against 87), P+I300 about level with P. It did not remove C's cadence
@@ -141,24 +148,25 @@ Development and held-out streams agree. Arrived by policy, both orders, held-out
 | Population | Capable | A |
 |---|---|---|
 | half P, half A | 75/140 (60/140) | 4/148 (8/148) |
-| half D, half A | 43/140 (36/140) | 4/148 (8/148) |
+| half D, half A | 69/140 (69/140) | 4/148 (8/148) |
 | 10% P | 7/34 (16/36) | 0/254 (2/252) |
-| 10% D | 8/34 (7/36) | 0/254 (2/252) |
+| 10% D | 8/34 (10/36) | 0/254 (2/252) |
 
 In the eight-policy mixture, H-C+L2 arrives 29/30 (36/36), C 35/40 (35/40), W 28/34 (31/36), H-P+L2+ 29/30 (34/36),
-P 33/42 (26/38), D 19/36 (19/34), A 11/42 (10/38), F 8/34 (2/30).
+P 33/42 (26/38), D 27/36 (27/34), A 11/42 (10/38), F 8/34 (2/30).
 
 ## Hard collision and soft avoidance
 
 With hard collision off and soft avoidance off, everybody arrives. With hard on and soft off, everybody behaves as A.
-Soft only, W and F arrive 26/26, C 7/26, P 8/26 and D 11/26: predictive and sampling avoidance can do much worse than
+Soft only, W and F arrive 26/26, C 7/26, P 8/26 and D 12/26: predictive and sampling avoidance can do much worse than
 walking through each other when nothing forces them apart.
 
 ## Cadence (10 / 20 / 30 Hz)
 
 - W and L2+ stay successful on the trap and two-way door at all three; W loses overtaking (2/3, 1/3, 0/3).
 - C and C+I drop from 3/3 to 1/3 in close following, with up to 155 reversals. P loses one there.
-- P and D lose overtaking arrivals at 30 Hz. A hold of 100 to 600 ms did not fix this.
+- P loses an overtaking arrival at 30 Hz, and D its 4/16 on the two-way door at 20 and 30 Hz. A hold of 100 to 600 ms
+  did not fix the close-following cases.
 
 ## Search allowance
 
@@ -174,15 +182,15 @@ has arrived. Opposing crowds end in different states per policy, and A and F1 ar
 
 | ms per tick, 90 cm | 128 one way | 512 one way | 1024 one way | 1024 opposing |
 |---|---|---|---|---|
-| F1 / A | 0.35 / 0.38 | 1.3 / 1.5 | 2.8 / 2.9 | 3.8 / 4.1 |
-| C / P | 0.76 / 0.70 | 3.7 / 3.9 | 8.2 / 8.8 | 11 / 31 |
-| D / W | 1.19 / 0.68 | 7.0 / 2.9 | 17 / 6.3 | 28 / 13 |
-| F | 0.84 | 4.4 | 9.8 | 13 |
-| L2 / L2+ | 2.4 / 1.6 | 5.8 / 6.4 | 13 / 18 | 20 / 46 |
-| L2+ with allowance | 1.0 | 4.4 | 9.1 | 16 |
-| H-C+L2 / H-P+L2+ | 0.96 / 1.25 | 5.1 / 7.0 | 10 / 16 | 46 / 56 |
+| F1 / A | 0.28 / 0.29 | 1.3 / 1.4 | 2.8 / 3.0 | 3.9 / 4.1 |
+| C / P | 0.73 / 0.71 | 3.8 / 4.0 | 8.2 / 9.1 | 11 / 31 |
+| D / W | 0.98 / 0.70 | 7.1 / 2.9 | 17 / 6.4 | 29 / 13 |
+| F | 0.89 | 4.4 | 9.8 | 13 |
+| L2 / L2+ | 0.93 / 1.04 | 5.6 / 6.4 | 13 / 18 | 21 / 45 |
+| L2+ with allowance | 1.07 | 4.4 | 9.0 | 16 |
+| H-C+L2 / H-P+L2+ | 0.98 / 1.21 | 4.7 / 7.1 | 10 / 16 | 47 / 58 |
 
-The allowance (16 searches and 8000 expansions per update) cut L2+ at 1024 opposing from 46 to 16 ms, deferring
+The allowance (16 searches and 8000 expansions per update) cut L2+ at 1024 opposing from 45 to 16 ms, deferring
 262,859 requests over 300 ticks; progress was not worse (12 against 8.5 cm/s, both nearly jammed).
 
 - **Allocation.** No collection of any generation in a measured window. F1, A and most free-flowing cases allocate 0 B
@@ -224,7 +232,8 @@ and policy assignment is still outside simulation state.
 | Partial, multi-ended local search with retry and a shared allowance | Carry forward; the allowance should be part of the design |
 | Kept-side boundary following | Carry forward as a game-author option; needs a bound on excursion before it is usable |
 | Directional sampling (C) | Still a sound cheap baseline; cadence sensitivity unresolved |
-| Held passing side, leader following, this ORCA adaptation | Do not take forward as they are |
+| Reciprocal half planes (D) | Worth carrying as a crowd option beside C; needs wall constraints and a principled margin |
+| Held passing side, leader following | Do not take forward as they are |
 | Two-way doorways | Further work on area or portal guidance (N01/N02) before judging local rules |
 | Production seam | Needs pending-then-commit strategy memory and route look-ahead |
 
