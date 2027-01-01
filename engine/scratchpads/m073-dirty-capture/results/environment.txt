@@ -1,0 +1,18 @@
+Date: 2027-01-01 / 02. Source revision of the engine: 4d49d0344ebf3211abc8c036564eb4bd12966e63.
+Host: Intel Core i7-8650U (4 cores, 8 logical), L2 1 MB, L3 8 MB, 17 GB RAM, laptop, "High performance" power plan.
+OS: Windows 11 Pro 10.0.26300. SDK 10.0.404, runtime 10.0.15, x64 RyuJIT, Release, workstation GC (defaults).
+Shared development machine: other applications were running (4 % CPU load sampled just before the study).
+Timings are diagnostic. No controlled-performance qualification was planned or done.
+
+Commands, from engine/scratchpads/m073-dirty-capture:
+  dotnet build -c Release M073.DirtyCapture.Scratchpad.csproj
+  dotnet run -c Release --no-build --project M073.DirtyCapture.Scratchpad.csproj -- verify
+  dotnet run -c Release --no-build --project M073.DirtyCapture.Scratchpad.csproj -- study --out results/study.jsonl
+  dotnet run -c Release --no-build --project M073.DirtyCapture.Scratchpad.csproj -- bench --filter '*' --artifacts results/bdn
+  python summarize.py > results/study-tables.md
+
+Provenance: study.jsonl holds one full run of all stages except "fragmented", which was added afterwards and
+appended (study ... fragmented). The Mutation and Sequence BenchmarkDotNet reports are from the full bench run;
+the Capture report is from a rerun (--filter '*.CaptureBenchmarks.*') after its baseline was corrected: the
+first baseline emptied the dirty set with a memset over the whole capacity, which capture does not do.
+BenchmarkDotNet logs are not committed.

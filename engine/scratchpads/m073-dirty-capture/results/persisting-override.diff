@@ -1,0 +1,52 @@
+0a1
+> // M073-SP1 copy of src/Engine.Simulation/Persisting.cs. Only the Store members down to Grew() differ.
+59,63c60,62
+<     /// <summary>One byte per block of keys, set by every change; null while the world is not persisted.</summary>
+<     internal byte[]? Dirty;
+< 
+<     /// <summary>A block is the keys that agree above this many bits.</summary>
+<     internal int BlockShift;
+---
+>     // M073-SP1: the block flags of production are replaced by per key tracking. Null means not tracked, which
+>     // costs the same one test that an unpersisted production world pays.
+>     internal DirtyKeys? Keys;
+78,101c77
+<     internal void MarkChanged(int key)
+<     {
+<         if (Dirty is not { } dirty)
+<         {
+<             return;
+<         }
+< 
+<         // Tested first: partitions of a pass share the cache lines of the flags.
+<         ref var flag = ref dirty[key >> BlockShift];
+<         if (flag == 0)
+<         {
+<             flag = 1;
+<         }
+<     }
+< 
+<     /// <summary>Starts tracking with every block changed.</summary>
+<     internal void Track(int shift)
+<     {
+<         BlockShift = shift;
+<         Dirty = new byte[BlockCount(shift)];
+<         Dirty.AsSpan().Fill(1);
+<     }
+< 
+<     internal void Untrack() => Dirty = null;
+---
+>     internal void MarkChanged(int key) => Keys?.Mark(key);
+103,111c79,80
+<     /// <summary>Called when the key arrays grew. Blocks without rows need no flag yet.</summary>
+<     private protected void Grew()
+<     {
+<         if (Dirty is { } dirty && BlockCount(BlockShift) is var blocks && blocks > dirty.Length)
+<         {
+<             Array.Resize(ref dirty, blocks);
+<             Dirty = dirty;
+<         }
+<     }
+---
+>     /// <summary>Called when the key arrays grew. Only ever under exclusive access.</summary>
+>     private protected void Grew() => Keys?.Resize(KeyCapacity);

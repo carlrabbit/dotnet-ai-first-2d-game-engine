@@ -17,6 +17,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
+| M073-SP1: atomic dirty-capture feasibility | Measured results — 2027-01-02; planner review pending | persistence mechanism decision, store layout or record encoding changes, saved populations above 10^5 | research only; persistence contract unchanged | `engine/scratchpads/m073-dirty-capture/SP1-FINDINGS.md` |
 | Greenfield technical architecture discussions | Reconciled technical directions — 2026-12-25 | implementation planning and material decision changes | research only; agreed directions and open engineering choices | `docs/research/technical-architecture-discussions.md` |
 | Engine implementation transition | Transition assessment with M054 reconciliation — 2026-12-25 | greenfield core milestone planning | research only; no implementation authority | `docs/research/engine-implementation-transition-2026-12-24.md` |
 | Game-led engine pivot | Current owner direction — updated 2026-12-24 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |

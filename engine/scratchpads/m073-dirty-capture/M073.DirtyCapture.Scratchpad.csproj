@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- M073-SP1 research. Deliberately outside Engine.slnx and every validation suite.
+       The engine core is compiled from its own sources, unchanged, except Persisting.cs: that file is replaced
+       by Engine/Persisting.Tracked.cs, which swaps the block flags for per key tracking. Nothing under
+       engine/src is modified, and this assembly is not the production one. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Production has InternalsVisibleTo, which silences this for the linked sources. -->
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Engine.Simulation/**/*.cs"
+             Exclude="../../src/Engine.Simulation/Persisting.cs;../../src/Engine.Simulation/bin/**;../../src/Engine.Simulation/obj/**"
+             Link="Linked/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
