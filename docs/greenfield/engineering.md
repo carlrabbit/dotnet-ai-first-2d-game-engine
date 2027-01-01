@@ -48,6 +48,7 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 - [Items, resources and inventory](inventory.md): item authoring, stock and collections, containment, mass and access policies, pickup and drop, destruction, commands and measured limits (M068).
 - [Objectives and decision-making](decision-making.md): bounded search, detached projections, plans, commitment, gather/evaluate/commit composition, commands and measured limits (M070; M069 claim integration).
 - [Coordination claims](coordination.md): voluntary exclusive and quantity claims, plan obligations, activity adoption, detached claim projections, the integrated settlement example, commands and measured limits (M069).
+- [Persistence](persistence.md): accepted save and load verification standard; not implemented.
 
 ## Scratchpads (owner-agreed 2026-12-29)
 

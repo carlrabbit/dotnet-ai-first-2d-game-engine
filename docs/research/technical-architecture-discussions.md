@@ -163,6 +163,8 @@ Exact coordinate encoding, map/import schema, index/rasterization algorithms, na
 
 ## Agreed: persistence — concrete technical design — 2026-12-25
 
+Verification standard decided 2027-01-01: see [greenfield persistence](../greenfield/persistence.md). A loaded run need not match an uninterrupted one, and memory order is not saved.
+
 Refines [world residency and persistence](simulation-time-and-fidelity-2026-12-20.md). In-memory authoritative simulation with checkpoint persistence, not database-driven gameplay.
 
 - Select SQLite as persistence container, with direct Microsoft.Data.Sqlite access rather than EF Core or relational domain modeling. Typed source-generated serialization preferred; MessagePack, System.Text.Json source generation and explicit dense binary encodings are candidates, not mandatory uniform codecs. Verify deployment compatibility and performance.
