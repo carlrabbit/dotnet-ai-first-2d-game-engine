@@ -104,6 +104,88 @@ public class RoundTripTests
     }
 
     [Test]
+    public async Task Building_and_fertilizing_survive_a_load()
+    {
+        using var folder = new Folder();
+        var original = new ActivityWorld();
+        var site = original.SpawnSite(10);
+        var machine = original.SpawnMachine(1_000, 0);
+        var depot = original.SpawnDepot(100);
+        var workers = new[] { original.SpawnWorker(), original.SpawnWorker() };
+        var farmers = new[] { original.SpawnFarmer(), original.SpawnFarmer() };
+        foreach (var worker in workers)
+        {
+            original.Clock.Execute(original.Build.Start, new ActivityStart<BarricadeJob>(
+                worker, new BarricadeJob(site, SimulationDuration.FromSeconds(1), false)));
+        }
+
+        // The second farmer waits for the machine the first one uses.
+        foreach (var farmer in farmers)
+        {
+            original.Clock.Execute(original.Fertilize.Start, new ActivityStart<FertilizeJob>(
+                farmer, new FertilizeJob(machine, depot, 10, 7, SimulationDuration.FromSeconds(1), default, SynthesisOutcome.None)));
+        }
+
+        original.Clock.AdvanceBy(SimulationDuration.FromMilliseconds(1_500));
+        foreach (var actor in workers.Append(farmers[0]))
+        {
+            await Assert.That(original.Clock.Execute(original.Runtime.Status, actor)).IsEqualTo(ActivityStatus.Running);
+        }
+
+        await SameNowAndLater(original, () => new ActivityWorld(), original.SaveOnce(folder), original.Clock);
+    }
+
+    [Test]
+    public async Task A_machine_a_torch_and_a_character_survive_a_load()
+    {
+        using var folder = new Folder();
+        var original = new ReferenceGame();
+        original.SpawnMachine(500, 200);
+        original.SpawnTorch(300);
+        original.SpawnCharacter();
+        original.Clock.AdvanceBy(SimulationDuration.FromSeconds(1));
+
+        await SameNowAndLater(original, () => new ReferenceGame(), original.SaveOnce(folder), original.Clock);
+    }
+
+    [Test]
+    public async Task A_homestead_with_stock_members_and_knowledge_survives_a_load()
+    {
+        using var folder = new Folder();
+        var world = new GoodsWorld();
+        var original = new FarmHomestead(world);
+        var depot = world.Clock.Execute(original.SpawnMachine, (original.Synthesis.Recipes.IdOf("fertilizer"), 100, 50, 10_000)).Id;
+        var scout = world.SpawnPerson(0, 0);
+        var settlement = world.Clock.Setup(context =>
+        {
+            var id = context.CreateEntity();
+            context.Write(original.Members).Add(scout, id, new(0));
+            return id;
+        });
+        world.Clock.Execute(original.Synthesis.Start, depot);
+        world.Clock.AdvanceBy(SimulationDuration.FromSeconds(4));
+        await Assert.That(world.Clock.Execute(original.Pack, (depot, 1, default)).Reason).IsNull();
+        await Assert.That(world.Clock.Execute(original.Report, new(scout, settlement, depot)).Reason).IsNull();
+        await Assert.That(world.Clock.Execute(original.Synthesis.Start, depot).Reason).IsNull();
+        world.Clock.AdvanceBy(SimulationDuration.FromSeconds(1));
+        var path = original.SaveOnce(folder);
+        await Assert.That(world.Clock.Execute(original.KnownSacks, new(scout, depot))).IsEqualTo(1L);
+
+        await SameNowAndLater(original, () => new FarmHomestead(new GoodsWorld()), path, original.Clock);
+    }
+
+    private static async Task SameNowAndLater<TGame>(TGame original, Func<TGame> compose, string path, SimulationCoordinator clock)
+        where TGame : class, IPersistentGame
+    {
+        var loaded = Saves.Loaded(path, compose);
+        await Assert.That(Dumps.Differences(WorldDump.Of(clock), WorldDump.Of(loaded.Clock))).IsEqualTo("");
+        clock.AdvanceBy(SimulationDuration.FromSeconds(60));
+        loaded.Clock.AdvanceBy(SimulationDuration.FromSeconds(60));
+        await Assert.That(Dumps.Differences(WorldDump.Of(clock), WorldDump.Of(loaded.Clock))).IsEqualTo("");
+        GC.KeepAlive(original);
+    }
+
+    [Test]
     public async Task An_empty_composition_of_every_example_saves_and_loads()
     {
         using var folder = new Folder();
