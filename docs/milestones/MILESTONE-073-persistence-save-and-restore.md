@@ -62,7 +62,7 @@ The invariants are binding. Named techniques are recommendations unless marked o
 
 ### Composition and coverage
 
-- Composing a world (registering stores, queues, operations, periodic systems, participants) is separate from populating it. Load composes and restores; it never seeds the initial population, so destroyed initial objects stay destroyed.
+- Composing a world (registering stores, queues, operations, periodic systems, participants) is separate from populating it. Composition creates no entities, values or requests. Load composes and restores; it never seeds the initial population, so destroyed initial objects stay destroyed. The staged decision composition creates a dispatcher entity while composing today (`DecisionMaking.cs`, `ComposeStaged`) and must move that into population.
 - **Fail closed:** every registered store is either persisted or explicitly declared derived or scratch. Saving a composition with an unaccounted store is refused.
 - State that lives outside stores needs its own persistence contract or moves into a store. The engine cannot detect hidden C# fields, so the contract must be documented. Known cases: the coordinator clock and periodic schedules, activity reason texts, and the example's decision-maker, zombie and stocking lists. This list comes from reading code and may be incomplete.
 
@@ -78,7 +78,7 @@ The rule: anything a stored value can refer to is restored exactly; anything onl
 
 ### Consistent boundary
 
-- Capture is a coordinator host operation and needs a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. A budget-limited or same-instant-limited advance is therefore not a save point.
+- Capture is a coordinator host operation and needs a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. The rule is what is still due, not the advance status: a budget-limited call that stopped between instants is settled.
 - At a settled instant no wave position, dispatched request or handoff slot needs saving. Handoff and observation buffers are scratch. Background computation held by the host outside stores is not saved; the state that caused it must let it be asked again.
 - Persistence is offered for coordinated worlds.
 - The host supplies the recovery cadence. A due checkpoint is captured at the next settled instant; the coordinator gets no wall clock.
@@ -92,7 +92,7 @@ The rule: anything a stored value can refer to is restored exactly; anything onl
 
 ### Compatibility identity
 
-Recommended: the manifest records the format version, a schema description of every persisted store, the module version ID of each engine and game assembly the composition names, and a content hash for the produced world and each data-authored definition set. Load compares all of them and reports which differs. This relies on deterministic builds giving a stable module version ID.
+Recommended: the manifest records the format version, a schema description of every persisted store, the module version ID of each engine and game assembly the composition names, a content hash for the produced world and each data-authored definition set, and a composition fingerprint. The fingerprint covers the ordered names of stores, queues, periodic systems, activity groups, movement policies and locomotions, and the options the game declares. It is needed because saved values hold positions in these lists (`Mover.Policy`, `PlanHeader.Group`), and options such as `DecisionOptions` change composition without changing the build. These names must be unique and stable. Load compares all of them and reports which differs. This relies on deterministic builds giving a stable module version ID.
 
 ### Publication
 
@@ -131,7 +131,7 @@ Reason: this does not depend on an atomic replace of an existing file, which the
 - **AC-09:** Explicit save publishes under the rules above; after a failure or process kill at any step the previous valid save still loads.
 - **AC-10:** Block-wise dirty tracking captures only changed blocks, yields the same loadable state as a full capture, and adds no warmed allocation.
 - **AC-11:** Periodic recovery checkpoints are consistent, write without pausing the simulation for disk I/O, and a stale one never supersedes a newer one.
-- **AC-12:** Capture pause, memory, disk bytes and save and load duration are measured on a representative settlement, and a default checkpoint cadence is chosen from them.
+- **AC-12:** Capture pause, memory, disk bytes, write cost added by dirty tracking and save and load duration are measured on a representative settlement, and a default checkpoint cadence is chosen from them.
 - **DOC-01:** An operative `docs/greenfield/persistence.md`, plus the affected statements in the simulation, temporal, activity, navigation and engineering documents and the exact commands.
 
 ## Execution obligation ledger
@@ -142,7 +142,7 @@ Reason: this does not depend on an atomic replace of an existing file, which the
 
 Integration tests on real stores and real SQLite files, each run with its own temporary directory.
 
-- **Identity after load:** compare every persisted store by identity and key between the saved and loaded world. The loaded world is created after other worlds, catalogs and reason codes, so that untranslated numbers fail.
+- **Identity after load:** compare every persisted store by identity and key between the saved and loaded world, reading through the public store interface and not through the codec under test. The loaded world is created after other worlds, catalogs and reason codes, so that untranslated numbers fail.
 - **Fresh process:** at least one integrated settlement scenario saves in one process and loads and continues in another.
 - **Continue after load**, one per subsystem in AC-04 to AC-06, saved mid-flight: for example a suspended activity holding a claim, a mover part way along a route, a deferred plan activation, a scheduled and a coalesced request. Assert completion and conservation (nothing lost, duplicated or left reserved), not equality with an uninterrupted run.
 - **Negative cases:** stale entity and request references stay stale; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
