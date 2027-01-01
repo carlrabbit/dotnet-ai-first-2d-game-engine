@@ -205,10 +205,13 @@ Refines [persistence — concrete technical design](#agreed-persistence--concret
 - Loading creates new runtime IDs. A save refers to entities and requests by labels local to that save; no GUIDs, since nothing names an entity outside its own save. Restoring runtime IDs was proposed and rejected.
 - A working file receives changed blocks, as on 2026-12-25. Writing a complete new file on every save was proposed and dropped.
 - Copy and swap publishes an explicit save: copy the working file, check the copy, rename it over the previous save.
-- Raw timings are no basis for acceptance or cadence, because the development machine is shared.
+- The accepted loss of a few seconds is the lag of streaming changed state asynchronously into the working file. It does not justify a snapshot on a timer; a planner proposal for one every 5 seconds was rejected.
+- Raw timings are no basis for acceptance, because the development machine is shared.
 
-Planner proposals presented in the round and not individually confirmed: SQLite only in a new `Engine.Persistence` project; saving refuses an unaccounted store; composing a world creates no state; capture only when nothing is due; the host sets the checkpoint cadence; observation history is not saved; one milestone.
+Planner proposals presented in the round and not individually confirmed: SQLite only in a new `Engine.Persistence` project; saving refuses an unaccounted store; composing a world creates no state; capture only when nothing is due; the host sets the stream budget; observation history is not saved; one milestone.
 
 Planner decision after the round, following [project guidance](../PROJECT-GUIDANCE.md): a save depends only on what it uses, by name, so added content keeps older saves loading. Changed rules and values are not detected.
 
-Open technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, blocks and change tracking, background capture and cadence, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.
+Planner resolution of consistent recovery under streaming: streamed blocks stay pending beside the last consistent point, and a pass closes by capturing only the blocks still dirty at one settled instant and committing a new manifest.
+
+Open technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, blocks and change tracking, stream budget, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.

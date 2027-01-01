@@ -34,6 +34,7 @@ Reasons: no requirement asks for an exact match; the agreed concurrency directio
 
 - **Loading creates new runtime IDs.** A save never restores them. References are written as labels that mean something only inside that save. No GUIDs, because nothing names an entity outside its own save.
 - **A working file receives the changed blocks,** as the December design describes, instead of every save writing all state anew.
+- **Changed state is streamed, not snapshotted on a timer.** While the game runs, changed blocks flow asynchronously into the working file. The accepted loss of a few seconds after a crash is the lag of that stream.
 - **Copy and swap.** An explicit save is published by copying the working file, checking the copy and renaming it over the previous save. See [Working file and publication](#working-file-and-publication).
 - **Raw timings decide nothing here,** because the development machine is shared. Acceptance uses bytes, allocations, retained memory and structural checks, as [performance policy](../greenfield/performance.md) already requires. Durations may be reported as diagnostics.
 
@@ -48,14 +49,14 @@ From [Persistence — concrete technical design, 2026-12-25](../research/technic
 - Immutable definitions, produced initial world and mutable save state are separate. Saves reference compatible content. Deletions are preserved.
 - Round trips within the same supported build. Incompatible saves are rejected safely. No legacy saves, cross-version support, migration framework or event sourcing.
 - Activities resume from persisted position, waits, claims and cleanup duties, never from .NET async state ([activity execution](../research/technical-architecture-discussions.md#agreed-activity-execution--2026-12-25)).
-- **Recovery loss:** losing a few seconds after a crash is acceptable, inconsistent recovery is not ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)). The December design wanted the cadence from measurement; it is now a host setting, see the consistent boundary.
+- **Recovery loss:** losing a few seconds after a crash is acceptable, inconsistent recovery is not ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)). The loss is the lag of the stream, see [Streaming and recovery points](#streaming-and-recovery-points).
 - Runtime definition IDs are not persistence identities; stable authored names are ([project guidance](../PROJECT-GUIDANCE.md)).
 
 ### Planner decisions (2027-01-01)
 
 Taken under the pinned guide's planner scope; the owner can revise them.
 
-- **One milestone** for explicit save, revision blocks and recovery checkpoints. They are one capability, and capture contracts shaped without blocks would be reworked in every subsystem. Build the explicit save first.
+- **One milestone** for explicit save, revision blocks, streaming and recovery points. They are one capability, and capture contracts shaped without blocks would be reworked in every subsystem. Build the explicit save first.
 - **Compatibility follows what a save uses.** Added content keeps older saves loading, as [project guidance](../PROJECT-GUIDANCE.md) requires. See Compatibility.
 
 ## Architecture and invariants
@@ -87,10 +88,10 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 
 ### Consistent boundary
 
-- Capture is a coordinator host operation and needs a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. The rule is what is still due, not the advance status: a budget-limited call that stopped between instants is settled.
+- Every capture, of one streamed block or of a consistent point, is a coordinator host operation at a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. The rule is what is still due, not the advance status: a budget-limited call that stopped between instants is settled.
 - At a settled instant no wave position, dispatched request or handoff slot needs saving. Handoff and observation buffers are scratch. Background computation held by the host outside stores is not saved; the state that caused it must let it be asked again.
 - Persistence is offered for coordinated worlds.
-- The host supplies the recovery cadence. The suggested default is 5 seconds of real time (planner decision), which follows from the accepted loss of a few seconds and not from a timing. If the previous write is still running, the next checkpoint waits for it. A due checkpoint is captured at the next settled instant; the coordinator gets no wall clock.
+- The host drives the stream between advances and sets its budget, the amount captured per call. There is no snapshot timer, and the coordinator gets no wall clock.
 
 ### Load
 
@@ -119,32 +120,31 @@ Added definitions load; stores and systems that the save does not know start emp
 
 A save must never be lost to a failed or interrupted write.
 
-- Changed blocks are written into a working file while the game runs. An explicit save writes what is still missing and publishes. The working file by itself is not a loadable save unless it holds one consistent instant.
-- A failed or interrupted save or checkpoint leaves the previous valid one loadable.
+- Changed blocks are streamed into a working file while the game runs. An explicit save captures what is still missing and publishes.
+- A failed or interrupted save or stream leaves the previous valid one loadable.
 - A SQLite transaction alone is not enough for durable publication; journal and write-ahead files are handled explicitly.
-- Explicit saves and recovery checkpoints are separate, and a late background write never supersedes a newer one.
+- Explicit saves and recovery points are separate, and a late background write never supersedes a newer one.
 
 **Owner decision (2027-01-01): copy and swap.** The steps and rules below are the planner's elaboration of it.
 
-1. **Capture.** At a settled instant, changed blocks, deletions and non-store state are copied into detached memory. The simulation pauses only for this step.
-2. **Commit to the working file.** In the background, one SQLite transaction writes the blocks and a manifest naming the instant. The working file therefore always holds exactly one consistent instant, and a recovery checkpoint ends here. Preparing blocks from different instants is not needed, because regular checkpoints already keep the remaining changes small.
-3. **Publish, for an explicit save only.** SQLite copies the working file to a temporary file beside the save. That copy is closed without journal files, flushed, reopened and checked, then renamed over the previous save. Until the rename, the previous save is untouched.
+1. **Capture the rest.** At a settled instant, every block still changed since it was last streamed, its deletions and the non-store state are copied into detached memory. The simulation pauses only for this step.
+2. **Commit a consistent point.** In the background, one SQLite transaction writes them together with a manifest. This is the same step that ends a stream pass, see [Streaming and recovery points](#streaming-and-recovery-points).
+3. **Publish.** SQLite copies the working file to a temporary file beside the save. That copy is closed without journal files, flushed, reopened and checked, then renamed over the previous save. Until the rename, the previous save is untouched.
 
 Rules that follow:
 
 - "Saved" is reported after the rename, not after capture. Exit waits for it. A failure is reported and the previous save stays.
-- One write runs at a time. An explicit save is never dropped in favour of a checkpoint, and no checkpoint is committed between its commit and its copy.
-- Blocks count as clean only once their transaction commits. If it fails, they are dirty again.
-- Loading assigns new runtime identities, so labels change and the first checkpoint after a load writes every block.
-- Each session uses its own working file. One left by a crash is kept until the new session has committed its first checkpoint and the host has accepted or declined recovery.
+- One write runs at a time. Streaming waits between the commit of an explicit save and the end of its copy, while the simulation continues.
+- A manifest is committed only after every streamed block it names has been written. If a write fails, its blocks are dirty again and the point is not committed.
+- Loading assigns new runtime identities, so labels change and every block is dirty after a load. The stream writes them progressively; until the first consistent point, a crash goes back to the loaded save.
+- Each session uses its own working file. One left by a crash is kept until the new session has committed its first consistent point and the host has accepted or declined recovery.
 - On Windows, do not use `ReplaceFile` without a backup name: its [documented error 1176](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-replacefilew#return-value) leaves no file under the save's name. Prefer a same-directory `MoveFileEx` with replace and write-through, and prove it with the failure tests below.
+- On Windows the rename fails while another program holds the save open. Retry for a bounded time, then report the failure; the previous save stays and the working file still holds the instant.
 
 | Alternative | Why not |
 |---|---|
 | Update the published save in place, in one transaction | Least disk work, but the only good copy is the file being written, and each save slot needs its own change tracking. |
-| Close the working file and rename it into place | No copy, but the next checkpoint must first rebuild a complete working file. |
-
-- On Windows the rename fails while another program holds the save open. Retry for a bounded time, then report the failure; the previous save stays and the working file still holds the instant.
+| Close the working file and rename it into place | No copy, but streaming must first rebuild a complete working file. |
 
 Cost: an explicit save rewrites the whole file in the background and briefly needs room for a second copy.
 
@@ -157,16 +157,26 @@ Cost: an explicit save rewrites the whole file in the background and briefly nee
 
 The populations are planning assumptions. Knowledge and items dominate, and a large per-cell field would add to this: one million cells at 4 bytes is 4 MB.
 
-### Blocks, dirty tracking and recovery checkpoints
+### Streaming and recovery points
 
 - Stores define persistence blocks. Dirtiness is tracked at the commit boundary for every change, including additions, removals and deletions, whether or not anything observes.
-- A checkpoint captures detached copies of all changed blocks and the non-store state at one settled instant; serializing and writing then run in the background. Unchanged blocks may be reused from earlier preparation. Blocks from different instants never form a checkpoint.
-- An explicit save does not depend on background preparation to be correct. It pauses semantic time only while it captures every remaining changed block; committing and publishing follow in the background.
 - Dirty tracking keeps warmed unobserved writes allocation free ([performance policy](../greenfield/performance.md)).
+- **Streaming.** Between advances, a budgeted number of changed blocks is copied into detached memory and marked as streamed; serializing and writing run in the background. A streamed block that changes again, or whose write fails, is dirty again. Streamed blocks come from different instants, as the December design allows.
+- **Streamed blocks are pending.** The working file keeps them beside the blocks of the last consistent point and never overwrites those. A manifest names which version of each block belongs to that point. A crash in the middle of a stream therefore loads the last consistent point and ignores pending blocks.
+- **Closing a pass.** A pass ends when every block that was dirty at its start has been streamed. At the next settled instant, only the blocks still dirty and the non-store state are captured, and one transaction commits them with a new manifest. Replaced versions are then removed.
+- **Why this is consistent:** a block that is not dirty has not changed since it was streamed, so its streamed content is also its content at the closing instant. All other blocks are captured at that instant.
+- **Cost:** the closing capture follows what changed during the pass, not the world size. Blocks that change all the time, such as those of moving actors, are in every closing capture, so the stream may leave them for it. No pass starts while nothing has changed.
+- **Loss after a crash** is the time since the last consistent point: at most the running pass, its closing commit and what followed. The budget controls it. The coordinator reports that lag in simulation time and the amount still pending, so a game can hold it to a few seconds.
+- An explicit save does not depend on the stream to be correct. It uses whatever was streamed and captures the rest, even if nothing was streamed.
+
+| Alternative | Why not |
+|---|---|
+| Capture all changes on a fixed timer | The whole change set is copied at once, and the stream exists to avoid that. |
+| Freeze an instant and keep the old content of blocks that change before they are written | No closing capture, but every write must check for it, and the December design rules out general copy-on-write. |
 
 ## Scope and exclusions
 
-**In scope:** all authoritative engine state (simulation core, spatial bodies, needs, activities, inventory and items, claims, knowledge and perception, plans, movement), game-registered state, explicit save, load with validation, revision blocks, recovery checkpoints, and the example compositions needed to prove them.
+**In scope:** all authoritative engine state (simulation core, spatial bodies, needs, activities, inventory and items, claims, knowledge and perception, plans, movement), game-registered state, explicit save, load with validation, revision blocks, streaming with recovery points, and the example compositions needed to prove them.
 
 **Not in scope:** legacy persistence or formats, cross-version migration, event sourcing, world streaming, statistical fidelity, save UI and slot management beyond the publication rules above, compression or encryption, several processes writing one slot, Linux and NativeAOT qualification, and the order-dependent behaviour below.
 
@@ -181,9 +191,9 @@ The populations are planning assumptions. Knowledge and items dominate, and a la
 - **AC-07:** Load activates only a fully validated world, without gameplay side effects, and a failure leaves running world and files untouched.
 - **AC-08:** Incompatible, corrupt or truncated saves are rejected with a reason that names the difference.
 - **AC-09:** Explicit save publishes under the rules above; after a failure, a process kill at any step, or a save file held open by another program, the previous valid save still loads and the failure is reported.
-- **AC-10:** Block-wise dirty tracking captures only changed blocks, yields the same loadable state as a full capture, and adds no warmed allocation.
-- **AC-11:** Periodic recovery checkpoints are consistent, write without pausing the simulation for disk I/O, and a stale one never supersedes a newer one.
-- **AC-12:** On a representative settlement, file size per store, bytes captured and written per checkpoint, managed allocations and retained memory of capture are reported. Captured bytes follow the changed blocks and not the world size, and repeated checkpoints do not grow retained memory. No timing is an acceptance criterion.
+- **AC-10:** Block-wise dirty tracking streams only changed blocks; a consistent point built from streamed blocks and a closing capture loads to the same state as a full capture of that instant; dirty tracking adds no warmed allocation.
+- **AC-11:** Changed state is streamed while the simulation runs, without waiting for disk I/O and without a snapshot timer. A crash at any moment, including in the middle of a pass, recovers the last consistent point; pending blocks are never loaded, an older point never supersedes a newer one, and the lag is reported.
+- **AC-12:** On a representative settlement, file size per store, bytes streamed and bytes captured at closing, managed allocations and retained memory are reported. One host call captures no more than its budget, except when it closes a pass or saves explicitly. Closing bytes follow the blocks still dirty and not the world size, and repeated passes do not grow retained memory or leave replaced versions behind. No timing is an acceptance criterion.
 - **AC-13:** A save made before content was added still loads; removing or renaming something it uses, or changing a stored layout, rejects it.
 - **DOC-01:** An operative `docs/greenfield/persistence.md`, plus the affected statements in the simulation, temporal, activity, navigation and engineering documents and the exact commands.
 
@@ -201,8 +211,9 @@ Integration tests on real stores and real SQLite files, each run with its own te
 - **Continue after load**, one per subsystem in AC-04 to AC-06, saved mid-flight: for example a suspended activity holding a claim, a mover part way along a route, a deferred plan activation, a scheduled and a coalesced request. Assert completion and conservation (nothing lost, duplicated or left reserved), not equality with an uninterrupted run.
 - **Negative cases:** dead entity and request references stay dead and distinct; an undeclared label is rejected; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
 - **Publication failures (on Windows):** inject a failure at every publication step, kill the process during a write, and hold the save open from a second handle during the rename; the previous valid save must load each time.
-- **Dirty tracking:** after varied mutations, including removals and entity destruction, an incremental checkpoint loads to the same state as a full capture of the same instant.
-- **Background checkpoint:** block the writer, show that the simulation still advances and mutates, then release it; the loaded result equals the state at its capture instant. This proves the independence from disk without a timing.
+- **Dirty tracking and streaming:** mutate between the calls of one pass, including removals, entity destruction and changes to blocks already streamed. The closed point loads to the same state as a full capture of the closing instant.
+- **Crash during a pass:** kill the process with pending blocks written but no new manifest; the previous consistent point loads exactly.
+- **Independence from disk:** block the writer, show that the simulation still advances and mutates, then release it; the next consistent point equals the state at its closing instant. This needs no timing.
 - Existing allocation tests still pass, including with dirty tracking active.
 
 **Execution and verification feasibility:**
