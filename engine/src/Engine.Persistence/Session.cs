@@ -304,15 +304,17 @@ public sealed class PersistenceSession : IDisposable
         long committed, committedAt;
         bool failing;
         int discarded;
+        PersistenceIssue? error;
         lock (_writer.Gate)
         {
-            (committed, committedAt, failing, discarded) = (_writer.CommittedPoint, _writer.CommittedAt, _writer.Failing, _writer.Discarded);
+            (committed, committedAt, failing, discarded, error) =
+                (_writer.CommittedPoint, _writer.CommittedAt, _writer.Failing, _writer.Discarded, _writer.Error);
         }
 
         if (discarded != _discarded)
         {
             _discarded = discarded;
-            Abandon(committed);
+            Abandon(committed, error);
         }
 
         if (_waiting is not null && clock.Fault is not null)
@@ -398,12 +400,13 @@ public sealed class PersistenceSession : IDisposable
     }
 
     // The writer threw the pass away: every block counts as changed again.
-    private void Abandon(long committed)
+    private void Abandon(long committed, PersistenceIssue? error)
     {
         _composition.Clock.IsHeld = false;
         _phase = Phase.Idle;
         _closedPoint = committed;
         _namesWritten.Clear();
+        _waiting?.Fail(error?.Code ?? "file.write", error?.Message ?? "The pass was thrown away.");
         _waiting = null;
         foreach (var part in _composition.Parts)
         {
