@@ -5,6 +5,18 @@ namespace Engine.Persistence.Tests;
 /// <summary>Changes a file behind the back of persistence.</summary>
 internal static class Tamper
 {
+    /// <summary>Exchanges the names of two numbers of a list, as a build that lists them in another order writes it.</summary>
+    public static void SwapNames(string path, string list, string first, string second)
+    {
+        using var connection = Sqlite.Open(path, SqliteOpenMode.ReadWrite);
+        Sqlite.Execute(
+            connection,
+            "UPDATE name SET name = CASE name WHEN $first THEN $second ELSE $first END WHERE list = $list AND name IN ($first, $second)",
+            ("$list", list),
+            ("$first", first),
+            ("$second", second));
+    }
+
     public static void Block(string path, string store, Action<byte[]> change, bool keepChecksum = false)
     {
         using var connection = Sqlite.Open(path, SqliteOpenMode.ReadWrite);
