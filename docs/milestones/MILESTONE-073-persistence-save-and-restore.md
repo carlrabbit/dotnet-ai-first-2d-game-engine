@@ -4,8 +4,6 @@
 **State:** ready
 **Type:** feature
 
-Proposed as ready by the planner. It takes effect, and authorizes implementation, when Carl merges it to `main`.
-
 ## Implementation responsibility
 
 You own the delivery of this milestone as a whole. The agreed architecture, the guarantees, the compatibility table, the acceptance criteria and the refusals described below are binding. The mechanisms are the planner's decisions and the recommended way; if the code shows a better one that keeps the guarantees, use it and explain why. Numbers marked *assumption* are starting values. Bring back only what would change a guarantee or the scope.
