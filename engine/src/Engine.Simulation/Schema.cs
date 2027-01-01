@@ -58,6 +58,8 @@ public sealed class FieldDescriptor
     public override string ToString() => $"{Store.Name}.{Name}";
 }
 
+internal readonly record struct NestedType(Type Type, int Offset);
+
 internal sealed record FieldLayout(string Name, Type ValueType, int Offset, int Size, Func<FieldValue, object> Box);
 
 /// <summary>
@@ -70,8 +72,25 @@ internal static class ValueSchema<T>
     where T : unmanaged
 {
     private static FieldLayout[]? _fields;
+    private static NestedType[]? _nested;
 
     public static FieldLayout[] Fields => _fields ??= Build();
+
+    /// <summary>
+    /// <typeparamref name="T"/> itself and every composite value inside it, with its offset, innermost first.
+    /// </summary>
+    public static NestedType[] Nested
+    {
+        get
+        {
+            if (_nested is null)
+            {
+                _fields = Build();
+            }
+
+            return _nested!;
+        }
+    }
 
     /// <summary>Whether the type is one leaf itself rather than a composite of fields.</summary>
     public static bool IsScalar => IsLeaf(typeof(T));
@@ -79,6 +98,7 @@ internal static class ValueSchema<T>
     private static FieldLayout[] Build()
     {
         var result = new List<FieldLayout>();
+        var nested = new List<NestedType>();
         var type = typeof(T);
         if (IsLeaf(type))
         {
@@ -86,8 +106,11 @@ internal static class ValueSchema<T>
         }
         else
         {
-            Describe(type, [], string.Empty, result);
+            Describe(type, [], string.Empty, result, nested);
         }
+
+        nested.Add(new(type, 0));
+        _nested = [.. nested];
 
         return [.. result];
     }
@@ -98,7 +121,7 @@ internal static class ValueSchema<T>
         type == typeof(Half) || type == typeof(EntityId) || type == typeof(SimulationInstant) ||
         type == typeof(SimulationDuration) || type == typeof(RequestHandle);
 
-    private static void Describe(Type type, List<FieldInfo> path, string prefix, List<FieldLayout> result)
+    private static void Describe(Type type, List<FieldInfo> path, string prefix, List<FieldLayout> result, List<NestedType> nested)
     {
         if (type.IsPointer || type.IsFunctionPointer || type == typeof(IntPtr) || type == typeof(UIntPtr))
         {
@@ -130,7 +153,8 @@ internal static class ValueSchema<T>
             }
             else
             {
-                Describe(field.FieldType, path, name + ".", result);
+                Describe(field.FieldType, path, name + ".", result, nested);
+                nested.Add(new(field.FieldType, OffsetOf(path)));
             }
 
             path.RemoveAt(path.Count - 1);

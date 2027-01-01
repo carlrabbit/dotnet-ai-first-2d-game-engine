@@ -676,6 +676,12 @@ public sealed class SimulationCoordinator
                 throw new SimulationException("time.past", $"'{operation.Name}' cannot first run at {firstDue.Ticks}, before {_now}.");
             }
 
+            // Saves and failure reports name a system by its operation.
+            if (_sources.Any(s => s is PeriodicSystem other && other.Name == operation.Name))
+            {
+                throw new SimulationException("time.duplicate", $"A periodic system named '{operation.Name}' exists.");
+            }
+
             var system = new PeriodicSystem(this, operation, interval, firstDue, baseline, elapsed, LevelAfter(after));
             Include(system);
             return system;

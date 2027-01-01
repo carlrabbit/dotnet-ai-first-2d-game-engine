@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Engine.Gameplay.Perception;
 using Engine.Simulation;
 
@@ -64,7 +67,7 @@ public sealed record PerceptionScale(int Clones = 500, int Scouts = 8, int Facil
     public int Cohorts { get; init; } = 4;
 }
 
-public sealed class PerceptionWorld
+public sealed class PerceptionWorld : IPersistentGame
 {
     public const uint CloneCategory = 1;
     public const uint FacilityCategory = 2;
@@ -99,11 +102,6 @@ public sealed class PerceptionWorld
         HordeCohorts = [.. Enumerable.Range(0, cohorts).Select(i => World.RegisterComponent<Pursuit>($"horde-{i}"))];
         Statics = BuildWalls();
         Clock = World.Coordinate();
-        Clock.Setup(context =>
-        {
-            Populate(context);
-            return 0;
-        });
 
         SurvivorScratch = [.. Enumerable.Range(0, cohorts).Select(_ => new PerceptionScratch())];
         HordeScratch = [.. Enumerable.Range(0, cohorts).Select(_ => new PerceptionScratch())];
@@ -162,6 +160,83 @@ public sealed class PerceptionWorld
     public long[] Acquisitions { get; } = new long[6];
 
     private void Count(Acquisition outcome) => Interlocked.Increment(ref Acquisitions[(int)outcome]);
+
+    /// <summary>The start world of a new game. A loaded game brings its own.</summary>
+    public PerceptionWorld Populate()
+    {
+        Clock.Setup(context =>
+        {
+            Populate(context);
+            return 0;
+        });
+        return this;
+    }
+
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Bodies);
+        save.Saved(Members);
+        save.Saved(Shared);
+        save.Saved(Personal);
+        save.Saved(Scouts);
+        foreach (var cohort in SurvivorCohorts)
+        {
+            save.Saved(cohort);
+        }
+
+        foreach (var cohort in HordeCohorts)
+        {
+            save.Saved(cohort);
+        }
+
+        // The walls are built in code, so the game says which map saved positions are valid on.
+        save.Map("walls", WallsSha256());
+    }
+
+    /// <summary>Refills the lists from the stores.</summary>
+    public void AfterLoad(SimContext context)
+    {
+        Clones.Clear();
+        Survivors.Clear();
+        Zombies.Clear();
+        Facilities.Clear();
+        var bodies = context.Read(Bodies);
+        var facility = Catalog.Id("facility");
+        foreach (var id in bodies)
+        {
+            if (bodies.Get(id).Definition == facility)
+            {
+                Facilities.Add(id);
+            }
+        }
+
+        foreach (var member in context.Read(Members))
+        {
+            Settlement = member.Target;
+            Clones.Add(member.Source);
+        }
+
+        // The walk of the example depends on the position in the list, so each goes back to its own.
+        var survivors = new SortedList<int, EntityId>();
+        foreach (var cohort in SurvivorCohorts)
+        {
+            var reader = context.Read(cohort);
+            foreach (var id in reader)
+            {
+                survivors.Add(reader.Get(id).Route, id);
+            }
+        }
+
+        Survivors.AddRange(survivors.Values);
+        foreach (var cohort in HordeCohorts)
+        {
+            foreach (var id in context.Read(cohort))
+            {
+                Zombies.Add(id);
+            }
+        }
+    }
 
     public AdvanceResult Advance(SimulationDuration by, ExecutionMode mode = ExecutionMode.Parallel) => Clock.AdvanceBy(by, mode: mode);
 
@@ -417,7 +492,16 @@ public sealed class PerceptionWorld
         return id;
     }
 
-    private static StaticPhysicalField BuildWalls()
+    private static StaticPhysicalField BuildWalls() => new(Catalog, Walls());
+
+    // What the walls are, as text: definition by name, so that reordering the catalog is no change of the map.
+    private static string WallsSha256() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
+        '\n',
+        Walls().Select(w => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Catalog.Definitions[w.Definition.Value - 1].Name} {w.Position.X} {w.Position.Y} {w.Position.Z} {w.Yaw.Degrees}"))))));
+
+    private static List<SpatialBody> Walls()
     {
         var wall = Catalog.Id("wall");
         var table = Catalog.Id("table");
@@ -431,7 +515,7 @@ public sealed class PerceptionWorld
             }
         }
 
-        return new StaticPhysicalField(Catalog, placements);
+        return placements;
     }
 
     private static PhysicalCatalog CreateCatalog()

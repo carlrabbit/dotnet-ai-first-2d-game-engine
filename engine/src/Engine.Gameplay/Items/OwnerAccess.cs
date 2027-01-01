@@ -18,6 +18,12 @@ public sealed class OwnerAccess : IAccessPolicy
 
     public AccessSet Access { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Owners);
+    }
+
     public string? Check(SimContext context, EntityId actor, EntityId holder) =>
         context.Read(Owners).TryGet(holder, out var owned) && owned.Owner != actor ? InventoryRejection.Denied : null;
 }

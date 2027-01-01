@@ -31,6 +31,12 @@ public sealed class SynthesisReceipts
     /// <summary>What a synthesis command that ends a run must include.</summary>
     public AccessSet Access { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Store);
+    }
+
     /// <summary>In the commit that ends <paramref name="process"/>: keep the outcome and wake the waiter.</summary>
     internal void Finished(SimContext context, EntityId machine, RequestHandle process, SynthesisOutcome outcome)
     {

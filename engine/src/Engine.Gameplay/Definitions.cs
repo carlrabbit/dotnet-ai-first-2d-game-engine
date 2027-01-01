@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using Engine.Simulation;
 
 namespace Engine.Gameplay;
 
@@ -17,7 +18,7 @@ public interface IDefinition
 /// Runtime identity of a definition: the catalog that issued it and a slot in it. It is unmanaged, so a
 /// component can hold it. <c>default</c> names nothing. It is not a persistence identity: store names.
 /// </summary>
-public readonly record struct DefinitionId<TDefinition>
+public readonly record struct DefinitionId<TDefinition> : ISaveTranslated
     where TDefinition : class, IDefinition
 {
     internal DefinitionId(int catalog, int slot)
@@ -94,6 +95,9 @@ public sealed class DefinitionCatalog<TDefinition>
     }
 
     public int Count => _definitions.Length;
+
+    /// <summary>The process wide number its ids carry.</summary>
+    internal int Number => _catalog;
 
     /// <summary>The ids in authored order.</summary>
     public IEnumerable<DefinitionId<TDefinition>> Ids => Enumerable.Range(1, Count).Select(slot => new DefinitionId<TDefinition>(_catalog, slot));

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Engine.Simulation;
 
 namespace Engine.Gameplay.Items;
@@ -21,6 +22,18 @@ public sealed class MassReservoirs : IReservoirOperations
         _inventory = inventory;
         _mass = inventory.Mass ?? throw new ArgumentException("The inventory has no mass policy.", nameof(inventory));
         _unitMass = unitMass;
+    }
+
+    /// <summary>
+    /// A save with a resource depends on its unit mass. The reservoir stores are the game's to declare, as is
+    /// the resource catalog, with <see cref="SaveDeclarations.Definitions"/>.
+    /// </summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.DefinitionFacts.Add((
+            typeof(ResourceDefinition),
+            (catalog, slot) => _unitMass(new(catalog, slot)).ToString(CultureInfo.InvariantCulture)));
     }
 
     public AccessSet FeasibilityAccess(ComponentStore<Reservoir> store) =>

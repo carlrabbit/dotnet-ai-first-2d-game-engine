@@ -52,6 +52,13 @@ public sealed class CoalescedRequests
     /// <summary>What <see cref="TryTake"/> declares.</summary>
     public AccessSet TakeAccess { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Entries);
+        save.Saved(Queue);
+    }
+
     /// <summary>Asks for a delivery, merging into an outstanding one.</summary>
     public CommitResult Request(SimContext context, EntityId owner, ulong reasons, SimulationInstant due) =>
         context.Atomic((Channel: this, owner, reasons, due), static (scope, s) => s.Channel.Merge(scope, s.owner, s.reasons, s.due));

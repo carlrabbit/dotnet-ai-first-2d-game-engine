@@ -18,7 +18,7 @@ public enum DestinationShape : byte
 /// about whether the game may act there. With a <see cref="Target"/> the coordinates are in that body's frame:
 /// turned by its yaw and moved to its position, as committed.
 /// </summary>
-public readonly record struct NavDestination
+public readonly record struct NavDestination : ISaveTranslated
 {
     /// <summary>Largest magnitude of a coordinate or radius.</summary>
     public const int Limit = 1_000_000_000;

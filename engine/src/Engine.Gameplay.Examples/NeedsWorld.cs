@@ -25,7 +25,7 @@ public static class SocialRejection
 /// Hunger is satisfied by consuming a quantity, exercise by timed rounds, social need by a meeting that
 /// commits for both or neither.
 /// </summary>
-public sealed class NeedsWorld
+public sealed class NeedsWorld : IPersistentGame
 {
     public const double NutritionPerGram = 0.2;
 
@@ -135,6 +135,22 @@ public sealed class NeedsWorld
     public Activity<VisitJob> Visit { get; }
 
     public CapabilityCatalog Capabilities { get; }
+
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Definitions("resources", Resources);
+        save.Definitions("appetites", Appetites);
+        Runtime.Declare(save);
+        Hunger.Declare(save);
+        Exercise.Declare(save);
+        Social.Declare(save);
+        save.Saved(Food);
+    }
+
+    public void AfterLoad(SimContext context)
+    {
+    }
 
     /// <summary>A character with whichever needs are given, all starting now.</summary>
     /// <param name="hunger">Initial hunger, or none.</param>

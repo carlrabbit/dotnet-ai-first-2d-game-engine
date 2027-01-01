@@ -145,7 +145,7 @@ internal readonly record struct ProduceRequest(SlotTicket Ticket, EntityId Actor
 /// each knows, and carry it out by real movement, stock transfers, energy use and hunger. Zombies only perceive
 /// and move: they have no plan and no search workspace.
 /// </summary>
-public sealed partial class DecisionWorld
+public sealed partial class DecisionWorld : IPersistentGame
 {
     public const byte Seen = 2;
     public const double Hungry = 20;
@@ -158,6 +158,11 @@ public sealed partial class DecisionWorld
     private readonly List<EntityId> _zombies = [];
     private readonly DefinitionId<ResourceDefinition> _energy;
     private readonly DefinitionId<GoodsDefinition>[] _goodIds;
+
+    // The staged composition only: where the dispatcher's next round begins, and what is empty between instants.
+    private readonly List<Store> _scratch = [];
+    private ComponentStore<int>? _cursor;
+    private EntityId _dispatcher;
 
     public DecisionWorld(DecisionOptions? options = null)
     {
@@ -280,6 +285,74 @@ public sealed partial class DecisionWorld
 
     public RelationshipStore<EntityId, EntityId, Membership> Members { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        Goods.Declare(save);
+        save.Definitions("recipes", Recipes);
+        save.Definitions("appetites", Appetites);
+
+        save.Saved(Places);
+        save.Saved(Deciders);
+        save.Saved(Intents);
+        save.Saved(Zombies);
+        save.Saved(Wanting);
+        save.Saved(Chasing);
+        save.Saved(Energy);
+        save.Saved(Personal);
+        save.Saved(Shared);
+        save.Saved(Members);
+
+        // A good is named by its position in the goods catalog where an endpoint has no room for its id.
+        save.Names("decision.goods", [.. _goodIds.Select(id => Goods.Catalog[id].Name)]);
+        save.Reference<PlaceGood>(nameof(PlaceGood.Good), "decision.goods");
+
+        Hunger.Declare(save);
+        Navigation.Declare(save);
+        Movement.Declare(save);
+        Runtime.Declare(save);
+        Reconsider.Declare(save);
+        Plans.Declare(save, Runtime);
+        Stocked?.Declare(save);
+        Stoves?.Declare(save);
+        if (_cursor is not null)
+        {
+            save.Saved(_cursor);
+            foreach (var store in _scratch)
+            {
+                save.Scratch(store);
+            }
+        }
+    }
+
+    /// <summary>Refills the lists and finds the dispatcher again.</summary>
+    public void AfterLoad(SimContext context)
+    {
+        _deciders.Clear();
+        foreach (var actor in context.Read(Deciders))
+        {
+            _deciders.Add(actor);
+        }
+
+        var zombies = context.Read(Zombies);
+        var ordered = new SortedList<int, EntityId>();
+        foreach (var zombie in zombies)
+        {
+            ordered.Add(zombies.Get(zombie).Index, zombie);
+        }
+
+        _zombies.Clear();
+        _zombies.AddRange(ordered.Values);
+        _dispatcher = default;
+        if (_cursor is not null)
+        {
+            foreach (var id in context.Read(_cursor))
+            {
+                _dispatcher = id;
+            }
+        }
+    }
+
     public DefinitionId<GoodsDefinition> Good(string name) => Goods.Id(name);
 
     /// <summary>What cooking used and made of a good.</summary>
@@ -378,6 +451,17 @@ public sealed partial class DecisionWorld
 
     private EntityId Spawn(int x, int z, Decider decider, double hunger)
     {
+        // The first actor of a new game brings the dispatcher of the staged decisions with it.
+        if (_cursor is { } cursor && _dispatcher.IsNone)
+        {
+            _dispatcher = Clock.Setup(context =>
+            {
+                var created = context.CreateEntity();
+                context.Write(cursor).Add(created, 0);
+                return created;
+            });
+        }
+
         var id = Goods.SpawnPerson(x, z);
         Clock.Setup(context =>
         {

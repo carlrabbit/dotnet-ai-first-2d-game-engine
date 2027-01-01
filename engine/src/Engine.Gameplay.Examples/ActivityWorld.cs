@@ -7,7 +7,7 @@ namespace Engine.Gameplay.Examples;
 /// Both reference activities in one coordinated world, in two execution groups that touch disjoint stores.
 /// The order of composition matters: groups first, then domains that notify them, then activities, then seal.
 /// </summary>
-public sealed class ActivityWorld
+public sealed class ActivityWorld : IPersistentGame
 {
     public ActivityWorld()
     {
@@ -63,6 +63,20 @@ public sealed class ActivityWorld
     public Activity<BarricadeJob> Build { get; }
 
     public Activity<FertilizeJob> Fertilize { get; }
+
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Definitions("resources", Resources);
+        Runtime.Declare(save);
+        Barricades.Declare(save);
+        Receipts.Declare(save);
+        Synthesis.Declare(save);
+    }
+
+    public void AfterLoad(SimContext context)
+    {
+    }
 
     public EntityId SpawnSite(int required) => Clock.Setup(context =>
     {

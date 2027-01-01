@@ -15,7 +15,7 @@ internal sealed class PerceptionWorkload
     public PerceptionWorkload(ExecutionMode mode = ExecutionMode.Parallel, int warmupPeriods = 3)
     {
         Mode = mode;
-        World = new PerceptionWorld();
+        World = new PerceptionWorld().Populate();
         for (var i = 0; i < warmupPeriods; i++)
         {
             Run(Period);

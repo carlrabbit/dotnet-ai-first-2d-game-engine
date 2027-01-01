@@ -42,7 +42,7 @@ public sealed class PerceptionScenarioTests
     [Test]
     public async Task ClonesShareOneCollectionAndSurvivorsEachKeepTheirOwn()
     {
-        var world = new PerceptionWorld();
+        var world = new PerceptionWorld().Populate();
         var result = world.Advance(Span);
         await Assert.That((result.Status, result.Rejected, result.Faulted)).IsEqualTo((AdvanceStatus.Reached, 0, 0));
 
@@ -85,9 +85,9 @@ public sealed class PerceptionScenarioTests
     [Test]
     public async Task SerialAndParallelRunsKnowTheSameThingsAndBoundedRunsToo()
     {
-        var parallel = new PerceptionWorld();
-        var serial = new PerceptionWorld();
-        var bounded = new PerceptionWorld();
+        var parallel = new PerceptionWorld().Populate();
+        var serial = new PerceptionWorld().Populate();
+        var bounded = new PerceptionWorld().Populate();
         parallel.Advance(Span);
         serial.Advance(Span, ExecutionMode.Serial);
         AdvanceResult result;
@@ -108,7 +108,7 @@ public sealed class PerceptionScenarioTests
     [Test]
     public async Task CompatibleEvaluationsReallyRunTogether()
     {
-        var world = new PerceptionWorld(new PerceptionScale(Clones: 8, Scouts: 1, Facilities: 2, Survivors: 4, Zombies: 4));
+        var world = new PerceptionWorld(new PerceptionScale(Clones: 8, Scouts: 1, Facilities: 2, Survivors: 4, Zombies: 4)).Populate();
         using var meet = new Barrier(2);
         var buffers = new[] { new ObservationBuffer<int>(), new ObservationBuffer<int>() };
         var together = 0;
@@ -154,7 +154,7 @@ public sealed class PerceptionScenarioTests
     [Test]
     public async Task HiddenDestructionChangesNothingUntilSomeoneLooksAtThePlace()
     {
-        var world = new PerceptionWorld(new PerceptionScale(Clones: 4, Scouts: 1, Facilities: 2, Survivors: 30, Zombies: 0));
+        var world = new PerceptionWorld(new PerceptionScale(Clones: 4, Scouts: 1, Facilities: 2, Survivors: 30, Zombies: 0)).Populate();
         world.Advance(SimulationDuration.FromSeconds(1));
         Dictionary<(EntityId, SubjectId), Known<SubjectFact>> Knowledge() => world.Clock.Execute(
             Operation.Define<int, Dictionary<(EntityId, SubjectId), Known<SubjectFact>>>(

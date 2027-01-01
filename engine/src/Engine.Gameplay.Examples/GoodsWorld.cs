@@ -21,7 +21,7 @@ public static class GoodsRejection
 /// The composed inventory of the reference games: bodies and reach, grams with carry limits, owner access and
 /// one typed item kind, with the flashlight on top. Every policy here is the game's choice and may be left out.
 /// </summary>
-public sealed class GoodsWorld
+public sealed class GoodsWorld : IPersistentGame
 {
     public const int Reach = 150;
 
@@ -90,6 +90,25 @@ public sealed class GoodsWorld
     public SurvivalLight Light { get; }
 
     public Operation<SpawnGoods, Created> Spawn { get; }
+
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Definitions("resources", Resources);
+        save.Definitions("lights", Lights);
+        save.Definitions("goods", Catalog);
+        save.Saved(Bodies);
+        Mass.Declare(save);
+        Owners.Declare(save);
+        Items.Declare(save);
+        Goods.Declare(save);
+        Reservoirs.Declare(save);
+        Light.Declare(save);
+    }
+
+    public void AfterLoad(SimContext context)
+    {
+    }
 
     public DefinitionId<GoodsDefinition> Id(string name) => Catalog.IdOf(name);
 

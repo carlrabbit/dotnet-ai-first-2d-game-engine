@@ -226,6 +226,20 @@ public sealed class FarmSynthesis
 
     public Operation<EntityId, CommitResult> Complete { get; }
 
+    /// <summary>
+    /// Declares the reservoirs, synthesizers, completions and recipe catalog. The game names the resources.
+    /// </summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Definitions("synthesis-recipes", Recipes);
+        save.Saved(Energy);
+        save.Saved(Material);
+        save.Saved(Product);
+        save.Saved(Synthesizers);
+        save.Saved(Completions);
+    }
+
     public void Describe(CapabilityCatalog.Registration catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);

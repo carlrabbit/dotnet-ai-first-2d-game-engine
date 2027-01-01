@@ -4,5 +4,6 @@
     <InternalsVisibleTo Include="Engine.Simulation.Tests" />
     <InternalsVisibleTo Include="Engine.Navigation" />
     <InternalsVisibleTo Include="Engine.Gameplay" />
+    <InternalsVisibleTo Include="Engine.Planning" />
   </ItemGroup>
 </Project>
