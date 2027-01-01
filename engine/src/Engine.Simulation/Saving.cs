@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Engine.Simulation;
@@ -83,6 +84,8 @@ internal abstract class ValueTranslator
 {
     internal abstract Type Type { get; }
 
+    internal abstract int Size { get; }
+
     internal abstract void Apply(Span<byte> value, LoadNames names);
 }
 
@@ -90,6 +93,8 @@ internal sealed class ValueTranslator<T>(Func<T, LoadNames, T> translate) : Valu
     where T : unmanaged
 {
     internal override Type Type => typeof(T);
+
+    internal override int Size => Unsafe.SizeOf<T>();
 
     internal override void Apply(Span<byte> value, LoadNames names)
     {
@@ -123,9 +128,10 @@ internal sealed class ValueReset<T>(Func<T, T> reset) : ValueReset
 /// <param name="Branches">Every branch store of the group; a run of this activity uses the first <paramref name="BranchCount"/>.</param>
 /// <param name="GroupSlots">Every slot store of the group.</param>
 /// <param name="Slots">The slot stores this activity attaches.</param>
+/// <param name="InProgress">Whether a status of the root record means that the run is not over.</param>
 internal sealed record GraphEntry(
     Store Roots, int Number, string List, IReadOnlyList<Store> Branches, int BranchCount, IReadOnlyList<Store> GroupSlots,
-    IReadOnlyList<Store> Slots);
+    IReadOnlyList<Store> Slots, Func<int, bool> InProgress);
 
 /// <summary>
 /// The stores, lists, references and checks of one composition. Mistakes are collected, not thrown:

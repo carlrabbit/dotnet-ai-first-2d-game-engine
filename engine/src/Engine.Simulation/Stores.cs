@@ -12,7 +12,7 @@ public delegate bool Invariant<T>(in T value)
 /// One authoritative store of a world. Stores are engine types: values go in and out by copy, and every
 /// change passes through the access, commit and observation authority of the owning world.
 /// </summary>
-public abstract class Store
+public abstract partial class Store
 {
     private readonly ReadOnlyCollection<FieldDescriptor> _fields;
 
@@ -43,6 +43,9 @@ public abstract class Store
 
     /// <summary>Indexed stores and derived-state inputs are written only under a claim covering every key.</summary>
     internal virtual bool IsIndexed => Participants.Length != 0;
+
+    /// <summary>Request queues only: a slot for a saved handle.</summary>
+    internal virtual RequestHandle RestoreSlot(bool live) => throw new InvalidOperationException($"'{Name}' has no request slots.");
 
     /// <summary>Replaced, never mutated, and only under exclusive access.</summary>
     internal CommitParticipant[] Participants { get; set; } = [];
@@ -211,6 +214,7 @@ public abstract class Store<T> : Store
         }
 
         // Evidence is sealed first: if retaining it fails, authority has not changed.
+        MarkChanged(key);
         current = value;
         Revisions[key]++;
         return WriteStatus.Committed;
@@ -344,7 +348,7 @@ public abstract class Store<T> : Store
 /// Sparse-set store of one attribute type. Membership changes need a structure claim, so during any
 /// shared or partitioned pass the layout is fixed and distinct keys occupy distinct array elements.
 /// </summary>
-public sealed class ComponentStore<T> : Store<T>
+public sealed partial class ComponentStore<T> : Store<T>
     where T : unmanaged
 {
     private int[] _sparse = []; // key -> slot + 1
@@ -397,6 +401,7 @@ public sealed class ComponentStore<T> : Store<T>
             Array.Resize(ref revisions, size);
             Array.Resize(ref touched, size);
             (_sparse, Revisions, Touched) = (sparse, revisions, touched);
+            Grew();
         }
 
         if (_count == Values.Length)
@@ -520,7 +525,7 @@ public sealed class LedgerLayout : AddressLayout<StockAddress>
 /// <summary>
 /// Specialized authoritative storage: one value per address of a fixed layout, independent of entities.
 /// </summary>
-public sealed class DenseStore<TAddress, T> : Store<T>
+public sealed partial class DenseStore<TAddress, T> : Store<T>
     where TAddress : unmanaged
     where T : unmanaged
 {

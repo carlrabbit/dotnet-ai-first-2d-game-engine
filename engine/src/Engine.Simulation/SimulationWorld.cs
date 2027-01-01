@@ -71,6 +71,31 @@ public sealed class SimulationWorld
 
     internal EntityTable Entities { get; }
 
+    /// <summary>Every registered store, in the order of registration.</summary>
+    internal IReadOnlyList<Store> Stores => _stores;
+
+    /// <summary>The persistence session of this world; while there is one, no store can be added.</summary>
+    internal object? Persisted { get; set; }
+
+    /// <summary>Writes made until the returned array is restored are observed by no one. For a load.</summary>
+    internal MutationSubscription[] Silence()
+    {
+        MutationSubscription[] silenced = [];
+        Quiescent(() =>
+        {
+            silenced = _subscriptions;
+            _subscriptions = [];
+            Wire();
+        });
+        return silenced;
+    }
+
+    internal void Resume(MutationSubscription[] silenced) => Quiescent(() =>
+    {
+        _subscriptions = [.. silenced, .. _subscriptions];
+        Wire();
+    });
+
     /// <summary>Stores that entity destruction can change.</summary>
     internal Store[] EntityStores { get; private set; } = [];
 
@@ -545,6 +570,11 @@ public sealed class SimulationWorld
                 throw new SimulationException("store.duplicate", $"A store named '{name}' exists.");
             }
 
+            if (Persisted is not null)
+            {
+                throw new SimulationException("store.attached", $"'{name}' cannot be added while the world is persisted.");
+            }
+
             store = create(_stores.Count);
             _stores.Add(store);
             if (store.FollowsEntities)
@@ -638,6 +668,13 @@ public sealed class SimulationWorld
 
     private void Return(Frame frame)
     {
+        // A load's undo record is as large as the state; its frame is not kept.
+        if (frame.Discard)
+        {
+            frame.Dispose();
+            return;
+        }
+
         frame.Reset();
         lock (_frames)
         {

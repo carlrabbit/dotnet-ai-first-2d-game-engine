@@ -194,7 +194,9 @@ public sealed class ActivityGroup
                 .. slots.Select(s => $"slot|{s.Name}").Order(StringComparer.Ordinal),
             ];
             save.EngineNames(graph, shape);
-            save.Graphs.Add(new(Roots, activity.Index, graph, [.. Branches], activity.BranchCount, groupSlots, slots));
+            save.Graphs.Add(new(
+                Roots, activity.Index, graph, [.. Branches], activity.BranchCount, groupSlots, slots,
+                status => (ActivityStatus)status is ActivityStatus.Running or ActivityStatus.Suspended or ActivityStatus.Ending));
         }
     }
 

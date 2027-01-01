@@ -59,7 +59,7 @@ internal interface IRequestQueue
 /// an indexed binary heap orders the pending ones by (due, wave, order, insertion). Finished requests leave
 /// nothing behind, so memory follows the largest number that were live at once.
 /// </summary>
-public sealed class RequestQueue<TArgs> : Store<Request<TArgs>>, IRequestQueue
+public sealed partial class RequestQueue<TArgs> : Store<Request<TArgs>>, IRequestQueue
     where TArgs : unmanaged
 {
     private const byte Free = 0;
@@ -197,6 +197,7 @@ public sealed class RequestQueue<TArgs> : Store<Request<TArgs>>, IRequestQueue
             (Values, Revisions, Touched) = (values, revisions, touched);
             (_generations, _states, _waves, _sequences) = (generations, states, waves, sequences);
             (_heapPositions, _heap, _free) = (positions, heap, free);
+            Grew();
         }
 
         return _used;
@@ -215,6 +216,7 @@ public sealed class RequestQueue<TArgs> : Store<Request<TArgs>>, IRequestQueue
         }
 
         _generations[slot]++;
+        MarkChanged(slot);
         return HandleOf(slot, _generations[slot]);
     }
 
@@ -302,6 +304,7 @@ public sealed class RequestQueue<TArgs> : Store<Request<TArgs>>, IRequestQueue
     {
         _states[slot] = Free;
         Revisions[slot]++;
+        MarkChanged(slot);
         Release(slot);
     }
 
@@ -445,6 +448,7 @@ internal sealed class RequestJournal<TArgs>(RequestQueue<TArgs> queue) : Journal
     {
         foreach (ref var entry in CollectionsMarshal.AsSpan(_entries))
         {
+            queue.MarkChanged(entry.Slot);
             if (entry.Changed)
             {
                 queue.RevisionRef(entry.Slot)++;

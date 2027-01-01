@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Save, load and crash recovery. The only project that references SQLite. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine.Simulation/Engine.Simulation.csproj" />
+    <InternalsVisibleTo Include="Engine.Persistence.Tests" />
+  </ItemGroup>
+</Project>

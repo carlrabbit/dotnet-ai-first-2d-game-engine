@@ -28,6 +28,9 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
 
     public SimulationWorld World { get; } = world;
 
+    /// <summary>Set to drop this frame with its journals instead of pooling it.</summary>
+    public bool Discard { get; set; }
+
     public AccessSet Access { get; private set; } = AccessSet.None;
 
     public ExecutionStamp Stamp { get; private set; }
@@ -344,6 +347,19 @@ internal sealed class Frame(SimulationWorld world) : IAdmissionTicket, IDisposab
     }
 
     private bool _removing;
+
+    /// <summary>
+    /// An id that never names a live entity and differs from every other, for a saved reference to something
+    /// that no longer exists. No removal hook runs. Inside the atomic scope of a load.
+    /// </summary>
+    public EntityId CreateRetired()
+    {
+        var id = CreateEntity();
+        _lifecycle.EnsureCapacity(_lifecycle.Count + 1);
+        World.Entities.Destroy(id.Index);
+        _lifecycle.Add((false, id));
+        return id;
+    }
 
     public bool DestroyEntity(EntityId id)
     {

@@ -47,7 +47,7 @@ public readonly record struct RelationshipStorage(int Count, int Slots, int Capa
 /// Claims cover the whole store. Records live in pooled slots, and a removed pair or an endpoint without
 /// pairs leaves no entry behind, so memory follows the largest population that was present at once.
 /// </summary>
-public sealed class RelationshipStore<TSource, TTarget, TValue> : Store<TValue>
+public sealed partial class RelationshipStore<TSource, TTarget, TValue> : Store<TValue>
     where TSource : unmanaged, IEquatable<TSource>
     where TTarget : unmanaged, IEquatable<TTarget>
     where TValue : unmanaged
@@ -150,6 +150,14 @@ public sealed class RelationshipStore<TSource, TTarget, TValue> : Store<TValue>
         var continues = known && frame.InAtomic && ActiveJournal(frame) is { } journal && journal.WasPresent(slot);
         CheckAlive(frame, source, SourcePolicy, continues);
         CheckAlive(frame, target, TargetPolicy, continues);
+        return Insert(frame, source, target, in value);
+    }
+
+    /// <summary>An absent pair becomes present; whether its ends may be is for the caller.</summary>
+    private WriteStatus Insert(Frame frame, TSource source, TTarget target, in TValue value)
+    {
+        var pair = new Pair(source, target);
+        var known = _pairs.TryGetValue(pair, out var slot);
 
         if (!frame.InAtomic)
         {
@@ -478,6 +486,7 @@ public sealed class RelationshipStore<TSource, TTarget, TValue> : Store<TValue>
             Array.Resize(ref free, size);
             (Values, Revisions, Touched) = (values, revisions, touched);
             (_slots, _active, _free) = (slots, active, free);
+            Grew();
         }
 
         return _used;
@@ -590,6 +599,7 @@ internal sealed class RelationshipJournal<TSource, TTarget, TValue>(Relationship
     {
         foreach (ref var entry in CollectionsMarshal.AsSpan(_entries))
         {
+            store.MarkChanged(entry.Slot);
             if (entry.Changed)
             {
                 store.RevisionRef(entry.Slot)++;

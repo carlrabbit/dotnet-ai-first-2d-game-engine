@@ -24,7 +24,7 @@ public readonly record struct SequenceStatistics(
 /// has no sequence, which is different from an empty one. Membership and growth need a structure claim;
 /// writes within the capacity need a write claim on the owner's key and touch nothing other owners share.
 /// </summary>
-public sealed class SequenceStore<T> : Store
+public sealed partial class SequenceStore<T> : Store
     where T : unmanaged
 {
     private const int SmallestShift = 2;
@@ -176,6 +176,9 @@ public sealed class SequenceStore<T> : Store
         Items(in descriptor).CopyTo(_arenas[size].Span(block));
         journal.Retire(descriptor.Class, descriptor.Block);
         (descriptor.Class, descriptor.Block) = (size, block);
+
+        // Capacity is saved, and a reservation alone commits as no change.
+        MarkChanged(key);
     }
 
     internal void Detach(SequenceJournal<T> journal, int key)
@@ -249,6 +252,7 @@ public sealed class SequenceStore<T> : Store
         Array.Resize(ref revisions, length);
         Array.Resize(ref touched, length);
         (_descriptors, _revisions, _touched) = (descriptors, revisions, touched);
+        Grew();
     }
 
     internal struct Descriptor
@@ -402,6 +406,7 @@ internal sealed class SequenceJournal<T>(SequenceStore<T> store) : Journal
     {
         foreach (ref var entry in CollectionsMarshal.AsSpan(_entries))
         {
+            store.MarkChanged(entry.Key);
             if (entry.Changed)
             {
                 store.RevisionRef(entry.Key)++;
