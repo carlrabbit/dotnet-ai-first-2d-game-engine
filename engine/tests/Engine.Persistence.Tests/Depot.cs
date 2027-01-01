@@ -407,7 +407,13 @@ internal sealed class Depot : IPersistentGame
                 }
             }
 
-            text.Append('\n');
+            var likedBy = new List<string>();
+            foreach (var like in context.Read(_likes).To(id))
+            {
+                likedBy.Add($"{Tag(like.Source)}={like.Value}");
+            }
+
+            text.Append(" liked by ").AppendJoin(',', likedBy.Order(StringComparer.Ordinal)).Append('\n');
         }
 
         var likes = new List<string>();

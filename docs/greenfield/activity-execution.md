@@ -78,7 +78,7 @@ The whole continuation is unmanaged records in component stores of the actor:
 
 Slots are assigned statically: sequential and repeated calls reuse them, simultaneous branches get distinct ones, and entering a call overwrites its slot. Records are attached and reset by `Start`; progression only writes them. There is no managed blackboard, execution stack or entity per step. Forked branches share the activity state, each step reading and writing it in its own commit.
 
-Node ids are structural paths such as `lab.work/0.holding/body/2.lab.poison`. They are stable for an unchanged definition only. Reason ids and definition ids are runtime values; nothing here is persisted.
+Node ids are structural paths such as `lab.work/0.holding/body/2.lab.poison`. They are stable for an unchanged definition only. Reason ids and definition ids are runtime values. A [save](persistence.md) therefore names groups, activities and reasons, and compares the graph of each activity by node paths, node kinds, branch count and slot stores: a changed graph rejects a run in progress and loads an ended one with fresh records. State, obligation and interest records are saved, so running, suspended and ending runs carry on.
 
 ## Lifecycle
 
@@ -194,7 +194,7 @@ After the F01–F04 corrections the direct workload was repeated; the BenchmarkD
 
 ## Limitations
 
-- No persistence, planning, navigation or presentation playback.
+- No planning, navigation or presentation playback.
 - A `Holding` release is named from state known before the acquire. To take over something another owner holds, give it an identity derived from the source, as [claim adoption](coordination.md#plans-and-activities) does.
 - If a fault consumes a notification of a condition with a fallback, the fallback wakeup is still pending, so `Recover` refuses and progress resumes at the fallback.
 - Purity of queries and step functions is an authoring obligation and is not checked.

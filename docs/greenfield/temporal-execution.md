@@ -115,7 +115,9 @@ Memory follows high water marks and is not returned: queue slots (the most reque
 
 Conflicting work runs one group at a time however many cores there are, and a group ends with its slowest item: a chain of conflicting work does not proceed alongside longer independent work selected with it. Operations that schedule into one queue serialize on it, including handlers that schedule their own successor.
 
-Not provided: persistence, removing systems or queues, calendars, retry or recovery workflows, dependencies between individual requests, priorities across queues beyond `after` and registration order, and fairness between queues under a budget.
+**Settled instants, load and hold (M073).** An instant is settled when nothing is due at or before `Now`; that is a stated guarantee, and [persistence](persistence.md) closes its points there. A load sets the clock and the periodic schedules before the world runs; nothing else can move them. While the remainder of a save is copied the coordinator is held: advancing returns `Held` and writing host calls fail with `time.held`. Names of periodic systems are unique (`time.duplicate`), and a save refers to them by name.
+
+Not provided: removing systems or queues, calendars, retry or recovery workflows, dependencies between individual requests, priorities across queues beyond `after` and registration order, and fairness between queues under a budget.
 
 ## Commands
 

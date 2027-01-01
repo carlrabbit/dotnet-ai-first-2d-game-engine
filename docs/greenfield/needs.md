@@ -155,7 +155,7 @@ The direct workload and BenchmarkDotNet measurements above predate the F01 corre
 
 ## Limitations
 
-- No physiology, mandatory needs, planner, automatic threshold scheduling, generic modifiers or persistence.
+- No physiology, mandatory needs, planner, automatic threshold scheduling, generic modifiers. Needs, holds and reservoirs are [saved](persistence.md).
 - One temporary condition per subject and need; temporary conditions do not stack.
 - A destroyed entity's records are removed by the core; nothing else reacts.
 - Only rising thresholds; no sequence simulation.

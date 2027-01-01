@@ -173,7 +173,7 @@ Because the drain of the flashlight now goes through attachments and the consume
 
 ## Limitations
 
-- No crafting, economy, reservations (M069), planner, persistence, GUI, geometric packing or equipment framework.
+- No crafting, economy, reservations (M069), planner, GUI, geometric packing or equipment framework. The inventory is [saved](persistence.md); a changed unit mass rejects a save that uses it.
 - A capacity is judged by each operation on its own net delta, not at the end of an outer composed scope.
 - Trusted writes and `DestroyEntity` can leave totals stale; a later removal may then refuse `mass.inconsistent`.
 - Access covers holders. Reach applies to pickup and drop; who may reach a holder for a stock transfer is the access policy's matter.

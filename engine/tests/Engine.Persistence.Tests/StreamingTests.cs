@@ -53,6 +53,22 @@ internal sealed class Field : IPersistentGame
 
     public void Destroy(int entity) => Clock.Setup(context => context.DestroyEntity(_ids[entity]));
 
+    public void AppendMany(int entity, int count) => Clock.Setup(context =>
+    {
+        var lists = context.Write(_lists);
+        if (!lists.Has(_ids[entity]))
+        {
+            lists.Attach(_ids[entity], count);
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            lists.Append(_ids[entity], i);
+        }
+
+        return 0;
+    });
+
     public void Append(int entity, long value, int reserve = 0) => Clock.Setup(context =>
     {
         var lists = context.Write(_lists);
@@ -162,6 +178,28 @@ public class StreamingTests
 
         await Assert.That(loaded.Describe()).IsEqualTo(game.Describe());
         await Assert.That(Dumps.Differences(WorldDump.Of(game.Clock), WorldDump.Of(loaded.Clock))).IsEqualTo("");
+    }
+
+    [Test]
+    public async Task Before_the_first_point_the_lag_counts_from_the_attach()
+    {
+        using var folder = new Folder();
+        using var gate = new ManualResetEventSlim(false);
+        var game = new Field().Add(100);
+        Advance(game);
+        using var session = PersistenceSession.Attach(game, folder.Options(probe: _ => gate.Wait()));
+        Advance(game);
+        var status = session.Stream(64 * 1024);
+        Advance(game);
+        var later = session.Stream(64 * 1024);
+        gate.Set();
+
+        await Assert.That(status.Point).IsNull();
+        await Assert.That(status.Lag).IsEqualTo(SimulationDuration.FromSeconds(1));
+        await Assert.That(later.Lag).IsEqualTo(SimulationDuration.FromSeconds(2));
+        await Assert.That(status.Copied).IsGreaterThan(0);
+        await Assert.That(later.Copied).IsEqualTo(0);
+        await Assert.That(status.Error).IsNull();
     }
 
     [Test]
@@ -324,24 +362,26 @@ public class StreamingTests
     {
         using var folder = new Folder();
         var game = new Field().Add(10);
-        game.Append(3, 1, reserve: 100_000);
-        for (var i = 0; i < 60; i++)
-        {
-            game.Clock.Setup(context => 0);
-        }
-
         var session = PersistenceSession.Attach(game, folder.Options(buffers: 4));
-        game.Append(3, 2);
-        Until(session, s => s.Point == game.Clock.Now);
-
-        // Two elements are copied; the reservation is capacity, not content.
+        Until(session, s => s.Point is not null);
         await Assert.That(session.Buffers).IsEqualTo(4);
-        game.Clock.Setup(context => 0);
-        for (var i = 0; i < 70_000; i += 7_000)
+
+        // 100,000 numbers of one owner are one block of 800 KB; four buffers are 256 KB.
+        game.AppendMany(3, 100_000);
+        Advance(game);
+        Until(session, s => s.Point == game.Clock.Now);
+        var grown = session.Buffers;
+        await Assert.That(grown).IsGreaterThan(4);
+
+        for (var i = 0; i < 5; i++)
         {
             game.Append(3, i);
+            Advance(game);
+            Until(session, s => s.Point == game.Clock.Now);
         }
 
+        await Assert.That(session.Buffers).IsEqualTo(grown);
         session.Dispose();
+        await Assert.That(Difference(game, Recovered(folder))).IsEqualTo("");
     }
 }

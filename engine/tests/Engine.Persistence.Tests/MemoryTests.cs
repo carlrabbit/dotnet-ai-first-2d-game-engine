@@ -171,6 +171,59 @@ public class MemoryTests
         await Assert.That(Least(Passes)).IsEqualTo(0);
     }
 
+    // Reported, not judged: what one pass copies and writes for a known change.
+    [Test]
+    public async Task The_bytes_of_one_pass_are_reported()
+    {
+        using var folder = new Folder();
+        var game = new Field().Add(100_000);
+        using var session = PersistenceSession.Attach(game, folder.Options(buffers: 64));
+        var status = session.Stream(256 * 1024);
+        long first = status.Copied, mostInOneCall = status.Copied;
+        while (status.Point is null)
+        {
+            Thread.Sleep(1);
+            status = session.Stream(256 * 1024);
+            first += status.Copied;
+            mostInOneCall = Math.Max(mostInOneCall, status.Copied);
+        }
+
+        long Wal() => new DirectoryInfo(folder.Recovery).GetFiles("*-wal").Sum(f => f.Length);
+
+        // Let the log reach its steady size before measuring what one pass adds.
+        const int Rows = 200;
+        long copied = 0, written = 0, counted = 0;
+        for (var pass = 0; pass < 20; pass++)
+        {
+            for (var i = 0; i < Rows; i++)
+            {
+                game.Change(i * 500, (pass * 1_000L) + i);
+            }
+
+            game.Clock.AdvanceBy(Step);
+            var before = Wal();
+            var bytes = 0L;
+            do
+            {
+                status = session.Stream(256 * 1024);
+                bytes += status.Copied;
+                Thread.Yield();
+            }
+            while (status.Point != game.Clock.Now);
+
+            if (Wal() > before)
+            {
+                (copied, written, counted) = (copied + bytes, written + Wal() - before, counted + 1);
+            }
+        }
+
+        Console.WriteLine($"first point: {first} bytes copied, at most {mostInOneCall} in one call (budget {256 * 1024}, closing copy included)");
+        Console.WriteLine(
+            $"per pass of {Rows} changed 8 byte values: {copied / counted} bytes copied, {written / counted} bytes added to the log, " +
+            $"{written / counted / (Rows * 8)} written per changed byte");
+        await Assert.That(counted).IsGreaterThan(0);
+    }
+
     [Test]
     public async Task Repeated_passes_retain_no_more_memory()
     {

@@ -183,6 +183,8 @@ One batch resolves all paths over the same semantic time, ending at the batch. A
 
 A run holds movement once. A second `Acquire` while it does is refused with `movement.held` and changes nothing, so movement scopes of one run cannot nest or overlap; forked branches that both move fail the activity, and cleanup releases what was acquired. Scopes one after another are fine. For the same reason the public `Release` refuses (`movement.held`) control that a live run holds. Movement is owned by the actor's run: ending, suspended or stale runs do not move at once. `ActivityRoot.Changed` and `ActivityGroup.RootClaim`/`TryReadRoot` were added for this; an actor's run counter refuses to wrap.
 
+**Saves (M073).** A [save](persistence.md) keeps the movers and their requests, not their routes: `Route`, `Leg`, `Waypoint`, the progress basis and the local maneuver apart from `DeferredSince` and `Data` are reset on load, and routes are found again. Policies, strategies, groups, areas, contexts and connections are saved by name. A released mover names no activity group.
+
 ## Local locomotion (M069-F3)
 
 A locomotion strategy decides how an actor gets along its guidance. It proposes; material speed, structural clearance, connections and [resolution](#resolution) decide what happens, exactly as for direct movement. Nothing it decides can overlap a pair that is kept apart.
@@ -336,7 +338,7 @@ Time: open ground batches with everyone moving cost 0 to 15% more; 1000 movers a
 - Summaries and exit lists are kept for what was ever explored until it changes; there is no bound on them other than the content's complexity. Exit lists add about 100 to 150 kB per thousand exits.
 - Corridor costs are straight line estimates, and routes are not pulled taut across differing material costs: a route can be longer than the best one, and has more waypoints than before.
 - Routes and reachability are conservative by the margin above.
-- Local avoidance is heuristic and per actor: no reciprocal or group behaviour, no deadlock resolution, no sliding, flow fields, persistence or streaming.
+- Local avoidance is heuristic and per actor: no reciprocal or group behaviour, no deadlock resolution, no sliding, flow fields or streaming.
 - A very large body radius widens every actor's broad phase.
 - Elevation is ignored: a structure obstructs its contexts at any height.
 - Verified on Windows with Direct3D 12. Vulkan, Linux and NativeAOT are not verified.
