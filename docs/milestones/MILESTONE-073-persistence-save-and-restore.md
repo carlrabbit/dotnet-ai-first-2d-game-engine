@@ -82,9 +82,80 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 - References to destroyed entities stay dead after load, and two different ones stay different, because a relationship with a historical endpoint can use them as keys.
 - Load rejects a label that the save does not declare.
 - **Process-local numbers are translated, never copied.** `EntityId` and `RequestHandle` carry a process-wide world number, `DefinitionId<T>` carries a process-wide catalog number, and activity reason codes are interned at run time. Definitions are saved by catalog name and stable definition name. Audit every stored value type for further such numbers, including entity slots held in plain integers. `TerrainContextId` is a confirmed case: it carries a process-wide content number.
-- Default to typed source-generated serialization, as the December design prefers, with ordinary values handled by their stores and explicit subsystem code where a type cannot be told apart, such as an `int` reason code. `ValueSchema<T>` already describes every stored field and may drive generation or checking.
-
+- How values are written is [proposal 2](#2-value-encoding).
 - Observation is not saved. Subscriptions, retained records, commit ids, stream revisions and relationship incarnations restart in a loaded world, and observers subscribe again. No stored value was found to refer to them; the audit confirms it.
+
+### Technical proposals
+
+Planner proposals from reading the code at `3d5dd97`; nothing was built. They say how the rules in this section are met. Proposals for the remaining topics follow before `ready`, see [Topics still to settle](#topics-still-to-settle).
+
+#### 1. Blocks and change tracking
+
+**Recommendation: one changed flag per block, set where the engine already counts revisions.**
+
+- A block is a fixed range of a store's keys: entity slot for components and sequences, pair slot for relationships, request slot for queues, cell for dense stores. The entity table gets blocks of entity slots as well.
+- Keys per block is a power of two, chosen from the row size for about 16 KB of raw data: 32 movers of about 400 bytes, or 512 bodies of 24 bytes. The number is stored in the file. Sequences vary in length and use a fixed 32 owners.
+- Every committed change already passes one of seven places that raise a per-key revision: `Store<T>.Write`, `Journal<T>.ApplyDeferred` and `Publish`, the `Publish` of the relationship, sequence and request journals, and `RequestQueue.Retire`. Each also sets the flag of block `key / keysPerBlock`. Entity creation and destruction set theirs where `Frame.Commit` calls `PublishEntities`.
+- The flag is a whole byte, not a bit. Partitioned passes write different keys of one block in parallel: two threads storing the same byte value is harmless, while setting bits would lose updates.
+- The flag array grows with the store's other arrays, under the structure claim. Setting a flag allocates nothing. Rolled back scopes never reach these places.
+
+| Alternative | Why not |
+|---|---|
+| Compare the existing per-key revisions with the last streamed ones | No new write, but finding the changes scans every key of every store. |
+| Subscribe to observation | It builds records only for observed fields, and the December design keeps the two apart. |
+| Flag every key | Smaller captures, but a much longer list to walk and many small rows. |
+
+Cost: one changed row writes its whole block. In the larger assumed world, 7,000 movers that all move are about 220 blocks or 2.8 MB for each pass.
+
+#### 2. Value encoding
+
+**Recommendation: fixed-width binary, field by field, driven by the engine's own `ValueSchema<T>`.**
+
+- Capture copies the rows of a block as they are in memory. Encoding runs in the background, so the pause is a memory copy.
+- Each field is written little-endian at its declared width, in schema order and without padding. A block starts with its row count; each row has its key, the owner or pair where there is one, and the value. Requests also carry their place among requests that are due together.
+- **Numbers are written unchanged and translated only on load.** An entity is its slot and generation, a definition its position in its catalog. World and catalog numbers are dropped. The file keeps the name lists those positions refer to, so a saved position becomes a name and then the position in the new build. Streaming needs no lookups.
+- `ValueSchema<T>` knows `EntityId` and `RequestHandle` as types, but today splits `DefinitionId<T>` and `TerrainContextId` into plain numbers. Both become recognised types there, for persistence only, so that observation keeps its fields.
+- A plain `int` that means a position, such as `Mover.Policy` or an activity's reason, cannot be recognised. Its subsystem declares the field and the name list it refers to.
+
+| Alternative | Why not |
+|---|---|
+| Source-generated serialization, preferred in December | The stored structs have private and internal fields in several assemblies, which generated code cannot reach without changing each type. The engine already describes every field at run time, and NativeAOT, the main reason for generation, is not qualified. |
+| MessagePack or JSON | Field tags or names in every row, and they still need the same translation. |
+| Writing the raw memory | Fastest, but contains padding and depends on the compiler's layout. |
+
+This departs from a December preference, which named dense binary encodings as a candidate and left the codec open.
+
+#### 3. File schema and manifest
+
+**Recommendation: one row per block version, and a single number as the manifest.**
+
+```sql
+CREATE TABLE meta  (key TEXT PRIMARY KEY, value);  -- format, point, clock, build, world content hash
+CREATE TABLE name  (list TEXT, position INTEGER, name TEXT, PRIMARY KEY (list, position));
+CREATE TABLE store (id INTEGER PRIMARY KEY, name TEXT UNIQUE, kind TEXT, keys_per_block INTEGER, layout TEXT);
+CREATE TABLE block (store INTEGER, block INTEGER, point INTEGER, data BLOB, PRIMARY KEY (store, block, point));
+CREATE TABLE section (name TEXT, point INTEGER, data BLOB, PRIMARY KEY (name, point));  -- state outside stores
+```
+
+- `meta.point` names the last consistent point, P. Streamed blocks are written as point P+1 and are therefore pending.
+- Closing a pass writes the remaining blocks and the sections as P+1 and sets `meta.point` to P+1, in one transaction. That one number is the manifest.
+- Load takes, for each block, the highest version not above `meta.point`. Pending rows are above it and are ignored.
+- A block whose rows are all gone is written empty, so a deletion replaces the older version.
+- After closing, versions replaced by a newer one at or below P+1 are deleted.
+- `store.layout` lists field names, types and enum members as text, so a rejected load can name the difference. Members added to an enum are accepted.
+- `block` keeps SQLite's normal row ids: [SQLite advises](https://www.sqlite.org/withoutrowid.html) against `WITHOUT ROWID` for large rows.
+
+| Alternative | Why not |
+|---|---|
+| A manifest row for each block | Rewrites thousands of rows at every point to say what one number says. |
+| A table for each store with real columns | Readable with SQL, but it is the relational model the December design excludes, and its schema changes with every type. |
+| Two files used in turn | Each needs its own change tracking, and every block is written twice. |
+
+#### Topics still to settle
+
+Planner, in this order, because each fixes a contract or what a player can lose: identity translation and the audit of stored types; the compatibility check; load order and rebuilding; game state and the split between composing and populating.
+
+Left to the implementer, because each can be changed later without touching the contract or saved games: the default stream budget, tuning the block size, buffer pooling, SQLite settings and statements, how long a failed rename is retried, and the test fixtures and measurement harness. Navigation after load is settled under [Load](#load).
 
 ### Consistent boundary
 
@@ -128,14 +199,14 @@ A save must never be lost to a failed or interrupted write.
 **Owner decision (2027-01-01): copy and swap.** The steps and rules below are the planner's elaboration of it.
 
 1. **Capture the rest.** At a settled instant, every block still changed since it was last streamed, its deletions and the non-store state are copied into detached memory. The simulation pauses only for this step.
-2. **Commit a consistent point.** In the background, one SQLite transaction writes them together with a manifest. This is the same step that ends a stream pass, see [Streaming and recovery points](#streaming-and-recovery-points).
+2. **Commit a consistent point.** In the background, one SQLite transaction writes them and advances the file's consistent point. This is the same step that ends a stream pass, see [Streaming and recovery points](#streaming-and-recovery-points).
 3. **Publish.** SQLite copies the working file to a temporary file beside the save. That copy is closed without journal files, flushed, reopened and checked, then renamed over the previous save. Until the rename, the previous save is untouched.
 
 Rules that follow:
 
 - "Saved" is reported after the rename, not after capture. Exit waits for it. A failure is reported and the previous save stays.
 - One write runs at a time. Streaming waits between the commit of an explicit save and the end of its copy, while the simulation continues.
-- A manifest is committed only after every streamed block it names has been written. If a write fails, its blocks are dirty again and the point is not committed.
+- A consistent point is committed only after every streamed block it relies on has been written. If a write fails, its blocks are dirty again and the point is not committed.
 - Loading assigns new runtime identities, so labels change and every block is dirty after a load. The stream writes them progressively; until the first consistent point, a crash goes back to the loaded save.
 - Each session uses its own working file. One left by a crash is kept until the new session has committed its first consistent point and the host has accepted or declined recovery.
 - On Windows, do not use `ReplaceFile` without a backup name: its [documented error 1176](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-replacefilew#return-value) leaves no file under the save's name. Prefer a same-directory `MoveFileEx` with replace and write-through, and prove it with the failure tests below.
@@ -162,8 +233,8 @@ The populations are planning assumptions. Knowledge and items dominate, and a la
 - Stores define persistence blocks. Dirtiness is tracked at the commit boundary for every change, including additions, removals and deletions, whether or not anything observes.
 - Dirty tracking keeps warmed unobserved writes allocation free ([performance policy](../greenfield/performance.md)).
 - **Streaming.** Between advances, a budgeted number of changed blocks is copied into detached memory and marked as streamed; serializing and writing run in the background. A streamed block that changes again, or whose write fails, is dirty again. Streamed blocks come from different instants, as the December design allows.
-- **Streamed blocks are pending.** The working file keeps them beside the blocks of the last consistent point and never overwrites those. A manifest names which version of each block belongs to that point. A crash in the middle of a stream therefore loads the last consistent point and ignores pending blocks.
-- **Closing a pass.** A pass ends when every block that was dirty at its start has been streamed. At the next settled instant, only the blocks still dirty and the non-store state are captured, and one transaction commits them with a new manifest. Replaced versions are then removed.
+- **Streamed blocks are pending.** The working file keeps them beside the blocks of the last consistent point and never overwrites those. One number in the file names that point, see [proposal 3](#3-file-schema-and-manifest). A crash in the middle of a stream therefore loads the last consistent point and ignores pending blocks.
+- **Closing a pass.** A pass ends when every block that was dirty at its start has been streamed. At the next settled instant, only the blocks still dirty and the non-store state are captured, and one transaction commits them and advances the point. Replaced versions are then removed.
 - **Why this is consistent:** a block that is not dirty has not changed since it was streamed, so its streamed content is also its content at the closing instant. All other blocks are captured at that instant.
 - **Cost:** the closing capture follows what changed during the pass, not the world size. Blocks that change all the time, such as those of moving actors, are in every closing capture, so the stream may leave them for it. No pass starts while nothing has changed.
 - **Loss after a crash** is the time since the last consistent point: at most the running pass, its closing commit and what followed. The budget controls it. The coordinator reports that lag in simulation time and the amount still pending, so a game can hold it to a few seconds.
@@ -212,7 +283,7 @@ Integration tests on real stores and real SQLite files, each run with its own te
 - **Negative cases:** dead entity and request references stay dead and distinct; an undeclared label is rejected; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
 - **Publication failures (on Windows):** inject a failure at every publication step, kill the process during a write, and hold the save open from a second handle during the rename; the previous valid save must load each time.
 - **Dirty tracking and streaming:** mutate between the calls of one pass, including removals, entity destruction and changes to blocks already streamed. The closed point loads to the same state as a full capture of the closing instant.
-- **Crash during a pass:** kill the process with pending blocks written but no new manifest; the previous consistent point loads exactly.
+- **Crash during a pass:** kill the process with pending blocks written but the point not advanced; the previous consistent point loads exactly.
 - **Independence from disk:** block the writer, show that the simulation still advances and mutates, then release it; the next consistent point equals the state at its closing instant. This needs no timing.
 - Existing allocation tests still pass, including with dirty tracking active.
 

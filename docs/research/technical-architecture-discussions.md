@@ -212,6 +212,6 @@ Planner proposals presented in the round and not individually confirmed: SQLite 
 
 Planner decision after the round, following [project guidance](../PROJECT-GUIDANCE.md): a save depends only on what it uses, by name, so added content keeps older saves loading. Changed rules and values are not detected.
 
-Planner resolution of consistent recovery under streaming: streamed blocks stay pending beside the last consistent point, and a pass closes by capturing only the blocks still dirty at one settled instant and committing a new manifest.
+Planner resolution of consistent recovery under streaming: streamed blocks stay pending beside the last consistent point, and a pass closes by capturing only the blocks still dirty at one settled instant and advancing the file's consistent point.
 
-Open technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, blocks and change tracking, stream budget, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.
+Technical round: proposals for blocks and change tracking, value encoding, and file schema and manifest are in the M073 draft. Open for the planner: identity translation and type audit, compatibility check, load order and rebuilding, game state and composition split. Left to the implementer: stream budget, block size tuning, SQLite settings, test fixtures and measurements.
