@@ -33,7 +33,9 @@ Reasons: no requirement asks for an exact match; the agreed concurrency directio
 ### Owner decisions: architecture round (2027-01-01)
 
 - **Loading creates new runtime IDs.** A save never restores them. References are written as labels that mean something only inside that save. No GUIDs, because nothing names an entity outside its own save.
-- **A working file receives the changed blocks,** as the December design describes, instead of every save writing all state anew. How the previous valid save stays protected is open.
+- **A working file receives the changed blocks,** as the December design describes, instead of every save writing all state anew.
+- **Copy and swap.** An explicit save is published by copying the working file, checking the copy and renaming it over the previous save. See [Working file and publication](#working-file-and-publication).
+- **Raw timings decide nothing here,** because the development machine is shared. Acceptance uses bytes, allocations, retained memory and structural checks, as [performance policy](../greenfield/performance.md) already requires. Durations may be reported as diagnostics.
 
 ### Settled by earlier agreements
 
@@ -46,7 +48,7 @@ From [Persistence — concrete technical design, 2026-12-25](../research/technic
 - Immutable definitions, produced initial world and mutable save state are separate. Saves reference compatible content. Deletions are preserved.
 - Round trips within the same supported build. Incompatible saves are rejected safely. No legacy saves, cross-version support, migration framework or event sourcing.
 - Activities resume from persisted position, waits, claims and cleanup duties, never from .NET async state ([activity execution](../research/technical-architecture-discussions.md#agreed-activity-execution--2026-12-25)).
-- **Recovery loss:** losing a few seconds after a crash is acceptable, inconsistent recovery is not ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)). The exact cadence comes from measurement.
+- **Recovery loss:** losing a few seconds after a crash is acceptable, inconsistent recovery is not ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)). The December design wanted the cadence from measurement; it is now a host setting, see the consistent boundary.
 - Runtime definition IDs are not persistence identities; stable authored names are ([project guidance](../PROJECT-GUIDANCE.md)).
 
 ### Planner decisions (2027-01-01)
@@ -78,7 +80,7 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 - A reference is saved as a label local to the save. The label may be built from the entity's slot and generation, so that it stays the same while the session runs and unchanged blocks remain valid. It is only a name; load never restores it as an ID. Request handles work the same way.
 - References to destroyed entities stay dead after load, and two different ones stay different, because a relationship with a historical endpoint can use them as keys.
 - Load rejects a label that the save does not declare.
-- **Process-local numbers are translated, never copied.** `EntityId` and `RequestHandle` carry a process-wide world number, `DefinitionId<T>` carries a process-wide catalog number, and activity reason codes are interned at run time. Definitions are saved by catalog name and stable definition name. Audit every stored value type for further such numbers, including entity slots held in plain integers; terrain and navigation content identities are candidates.
+- **Process-local numbers are translated, never copied.** `EntityId` and `RequestHandle` carry a process-wide world number, `DefinitionId<T>` carries a process-wide catalog number, and activity reason codes are interned at run time. Definitions are saved by catalog name and stable definition name. Audit every stored value type for further such numbers, including entity slots held in plain integers. `TerrainContextId` is a confirmed case: it carries a process-wide content number.
 - Default to typed source-generated serialization, as the December design prefers, with ordinary values handled by their stores and explicit subsystem code where a type cannot be told apart, such as an `int` reason code. `ValueSchema<T>` already describes every stored field and may drive generation or checking.
 
 - Observation is not saved. Subscriptions, retained records, commit ids, stream revisions and relationship incarnations restart in a loaded world, and observers subscribe again. No stored value was found to refer to them; the audit confirms it.
@@ -88,14 +90,14 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 - Capture is a coordinator host operation and needs a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. The rule is what is still due, not the advance status: a budget-limited call that stopped between instants is settled.
 - At a settled instant no wave position, dispatched request or handoff slot needs saving. Handoff and observation buffers are scratch. Background computation held by the host outside stores is not saved; the state that caused it must let it be asked again.
 - Persistence is offered for coordinated worlds.
-- The host supplies the recovery cadence. A due checkpoint is captured at the next settled instant; the coordinator gets no wall clock.
+- The host supplies the recovery cadence. The suggested default is 5 seconds of real time (planner decision), which follows from the accepted loss of a few seconds and not from a timing. If the previous write is still running, the next checkpoint waits for it. A due checkpoint is captured at the next settled instant; the coordinator gets no wall clock.
 
 ### Load
 
 - Load builds a new inactive world, validates format, compatibility and integrity, restores all stores, then restores continuations, rebuilds derived structures and checks invariants. Only then can the world be used.
 - Restoring replays no command, runs no gameplay operation, removal hook or reroll, and reports no gameplay mutations to observers.
 - A failed load leaves no usable world and touches neither the running world nor the files.
-- Navigation routes are recalculated. A saved route serial or leg index must never be applied to a newly calculated route; today a restarted route counter could collide with the stored `Mover.Route`.
+- Navigation routes are recalculated. A saved route serial or leg index must never be applied to a newly calculated route. Two stored values hold that serial, `Mover.Route` and `MovementProgress.Basis`; a restarted route counter could collide with either, so both are reset on load.
 
 ### Compatibility
 
@@ -104,7 +106,7 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 A save depends only on what it uses, by name:
 
 - definitions, by catalog name and stable definition name;
-- stores, queues, periodic systems, activity groups, movement policies and locomotions, by unique stable name. Saved positions in such lists (`Mover.Policy`, `PlanHeader.Group`, catalog positions such as `PlaceGood.Good`) are translated through those names;
+- stores, queues, periodic systems, activity groups, movement policies and locomotions, by unique stable name. Saved positions in such lists (`Mover.Policy`, `Mover.Locomotion`, `PlanHeader.Group`, the area index in `NavDestination.Value`, catalog positions such as `PlaceGood.Good`) are translated through those names;
 - the stored layout of each persisted value type;
 - the graph shape of each activity that has saved progress, because progress is saved as node positions;
 - the content hash of the produced world, and the game-declared options that change what saved values mean.
@@ -122,7 +124,7 @@ A save must never be lost to a failed or interrupted write.
 - A SQLite transaction alone is not enough for durable publication; journal and write-ahead files are handled explicitly.
 - Explicit saves and recovery checkpoints are separate, and a late background write never supersedes a newer one.
 
-**Planner proposal, awaiting the owner's decision: copy and swap.** It answers how the working file becomes a published save, how the previous save is protected, and how long an explicit save pauses.
+**Owner decision (2027-01-01): copy and swap.** The steps and rules below are the planner's elaboration of it.
 
 1. **Capture.** At a settled instant, changed blocks, deletions and non-store state are copied into detached memory. The simulation pauses only for this step.
 2. **Commit to the working file.** In the background, one SQLite transaction writes the blocks and a manifest naming the instant. The working file therefore always holds exactly one consistent instant, and a recovery checkpoint ends here. Preparing blocks from different instants is not needed, because regular checkpoints already keep the remaining changes small.
@@ -142,13 +144,24 @@ Rules that follow:
 | Update the published save in place, in one transaction | Least disk work, but the only good copy is the file being written, and each save slot needs its own change tracking. |
 | Close the working file and rename it into place | No copy, but the next checkpoint must first rebuild a complete working file. |
 
-Cost: an explicit save rewrites the whole file, in the background. A planning probe with Python and SQLite 3.55.0 on Linux took about 0.02 s to copy and swap 10 MB and 0.11 s to 0.14 s for 100 MB. This shows the order of magnitude only; AC-12 measures the real cost on Windows.
+- On Windows the rename fails while another program holds the save open. Retry for a bounded time, then report the failure; the previous save stays and the working file still holds the instant.
+
+Cost: an explicit save rewrites the whole file in the background and briefly needs room for a second copy.
+
+**Expected size (estimate, not a measurement).** Summing the fields of the stored types at `3d5dd97` gives about 1.7 kB per active character without items and knowledge, 140 B per individual item, 46 B per known fact and 500 B per zombie. File overhead is not included.
+
+| Assumed world | Raw state |
+|---|---|
+| 500 characters with 100 known facts each, 1,000 zombies, 15,000 items, 10,000 stock rows | about 6 MB |
+| 2,000 characters with 200 known facts each, 5,000 zombies, 70,000 items, 50,000 stock rows | about 35 MB |
+
+The populations are planning assumptions. Knowledge and items dominate, and a large per-cell field would add to this: one million cells at 4 bytes is 4 MB.
 
 ### Blocks, dirty tracking and recovery checkpoints
 
 - Stores define persistence blocks. Dirtiness is tracked at the commit boundary for every change, including additions, removals and deletions, whether or not anything observes.
 - A checkpoint captures detached copies of all changed blocks and the non-store state at one settled instant; serializing and writing then run in the background. Unchanged blocks may be reused from earlier preparation. Blocks from different instants never form a checkpoint.
-- An explicit save does not depend on background preparation to be correct. It pauses semantic time and captures every remaining changed block; when the simulation resumes depends on the publication decision above.
+- An explicit save does not depend on background preparation to be correct. It pauses semantic time only while it captures every remaining changed block; committing and publishing follow in the background.
 - Dirty tracking keeps warmed unobserved writes allocation free ([performance policy](../greenfield/performance.md)).
 
 ## Scope and exclusions
@@ -167,10 +180,10 @@ Cost: an explicit save rewrites the whole file, in the background. A planning pr
 - **AC-06:** Games register their own persisted state through the same contract, and the example's state outside stores survives a load.
 - **AC-07:** Load activates only a fully validated world, without gameplay side effects, and a failure leaves running world and files untouched.
 - **AC-08:** Incompatible, corrupt or truncated saves are rejected with a reason that names the difference.
-- **AC-09:** Explicit save publishes under the rules above; after a failure or process kill at any step the previous valid save still loads.
+- **AC-09:** Explicit save publishes under the rules above; after a failure, a process kill at any step, or a save file held open by another program, the previous valid save still loads and the failure is reported.
 - **AC-10:** Block-wise dirty tracking captures only changed blocks, yields the same loadable state as a full capture, and adds no warmed allocation.
 - **AC-11:** Periodic recovery checkpoints are consistent, write without pausing the simulation for disk I/O, and a stale one never supersedes a newer one.
-- **AC-12:** Capture pause, memory, disk bytes, write cost added by dirty tracking and save and load duration are measured on a representative settlement, and a default checkpoint cadence is chosen from them.
+- **AC-12:** On a representative settlement, file size per store, bytes captured and written per checkpoint, managed allocations and retained memory of capture are reported. Captured bytes follow the changed blocks and not the world size, and repeated checkpoints do not grow retained memory. No timing is an acceptance criterion.
 - **AC-13:** A save made before content was added still loads; removing or renaming something it uses, or changing a stored layout, rejects it.
 - **DOC-01:** An operative `docs/greenfield/persistence.md`, plus the affected statements in the simulation, temporal, activity, navigation and engineering documents and the exact commands.
 
@@ -187,9 +200,9 @@ Integration tests on real stores and real SQLite files, each run with its own te
 - **Fresh process:** at least one integrated settlement scenario saves in one process and loads and continues in another.
 - **Continue after load**, one per subsystem in AC-04 to AC-06, saved mid-flight: for example a suspended activity holding a claim, a mover part way along a route, a deferred plan activation, a scheduled and a coalesced request. Assert completion and conservation (nothing lost, duplicated or left reserved), not equality with an uninterrupted run.
 - **Negative cases:** dead entity and request references stay dead and distinct; an undeclared label is rejected; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
-- **Publication failures:** inject a failure at every publication step and kill the process during a write; the previous valid save must load.
+- **Publication failures (on Windows):** inject a failure at every publication step, kill the process during a write, and hold the save open from a second handle during the rename; the previous valid save must load each time.
 - **Dirty tracking:** after varied mutations, including removals and entity destruction, an incremental checkpoint loads to the same state as a full capture of the same instant.
-- **Background checkpoint:** keep mutating while it writes; the loaded result equals the state at its capture instant.
+- **Background checkpoint:** block the writer, show that the simulation still advances and mutates, then release it; the loaded result equals the state at its capture instant. This proves the independence from disk without a timing.
 - Existing allocation tests still pass, including with dirty tracking active.
 
 **Execution and verification feasibility:**

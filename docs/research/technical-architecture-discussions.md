@@ -204,9 +204,11 @@ Refines [persistence — concrete technical design](#agreed-persistence--concret
 - A loaded run need not match an uninterrupted run, and memory order is not saved. Proof: identical state right after load, work in progress finishes with nothing lost or duplicated, and a continue-after-load test per subsystem.
 - Loading creates new runtime IDs. A save refers to entities and requests by labels local to that save; no GUIDs, since nothing names an entity outside its own save. Restoring runtime IDs was proposed and rejected.
 - A working file receives changed blocks, as on 2026-12-25. Writing a complete new file on every save was proposed and dropped.
+- Copy and swap publishes an explicit save: copy the working file, check the copy, rename it over the previous save.
+- Raw timings are no basis for acceptance or cadence, because the development machine is shared.
 
 Planner proposals presented in the round and not individually confirmed: SQLite only in a new `Engine.Persistence` project; saving refuses an unaccounted store; composing a world creates no state; capture only when nothing is due; the host sets the checkpoint cadence; observation history is not saved; one milestone.
 
 Planner decision after the round, following [project guidance](../PROJECT-GUIDANCE.md): a save depends only on what it uses, by name, so added content keeps older saves loading. Changed rules and values are not detected.
 
-Open technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, working file and publication, blocks and change tracking, background capture and cadence, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.
+Open technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, blocks and change tracking, background capture and cadence, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.
