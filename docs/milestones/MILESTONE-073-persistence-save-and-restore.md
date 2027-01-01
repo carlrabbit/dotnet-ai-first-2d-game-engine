@@ -121,13 +121,34 @@ A save must never be lost to a failed or interrupted write.
 - A failed or interrupted save or checkpoint leaves the previous valid one loadable.
 - A SQLite transaction alone is not enough for durable publication; journal and write-ahead files are handled explicitly.
 - Explicit saves and recovery checkpoints are separate, and a late background write never supersedes a newer one.
-- **Open:** how the working file becomes a published save, how the previous save is protected, and how long an explicit save pauses. This is settled before `ready`.
+
+**Planner proposal, awaiting the owner's decision: copy and swap.** It answers how the working file becomes a published save, how the previous save is protected, and how long an explicit save pauses.
+
+1. **Capture.** At a settled instant, changed blocks, deletions and non-store state are copied into detached memory. The simulation pauses only for this step.
+2. **Commit to the working file.** In the background, one SQLite transaction writes the blocks and a manifest naming the instant. The working file therefore always holds exactly one consistent instant, and a recovery checkpoint ends here. Preparing blocks from different instants is not needed, because regular checkpoints already keep the remaining changes small.
+3. **Publish, for an explicit save only.** SQLite copies the working file to a temporary file beside the save. That copy is closed without journal files, flushed, reopened and checked, then renamed over the previous save. Until the rename, the previous save is untouched.
+
+Rules that follow:
+
+- "Saved" is reported after the rename, not after capture. Exit waits for it. A failure is reported and the previous save stays.
+- One write runs at a time. An explicit save is never dropped in favour of a checkpoint, and no checkpoint is committed between its commit and its copy.
+- Blocks count as clean only once their transaction commits. If it fails, they are dirty again.
+- Loading assigns new runtime identities, so labels change and the first checkpoint after a load writes every block.
+- Each session uses its own working file. One left by a crash is kept until the new session has committed its first checkpoint and the host has accepted or declined recovery.
+- On Windows, do not use `ReplaceFile` without a backup name: its [documented error 1176](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-replacefilew#return-value) leaves no file under the save's name. Prefer a same-directory `MoveFileEx` with replace and write-through, and prove it with the failure tests below.
+
+| Alternative | Why not |
+|---|---|
+| Update the published save in place, in one transaction | Least disk work, but the only good copy is the file being written, and each save slot needs its own change tracking. |
+| Close the working file and rename it into place | No copy, but the next checkpoint must first rebuild a complete working file. |
+
+Cost: an explicit save rewrites the whole file, in the background. A planning probe with Python and SQLite 3.55.0 on Linux took about 0.02 s to copy and swap 10 MB and 0.11 s to 0.14 s for 100 MB. This shows the order of magnitude only; AC-12 measures the real cost on Windows.
 
 ### Blocks, dirty tracking and recovery checkpoints
 
 - Stores define persistence blocks. Dirtiness is tracked at the commit boundary for every change, including additions, removals and deletions, whether or not anything observes.
 - A checkpoint captures detached copies of all changed blocks and the non-store state at one settled instant; serializing and writing then run in the background. Unchanged blocks may be reused from earlier preparation. Blocks from different instants never form a checkpoint.
-- An explicit save does not depend on background preparation to be correct. It pauses semantic time, brings remaining blocks up to date, publishes, and then resumes.
+- An explicit save does not depend on background preparation to be correct. It pauses semantic time and captures every remaining changed block; when the simulation resumes depends on the publication decision above.
 - Dirty tracking keeps warmed unobserved writes allocation free ([performance policy](../greenfield/performance.md)).
 
 ## Scope and exclusions
@@ -178,7 +199,6 @@ Integration tests on real stores and real SQLite files, each run with its own te
 | Windows 11 with .NET SDK 10.0.404, `dotnet build` and `test` from `engine/` | Documented in earlier execution ledgers; the executor is assumed to be the same setup. |
 | Microsoft.Data.Sqlite for net10.0 from nuget.org | Checked on the [package page](https://www.nuget.org/packages/Microsoft.Data.Sqlite) on 2027-01-01 (11.0.1 lists a net10.0 group). Pin a stable version centrally. Restore not tried. |
 | Native SQLite loads on win-x64 | Assumed. Preflight: open, write and reopen one file. |
-| Module version ID stable across rebuilds of unchanged sources | Assumed from deterministic builds. Preflight: build twice and compare; fall back to a hash of the assembly files. |
 | A test can start a second process | Assumed; the examples project is already an executable. |
 | A settled instant is reachable for every current pipeline | Assumed from reading the coordinator. Confirm with the staged decision composition. |
 
