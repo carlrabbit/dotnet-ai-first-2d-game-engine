@@ -7,7 +7,7 @@ namespace Engine.Persistence.Tests;
 public class RoundTripTests
 {
     // Routes are calculated again after a load.
-    private static readonly string[] Recalculated =
+    internal static readonly string[] Recalculated =
     [
         "movement.movers/Route", "movement.movers/Leg", "movement.movers/Waypoint",
         "movement.movers/Maneuver.", "movement.movers/Progress.Basis",
