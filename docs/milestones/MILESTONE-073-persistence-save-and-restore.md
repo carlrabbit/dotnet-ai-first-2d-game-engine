@@ -1,406 +1,307 @@
-# Milestone — Persistence: save and restore
+# Milestone — Save and load
 
 **ID:** M073
 **State:** draft
 **Type:** feature
 
-This draft authorizes no implementation.
+This draft authorizes no implementation. Written afresh on 2027-01-01; it replaces the earlier draft completely.
 
-## Implementation responsibility
+## Goal
 
-You own delivery of this milestone as a whole. It condenses earlier planning: intent, design, findings, assumptions and expected outcomes. Planning is informed guidance, not a script. Choose the technical approach that best achieves the outcomes within the invariants below, and explain consequential choices and discoveries. Ask the owner only when progress needs information, authorization or a product decision you cannot reasonably establish.
+A game built on `engine/` can save its simulation, load it into a new world that carries on correctly, and come back from a crash with a few seconds lost. `engine/` has no persistence today.
 
-## Goal and target capability
+## Agreed with Carl on 2027-01-01
 
-A game built on `engine/` can save its authoritative simulation and later load it into a new world that continues correctly, and recovers from a crash with little lost progress. Both games need this. `engine/` has no persistence today.
+1. **Streaming.** The world streams asynchronously into the save. There are no timed snapshots. Losing a few seconds after a crash is fine.
+2. **Explicit save.** It writes a checked copy, then swaps it for the old one.
+3. **Size and timing.** The design does not depend on world size. Raw timings decide nothing, because the development machine is shared. Tests are required.
+4. **File.** SQLite, holding blocks of state rather than game tables.
+5. **Ownership.** Each subsystem declares what it saves. Saving refuses anything undeclared.
+6. **Loading.** Build and validate a new world with new runtime IDs, then switch to it.
+7. **Guarantee.** State is identical after loading and all running work finishes. The future need not be exactly the same.
+8. **Game updates.** Added content keeps old saves loading. Anything else incompatible is rejected with a reason. There are no migrations.
 
-## Settled
+Everything below is the planner's proposal for how to do this. Carl has not reviewed it yet.
 
-### Owner decision: verification standard (2027-01-01)
+## How it works
 
-A loaded run **does not have to match** the run that was never interrupted. The save does not preserve memory layout: dense store order, relationship link order or free lists.
-
-Delivery must show that:
-
-- state is identical right after loading, compared by identity and not by storage position;
-- work in progress then finishes, with nothing lost or duplicated;
-- each subsystem has a test that continues after a load, because comparing state alone can miss state that was never saved.
-
-Order with a defined meaning is state, not layout, for example the order of scheduled requests under [temporal execution](../greenfield/temporal-execution.md#advancement-and-ordering).
-
-Reasons: no requirement asks for an exact match; the agreed concurrency direction excludes complete deterministic replay; and the save format stays independent of store layout. Rejected: saving memory order, and requiring a match with the uninterrupted run. Accepted cost: forgotten state is harder to detect. Changing today's order-dependent behaviour is **not** part of this milestone (see the follow-up list at the end).
-
-### Owner decisions: architecture round (2027-01-01)
-
-- **Loading creates new runtime IDs.** A save never restores them. References are written as labels that mean something only inside that save. No GUIDs, because nothing names an entity outside its own save.
-- **A working file receives the changed blocks,** as the December design describes, instead of every save writing all state anew.
-- **Changed state is streamed, not snapshotted on a timer.** While the game runs, changed blocks flow asynchronously into the working file. The accepted loss of a few seconds after a crash is the lag of that stream.
-- **Copy and swap.** An explicit save is published by copying the working file, checking the copy and renaming it over the previous save. See [Working file and publication](#working-file-and-publication).
-- **Raw timings decide nothing here,** because the development machine is shared. Acceptance uses bytes, allocations, retained memory and structural checks, as [performance policy](../greenfield/performance.md) already requires. Durations may be reported as diagnostics.
-
-### Settled by earlier agreements
-
-From [Persistence — concrete technical design, 2026-12-25](../research/technical-architecture-discussions.md#agreed-persistence--concrete-technical-design--2026-12-25) unless noted. Research is not authority by itself; these become binding when this milestone is `ready`.
-
-- In-memory authoritative simulation with checkpoint persistence. Gameplay does not run on a database.
-- SQLite through Microsoft.Data.Sqlite directly. No EF Core, no relational domain model.
-- Subsystem-owned persistence contracts. A coordinator owns consistency, publication and recovery.
-- **Coverage:** identities, facts, relationships, knowledge, intentions, activity and process continuations, the clock, pending scheduled work, reservations, fidelity ownership and relevant random state. Indices, caches, presentation and executors are rebuilt. `engine/` has no random source, world streaming or statistical fidelity today, so those add no state here.
-- Immutable definitions, produced initial world and mutable save state are separate. Saves reference compatible content. Deletions are preserved.
-- Round trips within the same supported build. Incompatible saves are rejected safely. No legacy saves, cross-version support, migration framework or event sourcing.
-- Activities resume from persisted position, waits, claims and cleanup duties, never from .NET async state ([activity execution](../research/technical-architecture-discussions.md#agreed-activity-execution--2026-12-25)).
-- **Recovery loss:** losing a few seconds after a crash is acceptable, inconsistent recovery is not ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)). The loss is the lag of the stream, see [Streaming and recovery points](#streaming-and-recovery-points).
-- Runtime definition IDs are not persistence identities; stable authored names are ([project guidance](../PROJECT-GUIDANCE.md)).
-
-### Planner decisions (2027-01-01)
-
-Taken under the pinned guide's planner scope; the owner can revise them.
-
-- **One milestone** for explicit save, revision blocks, streaming and recovery points. They are one capability, and capture contracts shaped without blocks would be reworked in every subsystem. Build the explicit save first.
-- **Compatibility follows what a save uses.** Added content keeps older saves loading, as [project guidance](../PROJECT-GUIDANCE.md) requires. See Compatibility.
-
-## Architecture and invariants
-
-The invariants are binding. Named techniques are recommendations unless marked otherwise.
-
-### Placement
-
-- A new `Engine.Persistence` project owns the coordinator of capture and load, SQLite, the file format and publication. It is the only project that references SQLite, so headless simulation keeps no native dependency.
-- The capture and restore contracts live where `Engine.Simulation` stores can implement them, and each subsystem project implements its own. Restore is a dedicated controlled path into stores, not gameplay operations.
-
-### Composition and coverage
-
-- Composing a world (registering stores, queues, operations, periodic systems, participants) is separate from populating it. Composition creates no entities, values or requests. Load composes and restores; it never seeds the initial population, so destroyed initial objects stay destroyed. The staged decision composition creates a dispatcher entity while composing today (`DecisionMaking.cs`, `ComposeStaged`) and must move that into population.
-- **Fail closed:** every registered store is either persisted or explicitly declared derived or scratch. Saving a composition with an unaccounted store is refused.
-- State that lives outside stores needs its own persistence contract or moves into a store. The engine cannot detect hidden C# fields, so the contract must be documented. Known cases: the coordinator clock and periodic schedules, activity reason texts, and the example's decision-maker, zombie and stocking lists. This list comes from reading code and may be incomplete.
-
-### Identities
-
-The rule: a load gives every entity and request a new runtime identity, and every saved reference points to the new one.
-
-- A reference is saved as a label local to the save. The label may be built from the entity's slot and generation, so that it stays the same while the session runs and unchanged blocks remain valid. It is only a name; load never restores it as an ID. Request handles work the same way.
-- References to destroyed entities stay dead after load, and two different ones stay different, because a relationship with a historical endpoint can use them as keys.
-- Load rejects a label that the save does not declare.
-- **Process-local numbers are translated, never copied.** `EntityId` and `RequestHandle` carry a process-wide world number, `DefinitionId<T>` carries a process-wide catalog number, and activity reason codes are interned at run time. Definitions are saved by catalog name and stable definition name. Audit every stored value type for further such numbers, including entity slots held in plain integers. `TerrainContextId` is a confirmed case: it carries a process-wide content number.
-- How values are written is [proposal 2](#2-value-encoding).
-- Observation is not saved. Subscriptions, retained records, commit ids, stream revisions and relationship incarnations restart in a loaded world, and observers subscribe again. No stored value was found to refer to them; the audit confirms it.
-
-### Technical proposals
-
-Planner proposals from reading the code at `3d5dd97`; nothing was built in the engine. They say how the rules in this section are met. **The owner has not accepted them yet.**
-
-#### 1. Blocks and change tracking
-
-**Recommendation: one changed flag per block, set where the engine already counts revisions.**
-
-- A block is a fixed range of a store's keys: entity slot for components and sequences, pair slot for relationships, request slot for queues, cell for dense stores. The entity table gets blocks of entity slots as well.
-- Keys per block is a power of two, chosen from the row size for about 16 KB of raw data: 32 movers of about 400 bytes, or 512 bodies of 24 bytes. The number is stored in the file. Sequences vary in length and use a fixed 32 owners.
-- Every committed change already passes one of seven places that raise a per-key revision: `Store<T>.Write`, `Journal<T>.ApplyDeferred` and `Publish`, the `Publish` of the relationship, sequence and request journals, and `RequestQueue.Retire`. Each also sets the flag of block `key / keysPerBlock`. Entity creation and destruction set theirs where `Frame.Commit` calls `PublishEntities`.
-- The flag is a whole byte, not a bit. Partitioned passes write different keys of one block in parallel: two threads storing the same byte value is harmless, while setting bits would lose updates.
-- The flag array grows with the store's other arrays, under the structure claim. Setting a flag allocates nothing. Rolled back scopes never reach these places.
-
-| Alternative | Why not |
-|---|---|
-| Compare the existing per-key revisions with the last streamed ones | No new write, but finding the changes scans every key of every store. |
-| Subscribe to observation | It builds records only for observed fields, and the December design keeps the two apart. |
-| Flag every key | Smaller captures, but a much longer list to walk and many small rows. |
-
-Cost: one changed row writes its whole block. In the larger assumed world, 7,000 movers that all move are about 220 blocks or 2.8 MB for each pass.
-
-#### 2. Value encoding
-
-**Recommendation: fixed-width binary, field by field, driven by the engine's own `ValueSchema<T>`.**
-
-- Capture copies the rows of a block as they are in memory. Encoding runs in the background, so the pause is a memory copy.
-- Each field is written little-endian at its declared width, in schema order and without padding. A block starts with its row count; each row has its key, the owner or pair where there is one, and the value. Requests also carry their place among requests that are due together.
-- **Numbers are written unchanged and translated only on load.** An entity is its slot and generation, a definition its position in its catalog. World and catalog numbers are dropped. The file keeps the name lists those positions refer to, so a saved position becomes a name and then the position in the new build. Streaming needs no lookups.
-- `ValueSchema<T>` knows `EntityId` and `RequestHandle` as types, but today splits `DefinitionId<T>` and `TerrainContextId` into plain numbers. Both become recognised types there, for persistence only, so that observation keeps its fields.
-- A plain `int` that means a position, such as `Mover.Policy` or an activity's reason, cannot be recognised. Its subsystem declares the field and the name list it refers to.
-
-| Alternative | Why not |
-|---|---|
-| Source-generated serialization, preferred in December | It would work: [`UnsafeAccessor`](https://learn.microsoft.com/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute) reaches private fields, also of structs and generic types. But it adds a second description of every stored type beside `ValueSchema<T>`, and the two must agree. Stores of generic types, such as `Stack<TDefinition, TState>`, get their final type only where a game uses them, so the generator would have to run in every game project and find them there. |
-| MessagePack or JSON | Field tags or names in every row, and they still need the same translation. |
-| Writing the raw memory | Fastest, but contains padding and depends on the compiler's layout. |
-
-**This departs from the December preference, and the owner can veto it.** December also named dense binary encodings as a candidate. What generation would gain:
-
-- **Startup:** the schema reflects once for each stored type. Registering a store already does that today, so persistence reuses the result. The cost is not measured.
-- **NativeAOT:** it has [no runtime code generation](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#limitations-of-native-aot-deployment), and `ValueSchema<T>` uses `DynamicMethod`. Generating only the serializer would not change that, because every store needs the schema. If NativeAOT becomes a goal, the schema itself should be generated, and the encoding would follow without a change to the file.
-
-#### 3. File schema and manifest
-
-**Recommendation: one row per block version, and a single number as the manifest.**
-
-```sql
-CREATE TABLE meta  (key TEXT PRIMARY KEY, value);  -- format, point, clock, build, world content hash
-CREATE TABLE name  (list TEXT, position INTEGER, name TEXT, PRIMARY KEY (list, position));
-CREATE TABLE store (id INTEGER PRIMARY KEY, name TEXT UNIQUE, kind TEXT, keys_per_block INTEGER, layout TEXT);
-CREATE TABLE block (store INTEGER, block INTEGER, point INTEGER, data BLOB, PRIMARY KEY (store, block, point));
-CREATE TABLE section (name TEXT, point INTEGER, data BLOB, PRIMARY KEY (name, point));  -- state outside stores
+```text
+running world ── changed blocks, a few per host call ──> background writer ──> working file (SQLite)
+      │                                                                            │
+      └── at a quiet instant: the blocks still changed ──> one transaction ──> new consistent point
+                                                                                   │
+                                        explicit save: copy, check, swap ──> save file
 ```
 
-- `meta.point` names the last consistent point, P. Streamed blocks are written as point P+1 and are therefore pending.
-- Closing a pass writes the remaining blocks and the sections as P+1 and sets `meta.point` to P+1, in one transaction. That one number is the manifest.
-- Load takes, for each block, the highest version not above `meta.point`. Pending rows are above it and are ignored.
-- A block whose rows are all gone is written empty, so a deletion replaces the older version.
-- After closing, versions replaced by a newer one at or below P+1 are deleted.
-- `store.layout` lists field names, types and enum members as text, so a rejected load can name the difference. Members added to an enum are accepted.
-- `block` keeps SQLite's normal row ids: [SQLite advises](https://www.sqlite.org/withoutrowid.html) against `WITHOUT ROWID` for large rows.
+- **Block:** the saved rows of a fixed range of keys of one store. It is the unit of change tracking, streaming and storage.
+- **Pass:** one round of streaming that ends in a consistent point.
+- **Consistent point:** a state of the working file that belongs to one simulation instant. Only consistent points can be loaded.
+- **Quiet instant:** the coordinator is between host calls, has no unacknowledged fault, and nothing is due at or before its current time.
+
+## Proposals
+
+Statements about the engine come from reading the code at `3d5dd97`. Nothing was built there. The file schema was tried in a small SQLite 3.55.0 script on Linux. Numbers marked *assumption* have no measurement behind them.
+
+### 1. Streaming and the consistent point
+
+**Problem.** Streamed blocks are copied at different instants. A file made of them alone could hold an item in two places or in none.
+
+**Mechanism.**
+
+1. The host calls `Stream(budget)` between advances, for example once per frame. The call copies changed blocks up to the budget into pooled buffers, clears their changed flags and returns. Encoding and writing happen on a background thread.
+2. The working file stores these blocks as *pending*, beside the last consistent point and without touching it.
+3. When every block that was changed at the start of the pass has been streamed, the next quiet instant closes the pass. The blocks that are changed at that instant are copied together with the clock and the periodic schedules. One transaction writes them, makes the pending blocks current, deletes the versions they replace and advances the point.
+
+**Why the point is consistent.** A block without a changed flag has not changed since it was copied, so the copy equals its content at the closing instant. Every other block is copied at that instant.
+
+**Crash.** Load ignores pending blocks and uses the last consistent point. The loss is the lag: the time since the instant of that point. The engine reports the lag and the bytes still to stream.
+
+**Slow disk.** The simulation never waits for the disk. When the writer has too many buffers open, `Stream` copies nothing and the lag grows. A failed write sets the flags of its blocks again and reports the error, and the pass does not close until they have been written.
+
+**After a load.** IDs are new, so every block counts as changed and the first pass writes the whole world. Until it closes, a crash goes back to the loaded save.
 
 | Alternative | Why not |
 |---|---|
-| A manifest row for each block | Rewrites thousands of rows at every point to say what one number says. |
-| A table for each store with real columns | Readable with SQL, but it is the relational model the December design excludes, and its schema changes with every type. |
-| Two files used in turn | Each needs its own change tracking, and every block is written twice. |
+| Copy everything that changed at one instant, again and again | This is the timed snapshot that is ruled out. All changes are copied in one pause. |
+| Freeze an instant and keep old values of blocks that change before they are written | No closing copy, but every write in the engine must check whether to keep the old value. |
+| Write a log of every change | Always up to date, but it needs a record for each change, a replay on load and regular compaction. |
 
-#### 4. Identity translation
+**Evidence.** `AdvanceTo` settles each instant completely before it moves the clock, so a quiet instant exists after every call that reaches its target. Only closing needs it; streaming can copy at any host boundary, because whatever changes later gets its flag back. In the script, killing the writer with pending blocks in the file, and again inside the closing transaction, left the previous point loading unchanged both times.
 
-**Recommendation: allocate all new identities first, then fill in the values.**
+**Cost.** The closing pause is a memory copy of what is changing at that moment, such as moving actors. It does not grow with the world. The first pass writes the whole world and does grow with it. Example with assumed numbers: 35 MB of state at 256 KB per call and 60 calls a second take 2.3 seconds.
 
-- The entity table is saved with each slot's live generation and the highest generation ever issued. The request queues are saved the same way.
-- Load first creates one entity for each saved live entity and reserves one request for each pending one, and keeps two maps from saved to new identities. Only then does it write values, so any value can refer to any identity, in any order.
-- A saved reference whose generation was issued but is no longer live is a **dead reference**. Load issues a new identity for it, retires it at once and remembers it, so it stays dead and different from every other. A generation that was never issued means a damaged file and is rejected.
-- Requests enter their queue in their saved order, which gives them new sequence numbers in the same order.
+**Limit.** "A few seconds" is a target the game reaches through its budget, not something the engine can promise for every disk and every amount of change. That is why the lag is reported.
 
-What the audit of the stored engine types found:
+### 2. Blocks and change tracking
 
-| Stored value | Treatment |
+**Mechanism.** Each store gets one changed flag per block, a whole byte. The flag is set where the engine already raises a revision, because every committed change passes there:
+
+| Place | Covers |
 |---|---|
-| `EntityId`, `RequestHandle`, also inside `DepotId`, `ActivityWaiter`, `ClaimToken` and similar | New identity. |
-| `DefinitionId<T>` | By catalog and definition name. |
-| `PhysicalDefinitionId`, `SpatialBody.State`, `ActorInteraction.PassiveRole` | Plain numbers; by name from the physical catalog. |
-| `Mover.Policy`, `Mover.Locomotion`, `NavDestination.Value` for an area | Plain numbers; by name. |
-| `MovementOwner.Group`, `PlanHeader.Group`, `ActivityRoot.Activity`, groups and activity in `PendingActivation` | Plain numbers; by name of the group or activity. |
-| `ActivityRoot.Reason` and `Blocker` | By reason text, interned again. |
-| Node and branch numbers of activities | Unchanged; valid because the graph shape must match. |
-| `TerrainContextId`, `NavigationBody.Contexts`, `Mover.Connection` | Position unchanged, because the produced world must be identical; only the process-wide owner is renewed. |
-| `Mover.Route`, `MovementProgress.Basis` | Reset. |
-| `ClaimToken.Domain` | Unchanged; it is a hash of the domain's name. |
-| Bits and numbers a game defines, such as `Item.Categories`, `ClaimOwner.Key` or `Zombie.Index` | Unchanged. Changing their meaning is a changed rule, which is not detected. |
-| `PlaceGood.Good` in the examples | A catalog position in a plain number; the example declares it or stores a `DefinitionId`. |
+| `Store<T>.Write` | Immediate single writes |
+| `Journal<T>.ApplyDeferred` | Observed bulk passes |
+| `Publish` of the component, sequence, relationship and request journals | Atomic scopes, including adding, removing and entity destruction |
+| `RequestQueue.Retire` | Requests that have run |
+| `EntityTable.Create` and `Destroy`, `RequestQueue.Allocate` | Issued identities, even when the scope is rolled back |
+
+- The block of a change is `key / keysPerBlock`. Keys are entity slots, pair slots, request slots or cells.
+- `keysPerBlock` is a power of two per store that gives about 16 KB of rows *(assumption, to be tuned)*. Sequences use 32 owners because their lengths vary.
+- A whole byte is needed because partitioned passes write different keys of one block in parallel. Setting bits in a shared byte would lose flags.
+- The last row of the table matters because a rolled back creation still uses up its generation. Game code may keep that ID and store it later, and load must then recognise it as dead (proposal 6).
+- Flags exist only while persistence is attached. Attaching sets them all.
 
 | Alternative | Why not |
 |---|---|
-| Translate while reading, in dependency order | References run both ways: components hold request handles and requests hold entities. |
-| Turn dead references into "none" | Two historical relationships could then collapse into one. |
+| Compare the existing revisions with those last saved | Needs no flag, but finding the changes scans every key of every store. |
+| Use observation subscriptions | They build a record per observed field. Saving would cost evidence nobody asked for. |
+| One flag per key | Copies less, but the list to walk is far longer and the file gets many tiny rows. |
 
-**Main risk:** a plain number nobody declared loads without an error and points at the wrong thing. The tests therefore load into a build in which every catalog and name list is in a different order.
+**Cost.** One byte store per committed change and no allocation. One changed row writes its whole block.
 
-#### 5. Compatibility check
+### 3. Encoding
 
-**Recommendation: check what is used at the moment it is translated.**
+**Recommendation: fixed-width binary, field by field, driven by the engine's `ValueSchema<T>`.**
 
-- Before any value is read: file format, hash of the produced world, and the options a game declares as meaning-changing must be equal.
-- For each store that has rows: the store must exist, and its saved field list must equal the current one. A store without rows may be missing.
-- A name is looked up only when a value refers to it. An unused definition may therefore have been removed, and no list of used names has to be kept while the game runs.
-- Each activity that is in progress is compared by its graph shape.
-- The load collects every difference it finds before it gives up and reports them together.
+**Mechanism.** `ValueSchema<T>` already knows the name, type, offset and size of every field of every stored type and refuses types it cannot describe. Streaming copies rows as they are in memory. The background thread then writes each field little-endian in schema order, without padding. Each row carries its key, its entity or pair where it has one, and the value. Requests also carry their insertion number, so that requests due together keep their order.
 
-| Alternative | Why not |
-|---|---|
-| One hash over the whole composition | Every added item would reject every older save, which project guidance rules out. |
-| A version number raised by hand | Forgetting it loads a wrong save. |
-
-#### 6. Load order and rebuilding
-
-**Recommendation: restore as one setup commit, so that the engine's own commit checks the result.**
-
-1. Open the file read-only, run SQLite's integrity check and the checks of proposal 5.
-2. Let the game compose a new world without populating it. Nobody observes it yet.
-3. Set the clock and the periodic schedules. A periodic system that the save does not know becomes due at its first regular instant after the loaded time.
-4. Allocate identities, then write all values and requests inside one exclusive scope, like `Setup` today, through restore entry points that only the persistence contract can reach. They skip gameplay rules, for example the one that a historical endpoint must be alive when it is added.
-5. Commit. `Journal.Prepare` then checks every invariant, and publishing builds the spatial index and tells navigation about structural bodies, exactly as for ordinary changes. Navigation detail is built on demand anyway.
-6. Each subsystem checks what no single store can, for example that claim counts match claims and that every outstanding wakeup exists. Then the world is handed over.
-
-If any step fails, the new world is dropped.
+Identities and definition numbers are written as they are. The file also holds the lists that give these numbers a meaning, and load translates them (proposal 5). Streaming therefore needs no lookups.
 
 | Alternative | Why not |
 |---|---|
-| Write straight into the arrays and rebuild indexes separately | Less memory, but a second way to build every index and check every invariant, which can drift from the first. |
-| Replay gameplay operations | Runs rules and side effects again. |
+| Source-generated serialization, the preference in the [December notes](../research/technical-architecture-discussions.md#agreed-persistence--concrete-technical-design--2026-12-25) | It works and avoids reflection. But it describes every stored type a second time, and both descriptions must agree. Generic types such as `Stack<TDefinition, TState>` get their final form only in a game, so the generator would have to run in every game project. |
+| MessagePack or JSON | Repeats tags or names in every row and still needs the same translation. |
+| The raw memory | No encoding step, but it stores padding and depends on the layout chosen by the runtime. |
 
-**Cost:** during a load, the undo record of the commit holds about one more copy of the component data.
+**Cost.** Reflection runs once per stored type, which registering a store does today anyway. NativeAOT stays out of reach, as it already is, because `ValueSchema<T>` uses `DynamicMethod`.
 
-#### 7. Game state and world setup
+**Sizes.** Adding up the fields of the stored types gives about 1.7 KB per active character, 140 bytes per individual item and 46 bytes per known fact, without file overhead.
 
-**Recommendation: state belongs in stores; what is left is either derived or a named section.**
+### 4. File layout
 
-- A composition becomes two steps: compose, which registers everything and creates nothing, and populate, which only a new game calls. `PerceptionWorld` populates in its constructor and `ComposeStaged` creates a dispatcher entity; both move to the second step.
-- The example lists of decision-makers, zombies, clones, survivors and facilities repeat what stores already hold, so they are rebuilt from the stores and not saved. Single entities such as the settlement or the dispatcher need a store of their own or a section.
-- A section is a named block of bytes with a capture and a restore function, for the few values that do not fit a store, such as the activity reasons. It is captured at closing and can translate identities with the same maps.
-- A store is declared derived or scratch at registration. A scratch queue, such as the staged decision queues that carry pipeline tickets, must be empty at capture; otherwise the save is refused.
+```sql
+CREATE TABLE meta    (key TEXT PRIMARY KEY, value);  -- format, current point, clock, map hash, build
+CREATE TABLE store   (id INTEGER PRIMARY KEY, name TEXT UNIQUE, kind TEXT, layout TEXT);
+CREATE TABLE name    (list TEXT, number INTEGER, name TEXT, PRIMARY KEY (list, number));
+CREATE TABLE block   (store INTEGER, block INTEGER, point INTEGER, crc INTEGER, data BLOB,
+                      PRIMARY KEY (store, block, point));
+CREATE TABLE section (name TEXT, point INTEGER, crc INTEGER, data BLOB, PRIMARY KEY (name, point));
+```
 
-| Alternative | Why not |
-|---|---|
-| Games serialize their own object as they like | Hides state from the coverage check and from translation. |
-| Populate, load over it and delete the rest | Initial objects that were destroyed would return, and removal rules would run. |
-
-#### Left to the implementer
-
-Each of these can change later without touching the contract or saved games: the default stream budget, tuning the block size, buffer pooling, SQLite settings and statements, how long a failed rename is retried, and the test fixtures and measurement harness. Navigation after load is settled under [Load](#load).
-
-### Consistent boundary
-
-- Every capture, of one streamed block or of a consistent point, is a coordinator host operation at a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. The rule is what is still due, not the advance status: a budget-limited call that stopped between instants is settled.
-- At a settled instant no wave position, dispatched request or handoff slot needs saving. Handoff and observation buffers are scratch. Background computation held by the host outside stores is not saved; the state that caused it must let it be asked again.
-- Persistence is offered for coordinated worlds.
-- The host drives the stream between advances and sets its budget, the amount captured per call. There is no snapshot timer, and the coordinator gets no wall clock.
-
-### Load
-
-- Load builds a new inactive world, validates format, compatibility and integrity, restores all stores, then restores continuations, rebuilds derived structures and checks invariants. Only then can the world be used.
-- Restoring replays no command, runs no gameplay operation, removal hook or reroll, and reports no gameplay mutations to observers.
-- A failed load leaves no usable world and touches neither the running world nor the files.
-- Navigation routes are recalculated. A saved route serial or leg index must never be applied to a newly calculated route. Two stored values hold that serial, `Mover.Route` and `MovementProgress.Basis`; a restarted route counter could collide with either, so both are reset on load.
-
-### Compatibility
-
-[Project guidance](../PROJECT-GUIDANCE.md) requires that stable authored identities support additive content across saves. The December design requires round trips within the same supported build and safe rejection, and excludes arbitrary cross-version support. Both hold: same-build round trips are guaranteed, a later build that only adds content also loads, and there is no migration of anything else. Items are authored in C#, so the build identity is recorded for diagnostics and is not a reason to reject.
-
-A save depends only on what it uses, by name:
-
-- definitions, by catalog name and stable definition name;
-- stores, queues, periodic systems, activity groups, movement policies and locomotions, by unique stable name. Saved positions in such lists (`Mover.Policy`, `Mover.Locomotion`, `PlanHeader.Group`, the area index in `NavDestination.Value`, catalog positions such as `PlaceGood.Good`) are translated through those names;
-- the stored layout of each persisted value type;
-- the graph shape of each activity that has saved progress, because progress is saved as node positions;
-- the content hash of the produced world, and the game-declared options that change what saved values mean.
-
-Added definitions load; stores and systems that the save does not know start empty, and an added periodic system is next due after the loaded time. A missing or renamed entry that the save uses, a changed layout or activity shape, or a changed produced world rejects the load and names the difference.
-
-**Accepted consequence:** a changed rule or value with the same name and layout is not detected. The old save loads and continues under the new rules. Load still checks invariants, so a change that breaks one rejects the save.
-
-### Working file and publication
-
-A save must never be lost to a failed or interrupted write.
-
-- Changed blocks are streamed into a working file while the game runs. An explicit save captures what is still missing and publishes.
-- A failed or interrupted save or stream leaves the previous valid one loadable.
-- A SQLite transaction alone is not enough for durable publication; journal and write-ahead files are handled explicitly.
-- Explicit saves and recovery points are separate, and a late background write never supersedes a newer one.
-
-**Owner decision (2027-01-01): copy and swap.** The steps and rules below are the planner's elaboration of it.
-
-1. **Capture the rest.** At a settled instant, every block still changed since it was last streamed, its deletions and the non-store state are copied into detached memory. The simulation pauses only for this step.
-2. **Commit a consistent point.** In the background, one SQLite transaction writes them and advances the file's consistent point. This is the same step that ends a stream pass, see [Streaming and recovery points](#streaming-and-recovery-points).
-3. **Publish.** SQLite copies the working file to a temporary file beside the save. That copy is closed without journal files, flushed, reopened and checked, then renamed over the previous save. Until the rename, the previous save is untouched.
-
-Rules that follow:
-
-- "Saved" is reported after the rename, not after capture. Exit waits for it. A failure is reported and the previous save stays.
-- One write runs at a time. Streaming waits between the commit of an explicit save and the end of its copy, while the simulation continues.
-- A consistent point is committed only after every streamed block it relies on has been written. If a write fails, its blocks are dirty again and the point is not committed.
-- Loading assigns new runtime identities, so labels change and every block is dirty after a load. The stream writes them progressively; until the first consistent point, a crash goes back to the loaded save.
-- Each session uses its own working file. One left by a crash is kept until the new session has committed its first consistent point and the host has accepted or declined recovery.
-- On Windows, do not use `ReplaceFile` without a backup name: its [documented error 1176](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-replacefilew#return-value) leaves no file under the save's name. Prefer a same-directory `MoveFileEx` with replace and write-through, and prove it with the failure tests below.
-- On Windows the rename fails while another program holds the save open. Retry for a bounded time, then report the failure; the previous save stays and the working file still holds the instant.
+- `meta.point` is the last consistent point, P. Pending blocks carry P+1. Closing sets the number to P+1 in the same transaction, so there is no list of valid blocks to maintain.
+- A block that has become empty is written empty while pending, and removed when the pass closes. Deleted entities therefore stay deleted.
+- `store.layout` holds field names, types and enum members as text, so a rejected load can name the difference.
+- `name` holds the lists behind stored numbers, for example which item is number 12 of a catalog. Lists that grow during play, such as the activity reason texts, are completed when a pass closes.
+- `section` holds the few values that live outside stores.
+- The working file uses a write-ahead log with `synchronous=NORMAL`. A killed process loses nothing committed. A power cut may lose the latest points but does not mix them.
 
 | Alternative | Why not |
 |---|---|
-| Update the published save in place, in one transaction | Least disk work, but the only good copy is the file being written, and each save slot needs its own change tracking. |
-| Close the working file and rename it into place | No copy, but streaming must first rebuild a complete working file. |
+| A table per store with real columns | Readable with SQL, but this is the game-table model that was ruled out, and its schema changes with every type. |
+| One file per block, or one custom file | We would have to build transactions, free space handling and recovery that SQLite has. |
 
-Cost: an explicit save rewrites the whole file in the background and briefly needs room for a second copy.
+**Evidence.** In the script, replacing, deleting and closing behaved as described and left one row per block. SQLite's `integrity_check` rejected a file cut in half but accepted one with a changed byte inside a block. Each block therefore carries a CRC32C, which .NET has built in.
 
-**Expected size (estimate, not a measurement).** Summing the fields of the stored types at `3d5dd97` gives about 1.7 kB per active character without items and knowledge, 140 B per individual item, 46 B per known fact and 500 B per zombie. File overhead is not included.
+### 5. Explicit save: copy and swap
 
-| Assumed world | Raw state |
+1. At a quiet instant, close the running pass at once: copy every block that is still changed. The simulation continues after this copy.
+2. In the background, commit the point as usual.
+3. `VACUUM INTO` writes a compact copy beside the save file, without a write-ahead log. Pending blocks must not exist at this moment, so streaming holds back until the copy is complete.
+4. Flush the copy, reopen it, run `integrity_check` and compare the CRCs and the point.
+5. Rename it over the previous save with `MoveFileEx`, replacing and writing through.
+
+"Saved" is reported after step 5. Any failure before it leaves the previous save untouched and is reported. On Windows the rename fails while another program holds the save open; it is retried for a bounded time and then reported. `ReplaceFile` is avoided, because one of its [documented failures](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-replacefilew#return-value) leaves no file under the save's name.
+
+**Recovery file.** The working file is the crash recovery. Each session writes its own. After a crash the engine offers the old one with its instant; the game decides whether to use it. It is kept until then, and until the new session has its first consistent point.
+
+**Cost.** Each explicit save writes the whole file once more and needs room for a second copy.
+
+### 6. Translating identities and numbers
+
+**Problem.** Load creates new IDs, and many stored numbers mean something only in the process that wrote them.
+
+**Mechanism.** First create everything that can be referred to, then fill in the values.
+
+1. Create one entity per saved live entity and reserve one request slot per saved request. Keep a map from saved to new. `RequestQueue` already separates `Allocate` from `Insert`.
+2. Write all values and replace every reference through the maps. Since all targets exist, the order does not matter.
+3. A reference to something that no longer exists gets an ID that is created and retired at once. It stays dead and stays different from other dead references. This matters for `Historical` relationships, whose pairs are keyed by such IDs. The file stores the highest generation issued per slot; a reference beyond it was never valid and rejects the file.
+4. Numbers with a name list go from saved number to name to the number in the new build.
+
+| Stored value | On load |
 |---|---|
-| 500 characters with 100 known facts each, 1,000 zombies, 15,000 items, 10,000 stock rows | about 6 MB |
-| 2,000 characters with 200 known facts each, 5,000 zombies, 70,000 items, 50,000 stock rows | about 35 MB |
+| `EntityId`, `RequestHandle`, also inside claims, waits, plans and request arguments | New identity |
+| `DefinitionId<T>`, including its catalog number | By catalog and definition name |
+| `SpatialBody.Definition` and `State`, `ActorInteraction.PassiveRole` | By name from the physical catalog |
+| `Mover.Policy`, `Mover.Locomotion`, the area in `NavDestination.Value` | By name of the policy, strategy or area |
+| Group and activity numbers in `ActivityRoot`, `PendingActivation`, `PlanHeader`, `MovementOwner` | By group and activity name |
+| `ActivityRoot.Reason` and `Blocker` | By text, interned again |
+| `TerrainContextId`, `NavigationBody.Contexts`, `Mover.Connection` | By context and connection name |
+| `Mover.Route`, `Leg`, `Waypoint`, `MovementProgress.Basis` | Reset, because routes are recalculated |
+| `ClaimToken.Domain` | Unchanged, because it is computed from the domain's name |
+| Game-defined numbers and bits, such as `Item.Categories` | Unchanged |
 
-The populations are planning assumptions. Knowledge and items dominate, and a large per-cell field would add to this: one million cells at 4 bytes is 4 MB.
-
-### Streaming and recovery points
-
-- Stores define persistence blocks. Dirtiness is tracked at the commit boundary for every change, including additions, removals and deletions, whether or not anything observes.
-- Dirty tracking keeps warmed unobserved writes allocation free ([performance policy](../greenfield/performance.md)).
-- **Streaming.** Between advances, a budgeted number of changed blocks is copied into detached memory and marked as streamed; serializing and writing run in the background. A streamed block that changes again, or whose write fails, is dirty again. Streamed blocks come from different instants, as the December design allows.
-- **Streamed blocks are pending.** The working file keeps them beside the blocks of the last consistent point and never overwrites those. One number in the file names that point, see [proposal 3](#3-file-schema-and-manifest). A crash in the middle of a stream therefore loads the last consistent point and ignores pending blocks.
-- **Closing a pass.** A pass ends when every block that was dirty at its start has been streamed. At the next settled instant, only the blocks still dirty and the non-store state are captured, and one transaction commits them and advances the point. Replaced versions are then removed.
-- **Why this is consistent:** a block that is not dirty has not changed since it was streamed, so its streamed content is also its content at the closing instant. All other blocks are captured at that instant.
-- **Cost:** the closing capture follows what changed during the pass, not the world size. Blocks that change all the time, such as those of moving actors, are in every closing capture, so the stream may leave them for it. No pass starts while nothing has changed.
-- **Loss after a crash** is the time since the last consistent point: at most the running pass, its closing commit and what followed. The budget controls it. The coordinator reports that lag in simulation time and the amount still pending, so a game can hold it to a few seconds.
-- An explicit save does not depend on the stream to be correct. It uses whatever was streamed and captures the rest, even if nothing was streamed.
+`ValueSchema<T>` already recognises `EntityId` and `RequestHandle`. It learns `DefinitionId<T>` and `TerrainContextId`. A plain `int` that is really a position, such as `Mover.Policy`, cannot be recognised, so its subsystem declares the field and the list it refers to.
 
 | Alternative | Why not |
 |---|---|
-| Capture all changes on a fixed timer | The whole change set is copied at once, and the stream exists to avoid that. |
-| Freeze an instant and keep the old content of blocks that change before they are written | No closing capture, but every write must check for it, and the December design rules out general copy-on-write. |
+| Translate while streaming and save names | A lookup for every value written instead of once per load. |
+| Turn dead references into "none" | Two historical relationships could collapse into one. |
 
-## Scope and exclusions
+**Main risk.** A plain number that nobody declares loads without an error and points at the wrong thing. The tests therefore load into a build where every catalog and list is in a different order.
 
-**In scope:** all authoritative engine state (simulation core, spatial bodies, needs, activities, inventory and items, claims, knowledge and perception, plans, movement), game-registered state, explicit save, load with validation, revision blocks, streaming with recovery points, and the example compositions needed to prove them.
+### 7. What is saved, and how a game declares it
 
-**Not in scope:** legacy persistence or formats, cross-version migration, event sourcing, world streaming, statistical fidelity, save UI and slot management beyond the publication rules above, compression or encryption, several processes writing one slot, Linux and NativeAOT qualification, and the order-dependent behaviour below.
+**Mechanism.** Every store is declared as saved or as scratch. A world with a store that has none cannot be saved, and the error names it.
 
-## Acceptance and material obligations
+| Declaration | Meaning | Examples |
+|---|---|---|
+| Saved | Written and restored | Bodies, needs, items, claims, knowledge, plans, activities, movers, request queues |
+| Scratch | Must be empty when a pass closes, otherwise closing is refused | The staged decision queues that carry tickets |
 
-- **AC-01:** Composition is separable from population, every registered store is accounted for, and saving an unaccounted store or loading into a populated world is refused.
-- **AC-02:** Entities and component, sequence, relationship and dense stores round-trip with new runtime identities, every reference and process-local number translated, and dead references still dead.
-- **AC-03:** Clock, periodic schedules and request queues round-trip, including order among due requests, and capture is refused outside a settled instant.
-- **AC-04:** Needs, activities (including waits, pending activations, cleanup duties and reason texts), inventory and items, claims, knowledge and coalesced requests continue correctly after load.
-- **AC-05:** Plans and movement continue after load; routes and other navigation structures are rebuilt and no saved route position is applied to a new route.
-- **AC-06:** Games register their own persisted state through the same contract, and the example's state outside stores survives a load.
-- **AC-07:** Load activates only a fully validated world, without gameplay side effects, and a failure leaves running world and files untouched.
-- **AC-08:** Incompatible, corrupt or truncated saves are rejected with a reason that names the difference.
-- **AC-09:** Explicit save publishes under the rules above; after a failure, a process kill at any step, or a save file held open by another program, the previous valid save still loads and the failure is reported.
-- **AC-10:** Block-wise dirty tracking streams only changed blocks; a consistent point built from streamed blocks and a closing capture loads to the same state as a full capture of that instant; dirty tracking adds no warmed allocation.
-- **AC-11:** Changed state is streamed while the simulation runs, without waiting for disk I/O and without a snapshot timer. A crash at any moment, including in the middle of a pass, recovers the last consistent point; pending blocks are never loaded, an older point never supersedes a newer one, and the lag is reported.
-- **AC-12:** On a representative settlement, file size per store, bytes streamed and bytes captured at closing, managed allocations and retained memory are reported. One host call captures no more than its budget, except when it closes a pass or saves explicitly. Closing bytes follow the blocks still dirty and not the world size, and repeated passes do not grow retained memory or leave replaced versions behind. No timing is an acceptance criterion.
-- **AC-13:** A save made before content was added still loads; removing or renaming something it uses, or changing a stored layout, rejects it.
-- **DOC-01:** An operative `docs/greenfield/persistence.md`, plus the affected statements in the simulation, temporal, activity, navigation and engineering documents and the exact commands.
+- Each engine subsystem offers one method that declares its stores, number lists and sections. A game calls it for what it composes and declares its own stores the same way. The declaration types live in `Engine.Simulation`; only a new `Engine.Persistence` project references SQLite.
+- Saved state outside stores needs a section. The known case in the engine is the periodic schedules (`NextDue`, `LastSuccess`).
+- The spatial index and the navigation structures are derived, live outside stores already and are rebuilt.
+- Lists in the examples that repeat what stores hold, such as decision-makers, zombies or facilities, are rebuilt from the stores.
+- Not saved: observation history, route buffers, handoff slots, statistics and search workspaces.
 
-## Execution obligation ledger
+**Composing and populating.** Creating a game becomes two steps. Compose registers stores, queues and systems and creates no entity. Populate creates the initial world and runs only for a new game. Otherwise a load would bring back initial objects that the player destroyed. Two examples must change: `PerceptionWorld` populates in its constructor, and `ComposeStaged` in `DecisionMaking.cs` creates its dispatcher entity while composing.
 
-**Ledger:** [`.execution/M073.md`](../../.execution/M073.md).
+**Names.** Saves refer to stores, groups, policies and periodic systems by name.
 
-## Validation
+- Periodic systems are not checked for unique names today; that check is added.
+- Activity stores are named after C# types (`{group}.{kind}.{type}.{index}`, `activity.pending.{type}`), so renaming or moving a parameter type would make old saves incompatible. A type can therefore state a fixed save name; without one, its C# name is used.
 
-Integration tests on real stores and real SQLite files, each run with its own temporary directory.
+**Limit.** The engine cannot see state that a game keeps in an ordinary C# field. The documentation has to say so, and the continue-after-load tests have to find such state.
 
-- **Identity after load:** compare every persisted store between the saved and loaded world, matching entities through the load's old-to-new mapping and reading through the public store interface and not through the codec under test. The loaded world is created after other worlds, catalogs and reason codes, and hands out entity numbers that differ from the saved ones, so that untranslated numbers fail.
-- **Additive content:** save, add a definition and an activity to the composition, load and continue; then remove or rename a used definition and expect rejection. Add the definition so that existing catalog positions shift.
-- **Fresh process:** at least one integrated settlement scenario saves in one process and loads and continues in another.
-- **Continue after load**, one per subsystem in AC-04 to AC-06, saved mid-flight: for example a suspended activity holding a claim, a mover part way along a route, a deferred plan activation, a scheduled and a coalesced request. Assert completion and conservation (nothing lost, duplicated or left reserved), not equality with an uninterrupted run.
-- **Negative cases:** dead entity and request references stay dead and distinct; an undeclared label is rejected; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
-- **Publication failures (on Windows):** inject a failure at every publication step, kill the process during a write, and hold the save open from a second handle during the rename; the previous valid save must load each time.
-- **Dirty tracking and streaming:** mutate between the calls of one pass, including removals, entity destruction and changes to blocks already streamed. The closed point loads to the same state as a full capture of the closing instant.
-- **Crash during a pass:** kill the process with pending blocks written but the point not advanced; the previous consistent point loads exactly.
-- **Independence from disk:** block the writer, show that the simulation still advances and mutates, then release it; the next consistent point equals the state at its closing instant. This needs no timing.
-- Existing allocation tests still pass, including with dirty tracking active.
+### 8. Compatibility
 
-**Execution and verification feasibility:**
+**Mechanism.** A save depends only on what it uses, and that is checked by name when it is used.
 
-| Item | Status |
+| Change in the game | Old save |
 |---|---|
-| Windows 11 with .NET SDK 10.0.404, `dotnet build` and `test` from `engine/` | Documented in earlier execution ledgers; the executor is assumed to be the same setup. |
-| Microsoft.Data.Sqlite for net10.0 from nuget.org | Checked on the [package page](https://www.nuget.org/packages/Microsoft.Data.Sqlite) on 2027-01-01 (11.0.1 lists a net10.0 group). Pin a stable version centrally. Restore not tried. |
-| Native SQLite loads on win-x64 | Assumed. Preflight: open, write and reopen one file. |
-| A test can start a second process | Assumed; the examples project is already an executable. |
-| A settled instant is reachable for every current pipeline | Assumed from reading the coordinator. Confirm with the staged decision composition. |
+| Added definition, store, system, activity or enum member | Loads. New stores start empty. A new periodic system first runs at its next regular instant after the loaded time. |
+| Removed or renamed thing that the save does not use | Loads |
+| Removed or renamed thing that the save uses | Rejected |
+| Changed fields of a stored type | Rejected, if the save has rows of it |
+| Changed graph of an activity | Rejected, if an actor in the save is in the middle of it |
+| Changed map | Rejected *(see the question at the end)* |
+| Changed value or rule under the same name, such as an item's weight | Loads and continues under the new rule. This is not detected unless it breaks an invariant. |
 
-Nothing was built or run during planning. Engine statements come from reading code at `3d5dd97`.
+- The graph of an activity is compared through its node paths, such as `lab.work/0.holding/body/2.lab.poison`, which the compiler already builds.
+- The map is compared through a hash of the produced terrain file, which `TerrainContent` does not offer today. Static geometry built in code, such as the walls in `PerceptionWorld`, belongs to the map and is hashed by the game.
+- Load collects all differences and reports them together.
 
-**Important risks:** state that is never saved and only shows up later (continue-after-load tests); a process-local number inside a plain integer (fresh-process test and the audit); a restore path that quietly skips invariants or derived structures; dirty tracking that misses a write path, especially deferred bulk writes and removals (full-capture comparison). Power loss cannot be tested here; keeping the previous valid save is the mitigation.
-
-**Deferred to release:** power-loss behaviour, save sizes of real games, and platforms other than Windows.
-
-## Documentation and other obligations
-
-`docs/greenfield/persistence.md` states what is guaranteed, how a game declares its state, the file and publication rules, refusal reasons, commands, measured limits and the limits of the guarantees.
-
-## Follow-up outside this milestone: order-dependent behaviour
-
-Found by reading code at `3d5dd97`; not reproduced by tests, and the search may be incomplete. Worth changing for gameplay or clarity, none scheduled.
-
-| Today | Possible change |
+| Alternative | Why not |
 |---|---|
-| A decision takes the first 8 known places in link order, which also breaks ties between equal plans (`DecisionGather.cs`). | Take the 8 nearest, ties by ID. |
-| "Nearest facility" breaks equal distances by link order (`PerceptionWorld.cs`). | Break ties by ID. |
-| "Known sacks" takes the first settlement with an answer (`FarmHomestead.cs`). | Take the latest observation. |
-| Reused entity IDs depend on destruction order (and a load assigns new ones), and movement breaks ties by ID. | Reuse the lowest free slot. |
-| Turning stock into items creates them in link order (`ItemKind.cs`). | Go in item definition order. |
-| The example's decision-makers are a list outside the stores, in creation order (`DecisionWorld.cs`). | Read them from the store in ID order. |
+| One hash over the whole game | Every added item would reject every old save. |
+| A version number raised by hand | Forgetting it once loads a wrong save. |
 
-The members of that last list are state a load must restore, whatever their order.
+### 9. Load order
+
+1. Open the file read-only. Check format, integrity, CRCs, map and layouts.
+2. Compose a new world. Refuse one that already contains entities.
+3. Set the clock and the periodic schedules.
+4. Create identities and write all values in **one atomic setup scope**, through restore entry points that game code cannot reach. These skip rules that apply only to gameplay, such as "a historical endpoint must be alive when it is added".
+5. Commit. The engine's ordinary commit checks every invariant, builds the spatial index and informs navigation. Persistence needs no second implementation of any of that.
+6. Each subsystem checks what one store alone cannot show, for example that claim counts match the claims and that every awaited wakeup exists.
+7. Hand over the new world. The old one runs or stays paused until then, as the game decides.
+
+No command is replayed, no removal hook runs and observers see nothing. If any step fails, the new world is dropped; the old world and the files are untouched.
+
+| Alternative | Why not |
+|---|---|
+| Fill the arrays directly and rebuild indexes separately | Uses less memory, but duplicates every index build and every check, and the copies can drift apart. |
+| Replay game operations | Runs rules and side effects a second time. |
+
+**Cost.** The undo record of the commit holds roughly one more copy of the restored rows while loading.
+
+## Scope
+
+**In scope:** proposals 1 to 9 for all state that `engine/` and its examples hold today. It is one milestone, because explicit save, streaming and recovery use the same blocks; building full saves first and blocks later would rework every subsystem twice. The explicit save is built first and streaming second.
+
+**Not in scope:** migrations, formats of the old engine, world streaming, statistical fidelity, save menus and slot management, compression, encryption, and qualification of Linux or NativeAOT.
+
+## Acceptance
+
+| ID | Outcome |
+|---|---|
+| AC-01 | Every registered store is declared. Saving a world with an undeclared store is refused and names it. Composing creates no entities. |
+| AC-02 | Every kind of store, the clock, the periodic schedules and the request queues are identical after load. References point to the new identities, dead references stay dead and distinct. |
+| AC-03 | Work in progress finishes after load with nothing lost, duplicated or left reserved: needs, activities, inventory, claims, knowledge, plans and movement. |
+| AC-04 | A game declares its own state the same way. The examples' state survives a load. |
+| AC-05 | Changed blocks stream without waiting for the disk. A closed point equals a full copy of the same instant. |
+| AC-06 | A crash at any moment loads the last consistent point and never a mixture. Lag and remaining bytes are reported. |
+| AC-07 | An explicit save replaces the previous one only after the check. A failure or a kill at any step leaves the previous save loadable. |
+| AC-08 | Added content keeps old saves loading. Each incompatible change in proposal 8, and each damaged file, is rejected with the reason. |
+| AC-09 | A failed load leaves the running world and the files untouched. |
+| AC-10 | Change tracking adds no allocation to warmed writes. One `Stream` call stays within its budget. Repeated passes grow neither retained memory nor the number of stored block versions. |
+| DOC-01 | `docs/greenfield/persistence.md` describes the guarantees, how a game declares state, the file, the limits and the commands. Affected contracts are updated. |
+
+No timing is an acceptance criterion.
+
+## Tests
+
+Integration tests on real stores and real SQLite files, with an own temporary directory for each run.
+
+- **Identical after load:** compare each store through its public reader, using the map from saved to new identities. The loading process has created other worlds and catalogs first, and its catalogs and lists are in a different order, so that untranslated numbers fail.
+- **Continue after load:** one test per subsystem in AC-03, saved in the middle of work: a suspended activity that holds a claim, a mover part way along its route, a deferred plan start, a coalesced request. One settlement scenario saves in one process and continues in another.
+- **Streaming:** change, add, remove and destroy between the calls of one pass, including in blocks already streamed. Compare the closed point with a full copy. Block the writer and show that the simulation keeps advancing.
+- **Crash:** kill the process with pending blocks written, and inside the closing transaction.
+- **Explicit save, on Windows:** fail at each step, kill the process during the copy, and hold the save open from a second handle during the swap.
+- **Compatibility:** one case per row of the table in proposal 8, plus a truncated file and a changed byte.
+- **Allocation:** the existing warmed allocation tests also pass with persistence attached.
+
+## Before this can become ready
+
+| Open point | How it is closed |
+|---|---|
+| Carl has not reviewed the proposals | Carl's answer |
+| Microsoft.Data.Sqlite restores and its native library loads on the Windows x64 development machine | Open, write and reopen one file there |
+| A test can start and kill a second process | Try it with the examples project |
+
+## Question for Carl
+
+**Should a changed map reject old saves?** Recommendation: yes, for now. Saved positions are only known to be valid on the map they were made on; after a change an actor could stand inside a new wall, and nothing would notice. The price is that every map edit invalidates old saves. The file stores the names of map contexts and connections anyway, so this can be relaxed later without changing the format.
+
+## Ledger
+
+[`.execution/M073.md`](../../.execution/M073.md)

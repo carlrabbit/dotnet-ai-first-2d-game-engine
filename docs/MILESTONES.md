@@ -41,7 +41,7 @@ This document indexes planned and completed implementation milestones.
 | M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Complete |
 | M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
 | M072 | [Dynamic navigation (superseded by M069)](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Superseded by M069 |
-| M073 | [Persistence: save and restore](milestones/MILESTONE-073-persistence-save-and-restore.md) | Draft |
+| M073 | [Save and load](milestones/MILESTONE-073-persistence-save-and-restore.md) | Draft |
 
 M069: Combined actor coordination and navigation. F1 accepted at db245dd; SP1–SP3 research complete on isolated branches. F2–F6 production delivery and C2 corrections provide native destination/action regions, structural routing, selectable locomotion, independent collision and avoidance, qualified movement outcomes, optional typed claims, revision-scoped commitments and detached projections through existing state authority. Residual R03 bounds local guidance preparation independently of global route length. M069 accepted; see parent milestone and ledger for evidence. Settlement is a validation fixture, M071 separate, M072 superseded. No mandatory predictive congestion intelligence or DES fidelity transitions.
 

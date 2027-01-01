@@ -197,21 +197,11 @@ M057 completed and merged via PR #34 (cbb0b0bb30ac4f162ac7c403c97bd5757dd97d5a).
 
 Physical scene implementation accepted in PR #38 at bc74fe895c5aa5664898dc5ebee2f9b8b759485c; merge pending M060 reconciliation. Operative contract: [physical scene](../greenfield/spatial.md). One metric spatial component, shared immutable role/state definitions, sparse grid with oversize list, journal-aware staged queries and commit-integrated index, arbitrary-yaw binary occupancy prisms, headless producer import and host-only rendering projection. Reported zero warmed allocations at 10k/100k and local candidate counts stable with density. No terrain, navigation, perception or support propagation delivered. Prior native evidence and correction evidence recorded in ledger; planner did not independently execute Windows tests.
 
-## Agreed: persistence architecture round for M073 — 2027-01-01
+## Persistence for M073 — 2027-01-01
 
-Refines [persistence — concrete technical design](#agreed-persistence--concrete-technical-design--2026-12-25). Draft milestone: [M073](../milestones/MILESTONE-073-persistence-save-and-restore.md). No operative authority change.
+The coarse architecture Carl agreed to, and the planner's proposals for the rest, are in the [M073 draft](../milestones/MILESTONE-073-persistence-save-and-restore.md). Where they differ from the [December notes](#agreed-persistence--concrete-technical-design--2026-12-25), the draft is newer:
 
-- A loaded run need not match an uninterrupted run, and memory order is not saved. Proof: identical state right after load, work in progress finishes with nothing lost or duplicated, and a continue-after-load test per subsystem.
-- Loading creates new runtime IDs. A save refers to entities and requests by labels local to that save; no GUIDs, since nothing names an entity outside its own save. Restoring runtime IDs was proposed and rejected.
-- A working file receives changed blocks, as on 2026-12-25. Writing a complete new file on every save was proposed and dropped.
-- Copy and swap publishes an explicit save: copy the working file, check the copy, rename it over the previous save.
-- The accepted loss of a few seconds is the lag of streaming changed state asynchronously into the working file. It does not justify a snapshot on a timer; a planner proposal for one every 5 seconds was rejected.
-- Raw timings are no basis for acceptance, because the development machine is shared.
+- No periodic checkpoints. Changed blocks stream continuously, and a pass closes into a consistent point.
+- Encoding follows `ValueSchema<T>` instead of source generation (proposal, not yet reviewed).
 
-Planner proposals presented in the round and not individually confirmed: SQLite only in a new `Engine.Persistence` project; saving refuses an unaccounted store; composing a world creates no state; capture only when nothing is due; the host sets the stream budget; observation history is not saved; one milestone.
-
-Planner decision after the round, following [project guidance](../PROJECT-GUIDANCE.md): a save depends only on what it uses, by name, so added content keeps older saves loading. Changed rules and values are not detected.
-
-Planner resolution of consistent recovery under streaming: streamed blocks stay pending beside the last consistent point, and a pass closes by capturing only the blocks still dirty at one settled instant and advancing the file's consistent point.
-
-Technical round: the M073 draft holds planner proposals for blocks and change tracking, value encoding, file schema, identity translation, compatibility check, load order, and game state and world setup. Not accepted by the owner yet. The encoding departs from the source generation preferred on 2026-12-25. Left to the implementer: stream budget, block size tuning, SQLite settings, test fixtures and measurements.
+Two proposals were rejected on the way: a snapshot every 5 seconds, and restoring the original runtime IDs.
