@@ -87,7 +87,7 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 
 ### Technical proposals
 
-Planner proposals from reading the code at `3d5dd97`; nothing was built. They say how the rules in this section are met. Proposals for the remaining topics follow before `ready`, see [Topics still to settle](#topics-still-to-settle).
+Planner proposals from reading the code at `3d5dd97`; nothing was built in the engine. They say how the rules in this section are met. **The owner has not accepted them yet.**
 
 #### 1. Blocks and change tracking
 
@@ -119,11 +119,14 @@ Cost: one changed row writes its whole block. In the larger assumed world, 7,000
 
 | Alternative | Why not |
 |---|---|
-| Source-generated serialization, preferred in December | The stored structs have private and internal fields in several assemblies, which generated code cannot reach without changing each type. The engine already describes every field at run time, and NativeAOT, the main reason for generation, is not qualified. |
+| Source-generated serialization, preferred in December | It would work: [`UnsafeAccessor`](https://learn.microsoft.com/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute) reaches private fields, also of structs and generic types. But it adds a second description of every stored type beside `ValueSchema<T>`, and the two must agree. Stores of generic types, such as `Stack<TDefinition, TState>`, get their final type only where a game uses them, so the generator would have to run in every game project and find them there. |
 | MessagePack or JSON | Field tags or names in every row, and they still need the same translation. |
 | Writing the raw memory | Fastest, but contains padding and depends on the compiler's layout. |
 
-This departs from a December preference, which named dense binary encodings as a candidate and left the codec open.
+**This departs from the December preference, and the owner can veto it.** December also named dense binary encodings as a candidate. What generation would gain:
+
+- **Startup:** the schema reflects once for each stored type. Registering a store already does that today, so persistence reuses the result. The cost is not measured.
+- **NativeAOT:** it has [no runtime code generation](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#limitations-of-native-aot-deployment), and `ValueSchema<T>` uses `DynamicMethod`. Generating only the serializer would not change that, because every store needs the schema. If NativeAOT becomes a goal, the schema itself should be generated, and the encoding would follow without a change to the file.
 
 #### 3. File schema and manifest
 
@@ -151,11 +154,91 @@ CREATE TABLE section (name TEXT, point INTEGER, data BLOB, PRIMARY KEY (name, po
 | A table for each store with real columns | Readable with SQL, but it is the relational model the December design excludes, and its schema changes with every type. |
 | Two files used in turn | Each needs its own change tracking, and every block is written twice. |
 
-#### Topics still to settle
+#### 4. Identity translation
 
-Planner, in this order, because each fixes a contract or what a player can lose: identity translation and the audit of stored types; the compatibility check; load order and rebuilding; game state and the split between composing and populating.
+**Recommendation: allocate all new identities first, then fill in the values.**
 
-Left to the implementer, because each can be changed later without touching the contract or saved games: the default stream budget, tuning the block size, buffer pooling, SQLite settings and statements, how long a failed rename is retried, and the test fixtures and measurement harness. Navigation after load is settled under [Load](#load).
+- The entity table is saved with each slot's live generation and the highest generation ever issued. The request queues are saved the same way.
+- Load first creates one entity for each saved live entity and reserves one request for each pending one, and keeps two maps from saved to new identities. Only then does it write values, so any value can refer to any identity, in any order.
+- A saved reference whose generation was issued but is no longer live is a **dead reference**. Load issues a new identity for it, retires it at once and remembers it, so it stays dead and different from every other. A generation that was never issued means a damaged file and is rejected.
+- Requests enter their queue in their saved order, which gives them new sequence numbers in the same order.
+
+What the audit of the stored engine types found:
+
+| Stored value | Treatment |
+|---|---|
+| `EntityId`, `RequestHandle`, also inside `DepotId`, `ActivityWaiter`, `ClaimToken` and similar | New identity. |
+| `DefinitionId<T>` | By catalog and definition name. |
+| `PhysicalDefinitionId`, `SpatialBody.State`, `ActorInteraction.PassiveRole` | Plain numbers; by name from the physical catalog. |
+| `Mover.Policy`, `Mover.Locomotion`, `NavDestination.Value` for an area | Plain numbers; by name. |
+| `MovementOwner.Group`, `PlanHeader.Group`, `ActivityRoot.Activity`, groups and activity in `PendingActivation` | Plain numbers; by name of the group or activity. |
+| `ActivityRoot.Reason` and `Blocker` | By reason text, interned again. |
+| Node and branch numbers of activities | Unchanged; valid because the graph shape must match. |
+| `TerrainContextId`, `NavigationBody.Contexts`, `Mover.Connection` | Position unchanged, because the produced world must be identical; only the process-wide owner is renewed. |
+| `Mover.Route`, `MovementProgress.Basis` | Reset. |
+| `ClaimToken.Domain` | Unchanged; it is a hash of the domain's name. |
+| Bits and numbers a game defines, such as `Item.Categories`, `ClaimOwner.Key` or `Zombie.Index` | Unchanged. Changing their meaning is a changed rule, which is not detected. |
+| `PlaceGood.Good` in the examples | A catalog position in a plain number; the example declares it or stores a `DefinitionId`. |
+
+| Alternative | Why not |
+|---|---|
+| Translate while reading, in dependency order | References run both ways: components hold request handles and requests hold entities. |
+| Turn dead references into "none" | Two historical relationships could then collapse into one. |
+
+**Main risk:** a plain number nobody declared loads without an error and points at the wrong thing. The tests therefore load into a build in which every catalog and name list is in a different order.
+
+#### 5. Compatibility check
+
+**Recommendation: check what is used at the moment it is translated.**
+
+- Before any value is read: file format, hash of the produced world, and the options a game declares as meaning-changing must be equal.
+- For each store that has rows: the store must exist, and its saved field list must equal the current one. A store without rows may be missing.
+- A name is looked up only when a value refers to it. An unused definition may therefore have been removed, and no list of used names has to be kept while the game runs.
+- Each activity that is in progress is compared by its graph shape.
+- The load collects every difference it finds before it gives up and reports them together.
+
+| Alternative | Why not |
+|---|---|
+| One hash over the whole composition | Every added item would reject every older save, which project guidance rules out. |
+| A version number raised by hand | Forgetting it loads a wrong save. |
+
+#### 6. Load order and rebuilding
+
+**Recommendation: restore as one setup commit, so that the engine's own commit checks the result.**
+
+1. Open the file read-only, run SQLite's integrity check and the checks of proposal 5.
+2. Let the game compose a new world without populating it. Nobody observes it yet.
+3. Set the clock and the periodic schedules. A periodic system that the save does not know becomes due at its first regular instant after the loaded time.
+4. Allocate identities, then write all values and requests inside one exclusive scope, like `Setup` today, through restore entry points that only the persistence contract can reach. They skip gameplay rules, for example the one that a historical endpoint must be alive when it is added.
+5. Commit. `Journal.Prepare` then checks every invariant, and publishing builds the spatial index and tells navigation about structural bodies, exactly as for ordinary changes. Navigation detail is built on demand anyway.
+6. Each subsystem checks what no single store can, for example that claim counts match claims and that every outstanding wakeup exists. Then the world is handed over.
+
+If any step fails, the new world is dropped.
+
+| Alternative | Why not |
+|---|---|
+| Write straight into the arrays and rebuild indexes separately | Less memory, but a second way to build every index and check every invariant, which can drift from the first. |
+| Replay gameplay operations | Runs rules and side effects again. |
+
+**Cost:** during a load, the undo record of the commit holds about one more copy of the component data.
+
+#### 7. Game state and world setup
+
+**Recommendation: state belongs in stores; what is left is either derived or a named section.**
+
+- A composition becomes two steps: compose, which registers everything and creates nothing, and populate, which only a new game calls. `PerceptionWorld` populates in its constructor and `ComposeStaged` creates a dispatcher entity; both move to the second step.
+- The example lists of decision-makers, zombies, clones, survivors and facilities repeat what stores already hold, so they are rebuilt from the stores and not saved. Single entities such as the settlement or the dispatcher need a store of their own or a section.
+- A section is a named block of bytes with a capture and a restore function, for the few values that do not fit a store, such as the activity reasons. It is captured at closing and can translate identities with the same maps.
+- A store is declared derived or scratch at registration. A scratch queue, such as the staged decision queues that carry pipeline tickets, must be empty at capture; otherwise the save is refused.
+
+| Alternative | Why not |
+|---|---|
+| Games serialize their own object as they like | Hides state from the coverage check and from translation. |
+| Populate, load over it and delete the rest | Initial objects that were destroyed would return, and removal rules would run. |
+
+#### Left to the implementer
+
+Each of these can change later without touching the contract or saved games: the default stream budget, tuning the block size, buffer pooling, SQLite settings and statements, how long a failed rename is retried, and the test fixtures and measurement harness. Navigation after load is settled under [Load](#load).
 
 ### Consistent boundary
 
