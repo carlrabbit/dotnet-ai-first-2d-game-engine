@@ -56,6 +56,21 @@ public sealed class PersistenceSession : IDisposable
         _step = Step;
     }
 
+    /// <summary>For tests: runs between the copy of a batch and its submission.</summary>
+    internal Action? BeforeSubmit { get; set; }
+
+    /// <summary>For tests: how many passes the writer has thrown away.</summary>
+    internal int Discards
+    {
+        get
+        {
+            lock (_writer.Gate)
+            {
+                return _writer.Discarded;
+            }
+        }
+    }
+
     /// <summary>The recovery file of this session.</summary>
     internal string RecoveryPath => _file.Path;
 
@@ -152,6 +167,8 @@ public sealed class PersistenceSession : IDisposable
             }
             else
             {
+                // A pass thrown away before this save was asked for must not fail it.
+                NoticeDiscard();
                 _ticket = _waiting = ticket;
                 _budget = 0;
                 Step();
@@ -301,20 +318,12 @@ public sealed class PersistenceSession : IDisposable
     {
         _copied = 0;
         var clock = _composition.Clock;
+        NoticeDiscard();
         long committed, committedAt;
         bool failing;
-        int discarded;
-        PersistenceIssue? error;
         lock (_writer.Gate)
         {
-            (committed, committedAt, failing, discarded, error) =
-                (_writer.CommittedPoint, _writer.CommittedAt, _writer.Failing, _writer.Discarded, _writer.Error);
-        }
-
-        if (discarded != _discarded)
-        {
-            _discarded = discarded;
-            Abandon(committed, error);
+            (committed, committedAt, failing) = (_writer.CommittedPoint, _writer.CommittedAt, _writer.Failing);
         }
 
         if (_waiting is not null && clock.Fault is not null)
@@ -396,6 +405,24 @@ public sealed class PersistenceSession : IDisposable
                 }
 
                 return;
+        }
+    }
+
+    // What is submitted from here on was copied after every discard seen here.
+    private void NoticeDiscard()
+    {
+        long committed;
+        int discarded;
+        PersistenceIssue? error;
+        lock (_writer.Gate)
+        {
+            (committed, discarded, error) = (_writer.CommittedPoint, _writer.Discarded, _writer.Error);
+        }
+
+        if (discarded != _discarded)
+        {
+            _discarded = discarded;
+            Abandon(committed, error);
         }
     }
 
@@ -509,7 +536,8 @@ public sealed class PersistenceSession : IDisposable
     {
         if (batch.Records.Count != 0 || batch.Closes)
         {
-            _writer.Submit(batch);
+            BeforeSubmit?.Invoke();
+            _writer.Submit(batch, _discarded);
         }
         else
         {
@@ -628,7 +656,7 @@ public sealed class PersistenceSession : IDisposable
         _closedPoint = batch.Point;
         _phase = Phase.Idle;
         clock.IsHeld = false;
-        _writer.Submit(batch);
+        Submit(batch);
     }
 
     // The count, then for each system: length and name, next due, last success, exhausted.

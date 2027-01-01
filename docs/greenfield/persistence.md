@@ -105,7 +105,7 @@ To load while a game runs, load first, and only when `Game` is not null end the 
 
 ### Write errors
 
-The writer keeps the buffers, waits 1 s and doubles the wait up to 30 s. `StreamStatus.Error` is set until the next success. A hold ends, a waiting save fails, and the previous point stays valid. A stored `EntityId` of another world cannot be written: the pass is thrown away (`id.foreign`) and everything is copied again.
+The writer keeps the buffers, waits 1 s and doubles the wait up to 30 s. `StreamStatus.Error` is set until the next success. A hold ends, a waiting save fails, and the previous point stays valid. A stored `EntityId` of another world cannot be written: the pass is thrown away (`id.foreign`) and everything is copied again. Nothing that was copied before the session noticed this is written, and a save asked for afterwards is not failed by it.
 
 ### Recovery
 

@@ -158,10 +158,22 @@ internal sealed class Writer
         }
     }
 
-    public void Submit(Batch batch)
+    /// <summary>
+    /// Queues a batch, unless a pass was thrown away since the session read <paramref name="discarded"/>: what
+    /// it copied then is only part of a pass and must never be written.
+    /// </summary>
+    public void Submit(Batch batch, int discarded)
     {
         lock (Gate)
         {
+            if (discarded != Discarded)
+            {
+                // Only a discard leads here, and its error stays until a later pass is committed.
+                batch.Save?.Fail(Error!.Code, Error.Message);
+                Release(batch);
+                return;
+            }
+
             _queue.Enqueue(batch);
             Monitor.PulseAll(Gate);
         }
