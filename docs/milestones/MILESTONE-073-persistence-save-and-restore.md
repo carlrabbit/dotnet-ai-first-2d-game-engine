@@ -4,15 +4,19 @@
 **State:** draft
 **Type:** feature
 
-This draft authorizes no implementation. It has no execution ledger yet; one is seeded before `ready`, once the open points that shape the obligations are settled.
+This draft authorizes no implementation.
+
+## Implementation responsibility
+
+You own delivery of this milestone as a whole. It condenses earlier planning: intent, design, findings, assumptions and expected outcomes. Planning is informed guidance, not a script. Choose the technical approach that best achieves the outcomes within the invariants below, and explain consequential choices and discoveries. Ask the owner only when progress needs information, authorization or a product decision you cannot reasonably establish.
 
 ## Goal and target capability
 
-A game built on `engine/` can save its authoritative simulation and later load it into a new world that continues correctly. Both games need this. `engine/` has no persistence today.
+A game built on `engine/` can save its authoritative simulation and later load it into a new world that continues correctly, and recovers from a crash with little lost progress. Both games need this. `engine/` has no persistence today.
 
-## Decided
+## Settled
 
-### Verification standard (owner, 2027-01-01)
+### Owner decision: verification standard (2027-01-01)
 
 A loaded run **does not have to match** the run that was never interrupted. The save does not preserve memory layout: dense store order, relationship link order or free lists.
 
@@ -24,68 +28,149 @@ Delivery must show that:
 
 Order with a defined meaning is state, not layout, for example the order of scheduled requests under [temporal execution](../greenfield/temporal-execution.md#advancement-and-ordering).
 
-Reasons: no requirement asks for an exact match; the agreed concurrency direction explicitly excludes complete deterministic replay; and the save format stays independent of store layout. Rejected: saving memory order, and requiring a match with the uninterrupted run. Accepted cost: forgotten state is harder to detect.
+Reasons: no requirement asks for an exact match; the agreed concurrency direction excludes complete deterministic replay; and the save format stays independent of store layout. Rejected: saving memory order, and requiring a match with the uninterrupted run. Accepted cost: forgotten state is harder to detect. Changing today's order-dependent behaviour is **not** part of this milestone (see the follow-up list at the end).
 
-Changing today's order-dependent behaviour is **not** part of this milestone (see the follow-up list at the end).
+### Settled by earlier agreements
 
-### Carried over from earlier agreements
-
-These come from research, which is not authority by itself. This milestone carries them so that they become binding when it is `ready`.
-
-From [Persistence — concrete technical design, 2026-12-25](../research/technical-architecture-discussions.md#agreed-persistence--concrete-technical-design--2026-12-25):
+From [Persistence — concrete technical design, 2026-12-25](../research/technical-architecture-discussions.md#agreed-persistence--concrete-technical-design--2026-12-25) unless noted. Research is not authority by itself; these become binding when this milestone is `ready`.
 
 - In-memory authoritative simulation with checkpoint persistence. Gameplay does not run on a database.
 - SQLite through Microsoft.Data.Sqlite directly. No EF Core, no relational domain model.
-- Subsystem-owned persistence contracts. Ordinary typed attributes are handled by their stores; specialized stores capture, encode, restore and validate themselves. A coordinator owns consistency, publication and recovery.
-- Persist identities, facts, relationships, knowledge, intentions, activity and process continuations, the clock, pending scheduled work, reservations, fidelity ownership and relevant random state. Rebuild indices, caches, presentation and executors.
-- Immutable definitions, produced initial world and mutable save state are separate. Saves reference compatible content instead of copying it. Deletions are preserved, so initial objects do not reappear.
-- Store-defined persistence blocks with revision-based dirty tracking at the commit boundary, independent of observation subscriptions. Detached blocks are captured at coordinated boundaries and written in the background, with bounded capture overhead.
-- Explicit save pauses semantic time at a consistent boundary, synchronizes what remains and publishes safely. A failure keeps the previous valid save. A SQLite transaction alone is not enough for durable file publication.
-- Periodic automatic recovery checkpoints, separate from explicit saves, are consistent, written without pausing for disk I/O, and never overwritten by a stale capture.
-- Prepared blocks from different instants are not a loadable checkpoint.
-- Loading builds a new inactive world, validates it, restores references and continuations, rebuilds derived views and activates only when coherent. It does not replay commands or cause gameplay side effects or rerolls.
+- Subsystem-owned persistence contracts. A coordinator owns consistency, publication and recovery.
+- **Coverage:** identities, facts, relationships, knowledge, intentions, activity and process continuations, the clock, pending scheduled work, reservations, fidelity ownership and relevant random state. Indices, caches, presentation and executors are rebuilt. `engine/` has no random source, world streaming or statistical fidelity today, so those add no state here.
+- Immutable definitions, produced initial world and mutable save state are separate. Saves reference compatible content. Deletions are preserved.
 - Round trips within the same supported build. Incompatible saves are rejected safely. No legacy saves, cross-version support, migration framework or event sourcing.
-- Integration tests cover round trips, cross-store consistency, activities, scheduled work, fidelity, deletions, concurrent preparation, dirty tracking, incompatible content and failures during preparation, commit and publication. Capture latency, memory, disk use and save duration are measured.
-
-Related:
-
 - Activities resume from persisted position, waits, claims and cleanup duties, never from .NET async state ([activity execution](../research/technical-architecture-discussions.md#agreed-activity-execution--2026-12-25)).
-- Losing a few seconds after a crash is acceptable; inconsistent recovery is not. Background preparation is an optimization and an explicit save is correct without it ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)).
+- **Recovery loss:** losing a few seconds after a crash is acceptable, inconsistent recovery is not ([residency and persistence, 2026-12-24](../research/simulation-time-and-fidelity-2026-12-20.md#agreed-world-residency-streaming-and-persistence--2026-12-24)). The exact cadence comes from measurement.
 - Runtime definition IDs are not persistence identities; stable authored names are ([project guidance](../PROJECT-GUIDANCE.md)).
 
-## Open points
+### Planner decisions (2027-01-01)
 
-Recommendations are proposals until the owner or planning settles them.
+Taken under the pinned guide's planner scope; the owner can revise them.
 
-### For the owner, in this order
+- **One milestone** for explicit save, revision blocks and recovery checkpoints. They are one capability, and capture contracts shaped without blocks would be reworked in every subsystem. Build the explicit save first.
+- **Compatibility is strict:** any difference in save format, store schema, engine or game assembly, declared content or produced initial world rejects the save. Saves will break often during development. Accepting additive changes would need per-definition rules that nothing requires yet.
 
-| # | Question | Recommendation |
-|---|---|---|
-| O1 | **Scope:** are revision blocks and recovery checkpoints part of M073? | Yes, as one milestone, building the explicit full save first. Capture contracts are shaped by blocks, so adding them later reworks every subsystem. The alternative is to split after the explicit save, so that block design can use measured save size and pause. |
-| O2 | **Coverage:** which state must round-trip? | All authoritative engine stores: simulation core, spatial bodies, needs, activities, inventory, claims, knowledge, plans and movement, plus game-registered stores. State held outside stores moves into one or gets its own persistence contract. Exclude world streaming, and full/DES fidelity transitions, which do not exist yet. |
-| O3 | **Compatibility:** when is a save rejected? | On any difference in save format, engine build identity, definition content or produced initial world. Saves will break often during development. The alternative, accepting additive content changes, needs per-definition compatibility rules. |
-| O4 | **Recovery loss:** how much progress may a crash lose? | A configurable cadence aimed at seconds, with the number and pause budget fixed from measurements. |
+## Architecture and invariants
 
-### For planning to resolve before `ready`
+The invariants are binding. Named techniques are recommendations unless marked otherwise.
 
-| # | Question | Recommendation |
-|---|---|---|
-| P1 | Publication protocol (durable replace, SQLite journal handling, recovery of a partial write) | Investigate and specify it before `ready`, because a mistake loses a player's save. Start from writing a new file and atomically replacing the old one. Not yet verified. |
-| P2 | Identity on load | Restore entity IDs and generations exactly, so that references stay valid. Free-list order is not saved. |
-| P3 | Navigation movement state | Restore requests, destinations and progress; recalculate routes. |
-| P4 | Full records or deltas against the initial world | Full mutable records per store. Static content is referenced. |
-| P5 | Consistent boundary with work in flight (dispatched requests, handoffs, background evaluation) | Capture only at a coordinator boundary with nothing dispatched; verify that this is reachable for every current pipeline. |
-| P6 | Codecs, schema, block sizes, revision encoding | Leave to implementation, guided by measurement. Typed source-generated serialization preferred. |
+### Placement
 
-## Scope and exclusions (provisional until O1 and O2)
+- A new `Engine.Persistence` project owns the coordinator of capture and load, SQLite, the file format and publication. It is the only project that references SQLite, so headless simulation keeps no native dependency.
+- The capture and restore contracts live where `Engine.Simulation` stores can implement them, and each subsystem project implements its own. Restore is a dedicated controlled path into stores, not gameplay operations.
 
-**In scope:** capture and restore of authoritative state, explicit save, load with validation, revision blocks and recovery checkpoints.
+### Composition and coverage
 
-**Not in scope:** legacy persistence or save formats, cross-version migration, event sourcing, world streaming, statistical fidelity, save UI, Linux and NativeAOT qualification, and the order-dependent behaviour below.
+- Composing a world (registering stores, queues, operations, periodic systems, participants) is separate from populating it. Load composes and restores; it never seeds the initial population, so destroyed initial objects stay destroyed.
+- **Fail closed:** every registered store is either persisted or explicitly declared derived or scratch. Saving a composition with an unaccounted store is refused.
+- State that lives outside stores needs its own persistence contract or moves into a store. The engine cannot detect hidden C# fields, so the contract must be documented. Known cases: the coordinator clock and periodic schedules, activity reason texts, and the example's decision-maker, zombie and stocking lists. This list comes from reading code and may be incomplete.
 
-## Acceptance and validation
+### Identities
 
-Not written yet. Obligation IDs, acceptance criteria, the verification route and executor feasibility follow the open points and a critical review. The verification standard and the required tests above are their starting point.
+The rule: anything a stored value can refer to is restored exactly; anything only a store's internals refer to is rebuilt.
+
+- Entity index and generation are restored exactly, including generations already issued to destroyed entities, so that stale references stay stale. The same holds for request slots and generations.
+- **Process-local numbers are translated, never copied.** `EntityId` and `RequestHandle` carry a process-wide world number, `DefinitionId<T>` carries a process-wide catalog number, and activity reason codes are interned at run time. A raw memory dump therefore cannot work. Definitions are saved by catalog name and stable definition name. Audit every stored value type for further such numbers; terrain and navigation content identities are candidates.
+- Recommended: derive field codecs from the existing `ValueSchema<T>`, with translators for these types and explicit subsystem code where a type cannot be told apart, such as an `int` reason code. Typed source-generated serialization remains acceptable. Codecs, schema layout and block sizes are implementation choices.
+
+- Observation is not saved. Subscriptions, retained records, commit ids, stream revisions and relationship incarnations restart in a loaded world, and observers subscribe again. No stored value was found to refer to them; the audit confirms it.
+
+### Consistent boundary
+
+- Capture is a coordinator host operation and needs a settled instant: no execution running, no unacknowledged fault, and nothing due at or before the current time. Otherwise it is refused with a reason, and the host advances first. A budget-limited or same-instant-limited advance is therefore not a save point.
+- At a settled instant no wave position, dispatched request or handoff slot needs saving. Handoff and observation buffers are scratch. Background computation held by the host outside stores is not saved; the state that caused it must let it be asked again.
+- Persistence is offered for coordinated worlds.
+- The host supplies the recovery cadence. A due checkpoint is captured at the next settled instant; the coordinator gets no wall clock.
+
+### Load
+
+- Load builds a new inactive world, validates format, compatibility and integrity, restores all stores, then restores continuations, rebuilds derived structures and checks invariants. Only then can the world be used.
+- Restoring replays no command, runs no gameplay operation, removal hook or reroll, and reports no gameplay mutations to observers.
+- A failed load leaves no usable world and touches neither the running world nor the files.
+- Navigation routes are recalculated. A saved route serial or leg index must never be applied to a newly calculated route; today a restarted route counter could collide with the stored `Mover.Route`.
+
+### Compatibility identity
+
+Recommended: the manifest records the format version, a schema description of every persisted store, the module version ID of each engine and game assembly the composition names, and a content hash for the produced world and each data-authored definition set. Load compares all of them and reports which differs. This relies on deterministic builds giving a stable module version ID.
+
+### Publication
+
+A save must never be lost to a failed or interrupted write.
+
+- No valid save file is ever modified or overwritten. Each publication writes a complete new file under a temporary name: one SQLite database, rollback journal and not WAL, `synchronous=FULL`, with a manifest carrying a generation number and a content hash per block.
+- The connection is closed with pooling disabled, the file is reopened and verified, flushed to disk, then renamed to a generation name that does not exist yet.
+- Load takes the highest generation that verifies and ignores temporary files. Falling back past a damaged file is reported to the host, never silent. An intact but incompatible file is rejected without fallback. The newest verified file and the one before it are kept; older ones are removed only after a newer one verifies.
+- Explicit saves and recovery checkpoints live in separate slots. The generation is assigned at capture, so a late background write can never supersede a newer one.
+
+Reason: this does not depend on an atomic replace of an existing file, which the .NET API does not promise, or on carrying a WAL file along with its database ([SQLite WAL](https://www.sqlite.org/wal.html)). Writing a complete file each time costs disk bytes in proportion to world size. If measurement shows that this is too expensive, incremental writing is an allowed change provided the first rule still holds.
+
+### Blocks, dirty tracking and recovery checkpoints
+
+- Stores define persistence blocks. Dirtiness is tracked at the commit boundary for every change, including additions, removals and deletions, whether or not anything observes.
+- A checkpoint captures detached copies of all changed blocks and the non-store state at one settled instant; serializing and writing then run in the background. Unchanged blocks may be reused from earlier preparation. Blocks from different instants never form a checkpoint.
+- An explicit save does not depend on background preparation to be correct. It pauses semantic time, brings remaining blocks up to date, publishes, and then resumes.
+- Dirty tracking keeps warmed unobserved writes allocation free ([performance policy](../greenfield/performance.md)).
+
+## Scope and exclusions
+
+**In scope:** all authoritative engine state (simulation core, spatial bodies, needs, activities, inventory and items, claims, knowledge and perception, plans, movement), game-registered state, explicit save, load with validation, revision blocks, recovery checkpoints, and the example compositions needed to prove them.
+
+**Not in scope:** legacy persistence or formats, cross-version migration, event sourcing, world streaming, statistical fidelity, save UI and slot management beyond the file rules above, compression or encryption, several processes writing one slot, Linux and NativeAOT qualification, and the order-dependent behaviour below.
+
+## Acceptance and material obligations
+
+- **AC-01:** Composition is separable from population, every registered store is accounted for, and saving an unaccounted store or loading into a populated world is refused.
+- **AC-02:** Entities and component, sequence, relationship and dense stores round-trip by identity, with process-local numbers translated and stale references still stale.
+- **AC-03:** Clock, periodic schedules and request queues round-trip, including order among due requests, and capture is refused outside a settled instant.
+- **AC-04:** Needs, activities (including waits, pending activations, cleanup duties and reason texts), inventory and items, claims, knowledge and coalesced requests continue correctly after load.
+- **AC-05:** Plans and movement continue after load; routes and other navigation structures are rebuilt and no saved route position is applied to a new route.
+- **AC-06:** Games register their own persisted state through the same contract, and the example's state outside stores survives a load.
+- **AC-07:** Load activates only a fully validated world, without gameplay side effects, and a failure leaves running world and files untouched.
+- **AC-08:** Incompatible, corrupt or truncated saves are rejected with a reason that names the difference.
+- **AC-09:** Explicit save publishes under the rules above; after a failure or process kill at any step the previous valid save still loads.
+- **AC-10:** Block-wise dirty tracking captures only changed blocks, yields the same loadable state as a full capture, and adds no warmed allocation.
+- **AC-11:** Periodic recovery checkpoints are consistent, write without pausing the simulation for disk I/O, and a stale one never supersedes a newer one.
+- **AC-12:** Capture pause, memory, disk bytes and save and load duration are measured on a representative settlement, and a default checkpoint cadence is chosen from them.
+- **DOC-01:** An operative `docs/greenfield/persistence.md`, plus the affected statements in the simulation, temporal, activity, navigation and engineering documents and the exact commands.
+
+## Execution obligation ledger
+
+**Ledger:** [`.execution/M073.md`](../../.execution/M073.md).
+
+## Validation
+
+Integration tests on real stores and real SQLite files, each run with its own temporary directory.
+
+- **Identity after load:** compare every persisted store by identity and key between the saved and loaded world. The loaded world is created after other worlds, catalogs and reason codes, so that untranslated numbers fail.
+- **Fresh process:** at least one integrated settlement scenario saves in one process and loads and continues in another.
+- **Continue after load**, one per subsystem in AC-04 to AC-06, saved mid-flight: for example a suspended activity holding a claim, a mover part way along a route, a deferred plan activation, a scheduled and a coalesced request. Assert completion and conservation (nothing lost, duplicated or left reserved), not equality with an uninterrupted run.
+- **Negative cases:** stale entity and request references stay stale; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
+- **Publication failures:** inject a failure at every publication step and kill the process during a write; the previous generation must load. A damaged newest generation falls back with a report, and with no intact generation the load is rejected.
+- **Dirty tracking:** after varied mutations, including removals and entity destruction, an incremental checkpoint loads to the same state as a full capture of the same instant.
+- **Background checkpoint:** keep mutating while it writes; the loaded result equals the state at its capture instant.
+- Existing allocation tests still pass, including with dirty tracking active.
+
+**Execution and verification feasibility:**
+
+| Item | Status |
+|---|---|
+| Windows 11 with .NET SDK 10.0.404, `dotnet build` and `test` from `engine/` | Documented in earlier execution ledgers; the executor is assumed to be the same setup. |
+| Microsoft.Data.Sqlite for net10.0 from nuget.org | Checked on the [package page](https://www.nuget.org/packages/Microsoft.Data.Sqlite) on 2027-01-01 (11.0.1 lists a net10.0 group). Pin a stable version centrally. Restore not tried. |
+| Native SQLite loads on win-x64 | Assumed. Preflight: open, write and reopen one file. |
+| Module version ID stable across rebuilds of unchanged sources | Assumed from deterministic builds. Preflight: build twice and compare; fall back to a hash of the assembly files. |
+| A test can start a second process | Assumed; the examples project is already an executable. |
+| A settled instant is reachable for every current pipeline | Assumed from reading the coordinator. Confirm with the staged decision composition. |
+
+Nothing was built or run during planning. Engine statements come from reading code at `3d5dd97`.
+
+**Important risks:** state that is never saved and only shows up later (continue-after-load tests); a process-local number inside a plain integer (fresh-process test and the audit); a restore path that quietly skips invariants or derived structures; dirty tracking that misses a write path, especially deferred bulk writes and removals (full-capture comparison). Power loss cannot be tested here; keeping the previous generation is the mitigation.
+
+**Deferred to release:** power-loss behaviour, save sizes of real games, and platforms other than Windows.
+
+## Documentation and other obligations
+
+`docs/greenfield/persistence.md` states what is guaranteed, how a game declares its state, the file and publication rules, refusal reasons, commands, measured limits and the limits of the guarantees.
 
 ## Follow-up outside this milestone: order-dependent behaviour
 
