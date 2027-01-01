@@ -199,9 +199,9 @@ Physical scene implementation accepted in PR #38 at bc74fe895c5aa5664898dc5ebee2
 
 ## Persistence for M073 — 2027-01-01
 
-The coarse architecture Carl agreed to, and the planner's proposals for the rest, are in the [M073 draft](../milestones/MILESTONE-073-persistence-save-and-restore.md). Where they differ from the [December notes](#agreed-persistence--concrete-technical-design--2026-12-25), the draft is newer:
+The coarse architecture Carl agreed to, and the planner's decisions for the rest, are in [M073](../milestones/MILESTONE-073-persistence-save-and-restore.md). Where they differ from the [December notes](#agreed-persistence--concrete-technical-design--2026-12-25), M073 is newer:
 
 - No periodic checkpoints. Changed blocks stream continuously, and a pass closes into a consistent point.
-- Encoding follows `ValueSchema<T>` instead of source generation (proposal, not yet reviewed).
+- Encoding follows `ValueSchema<T>` instead of source generation (planner decision).
 
 Two proposals were rejected on the way: a snapshot every 5 seconds, and restoring the original runtime IDs.
