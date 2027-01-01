@@ -15,5 +15,7 @@
   <ItemGroup>
     <!-- The navigation tests' world and manifest builder, used here for movement that continues after a load. -->
     <Compile Include="..\Engine.Navigation.Tests\NavWorld.cs" Link="NavWorld.cs" />
+    <Compile Include="..\Engine.Planning.Tests\Workshop.cs" Link="Workshop.cs" />
+    <Compile Include="..\Engine.Gameplay.Tests\InventorySupport.cs" Link="InventorySupport.cs" />
   </ItemGroup>
 </Project>

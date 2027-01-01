@@ -16,7 +16,8 @@ internal class Workshop : IPlanExecutor<Job>
     private readonly Activity<Job> _work;
     private readonly DeferredActivation<Job> _deferred;
 
-    public Workshop()
+    /// <param name="populate">False composes only, as a load needs it.</param>
+    public Workshop(bool populate = true)
     {
         var world = new SimulationWorld();
         Clock = world.Coordinate();
@@ -51,6 +52,11 @@ internal class Workshop : IPlanExecutor<Job>
         Group.Observe(() => Commitment!.OnNotice);
         Commitment = new PlanCommitment<Job>(Plans, Runtime, this);
         Runtime.Seal();
+        if (!populate)
+        {
+            return;
+        }
+
         Actor = Clock.Setup(context =>
         {
             var id = context.CreateEntity();
@@ -71,7 +77,7 @@ internal class Workshop : IPlanExecutor<Job>
 
     public PlanCommitment<Job> Commitment { get; }
 
-    public EntityId Actor { get; }
+    public EntityId Actor { get; protected set; }
 
     public AccessSet Access => AccessSet.Of(Engine.Simulation.Access.Write(Shops));
 

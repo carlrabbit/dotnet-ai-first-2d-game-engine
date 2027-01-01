@@ -36,11 +36,14 @@ public class RoundTripTests
     }
 
     [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task A_village_continues_after_a_load_as_it_would_have_without(bool staged)
+    [Arguments(false, false, false)]
+    [Arguments(true, false, false)]
+    [Arguments(false, false, true)]
+    [Arguments(false, true, true)]
+    public async Task A_village_continues_after_a_load_as_it_would_have_without(bool staged, bool bound, bool claims)
     {
-        var options = new DecisionOptions { Staged = staged };
+        var options = new DecisionOptions { Staged = staged, Bound = bound, Claims = claims };
+        var seen = new HashSet<string>();
 
         // Several moments, so that actors are caught walking, taking, cooking and eating.
         foreach (var seconds in new[] { 0.3, 2.0, 5.5, 11.0, 23.0 })
@@ -49,6 +52,10 @@ public class RoundTripTests
             var original = Village(options, out _);
             original.Run(seconds);
             var path = original.SaveOnce(folder);
+            foreach (var line in WorldDump.Of(original.Clock).Split('\n'))
+            {
+                seen.Add(line.Split(':')[0]);
+            }
             var loaded = Saves.Loaded(path, () => new DecisionWorld(options));
 
             await Assert.That(Dumps.Differences(WorldDump.Of(original.Clock, Recalculated), WorldDump.Of(loaded.Clock, Recalculated))).IsEqualTo("");
@@ -57,6 +64,13 @@ public class RoundTripTests
             loaded.Run(40);
             await Assert.That(Dumps.Differences(WorldDump.Of(original.Clock, Recalculated), WorldDump.Of(loaded.Clock, Recalculated))).IsEqualTo("");
         }
+
+        // The moments did catch claims, knowledge, memberships and plans in the middle of their work.
+        var stores = string.Join(' ', seen.Where(s => s.Contains("claims") || s.Contains("knows") || s.Contains("member") || s.Contains("plan")).Order());
+        Console.WriteLine(stores);
+        await Assert.That(stores).Contains("knows");
+        await Assert.That(stores).Contains("plan");
+        await Assert.That(!claims || stores.Contains("claims")).IsTrue();
     }
 
     [Test]

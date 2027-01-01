@@ -37,7 +37,7 @@ internal readonly record struct Note(int Text);
 
 internal readonly record struct LongerNote(int Text, int More);
 
-internal readonly record struct Job(EntityId Who, int Number);
+internal readonly record struct Chore(EntityId Who, int Number);
 
 internal enum MoodKind
 {
@@ -90,7 +90,7 @@ internal sealed class Depot : IPersistentGame
     private readonly SequenceStore<EntityId> _trail;
     private readonly DenseStore<CellAddress, long> _ledger;
     private readonly RelationshipStore<EntityId, EntityId, long> _likes;
-    private readonly RequestQueue<Job> _jobs;
+    private readonly RequestQueue<Chore> _jobs;
 
     public Depot(Build? build = null)
     {
@@ -129,8 +129,8 @@ internal sealed class Depot : IPersistentGame
         _trail = world.RegisterSequence<EntityId>("trail");
         _ledger = world.RegisterStore<CellAddress, long>("ledger", new GridLayout(8, 8));
         _likes = world.RegisterRelationship<EntityId, EntityId, long>("likes", EndpointPolicy.Historical, EndpointPolicy.Historical);
-        _jobs = Clock.RegisterRequests<Job>("jobs");
-        Clock.Handle(_jobs, Operation.Define<Job, CommitResult>(
+        _jobs = Clock.RegisterRequests<Chore>("jobs");
+        Clock.Handle(_jobs, Operation.Define<Chore, CommitResult>(
             "jobs.run",
             AccessSet.Of(Access.Write(_ledger)),
             (context, job) =>
@@ -276,14 +276,14 @@ internal sealed class Depot : IPersistentGame
             context.Write(_tags).Add(id, 6);
             return id;
         });
-        var finished = Clock.Schedule(_jobs, SimulationInstant.Zero, new Job(ids[0], 1));
+        var finished = Clock.Schedule(_jobs, SimulationInstant.Zero, new Chore(ids[0], 1));
         Advance(10);
         _ = finished;
         var at = Clock.Now + SimulationDuration.FromMilliseconds(500);
-        Clock.Schedule(_jobs, at, new Job(ids[0], 2), order: 1);
-        Clock.Schedule(_jobs, at, new Job(ids[2], 3));
-        var cancelled = Clock.Schedule(_jobs, at, new Job(ids[3], 4));
-        Clock.Schedule(_jobs, at, new Job(ids[3], 5), order: 1);
+        Clock.Schedule(_jobs, at, new Chore(ids[0], 2), order: 1);
+        Clock.Schedule(_jobs, at, new Chore(ids[2], 3));
+        var cancelled = Clock.Schedule(_jobs, at, new Chore(ids[3], 4));
+        Clock.Schedule(_jobs, at, new Chore(ids[3], 5), order: 1);
         Clock.Cancel(_jobs, cancelled);
         Advance(240);
         return this;
