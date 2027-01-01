@@ -196,3 +196,15 @@ M057 completed and merged via PR #34 (cbb0b0bb30ac4f162ac7c403c97bd5757dd97d5a).
 ## M059 delivery reconciliation — 2026-12-26
 
 Physical scene implementation accepted in PR #38 at bc74fe895c5aa5664898dc5ebee2f9b8b759485c; merge pending M060 reconciliation. Operative contract: [physical scene](../greenfield/spatial.md). One metric spatial component, shared immutable role/state definitions, sparse grid with oversize list, journal-aware staged queries and commit-integrated index, arbitrary-yaw binary occupancy prisms, headless producer import and host-only rendering projection. Reported zero warmed allocations at 10k/100k and local candidate counts stable with density. No terrain, navigation, perception or support propagation delivered. Prior native evidence and correction evidence recorded in ledger; planner did not independently execute Windows tests.
+
+## Agreed: persistence architecture round for M073 — 2027-01-01
+
+Refines [persistence — concrete technical design](#agreed-persistence--concrete-technical-design--2026-12-25). Draft milestone: [M073](../milestones/MILESTONE-073-persistence-save-and-restore.md). No operative authority change.
+
+- A loaded run need not match an uninterrupted run, and memory order is not saved. Proof: identical state right after load, work in progress finishes with nothing lost or duplicated, and a continue-after-load test per subsystem.
+- Loading creates new runtime IDs. A save refers to entities and requests by labels local to that save; no GUIDs, since nothing names an entity outside its own save. Restoring runtime IDs was proposed and rejected.
+- A working file receives changed blocks, as on 2026-12-25. Writing a complete new file on every save was proposed and dropped.
+
+Planner proposals presented in the round and not individually confirmed: SQLite only in a new `Engine.Persistence` project; saving refuses an unaccounted store; composing a world creates no state; capture only when nothing is due; the host sets the checkpoint cadence; observation history is not saved; one milestone.
+
+Open: compatibility with additive content (a strict any-change rejection conflicts with [project guidance](../PROJECT-GUIDANCE.md)). Technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, working file and publication, blocks and change tracking, background capture and cadence, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.
