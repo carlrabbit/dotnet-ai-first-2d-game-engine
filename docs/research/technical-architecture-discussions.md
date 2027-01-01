@@ -207,4 +207,6 @@ Refines [persistence — concrete technical design](#agreed-persistence--concret
 
 Planner proposals presented in the round and not individually confirmed: SQLite only in a new `Engine.Persistence` project; saving refuses an unaccounted store; composing a world creates no state; capture only when nothing is due; the host sets the checkpoint cadence; observation history is not saved; one milestone.
 
-Open: compatibility with additive content (a strict any-change rejection conflicts with [project guidance](../PROJECT-GUIDANCE.md)). Technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, working file and publication, blocks and change tracking, background capture and cadence, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.
+Planner decision after the round, following [project guidance](../PROJECT-GUIDANCE.md): a save depends only on what it uses, by name, so added content keeps older saves loading. Changed rules and values are not detected.
+
+Open technical round: value encoding, identity translation and type audit, file schema and manifest, compatibility fingerprint, working file and publication, blocks and change tracking, background capture and cadence, load order and rebuilding, navigation after load, game state and composition split, testing and measurements.

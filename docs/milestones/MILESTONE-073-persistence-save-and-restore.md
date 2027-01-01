@@ -54,7 +54,7 @@ From [Persistence — concrete technical design, 2026-12-25](../research/technic
 Taken under the pinned guide's planner scope; the owner can revise them.
 
 - **One milestone** for explicit save, revision blocks and recovery checkpoints. They are one capability, and capture contracts shaped without blocks would be reworked in every subsystem. Build the explicit save first.
-- **Compatibility is open.** An earlier draft rejected a save on any change. That conflicts with [project guidance](../PROJECT-GUIDANCE.md): stable authored identities must support additive content across saves. See Compatibility identity.
+- **Compatibility follows what a save uses.** Added content keeps older saves loading, as [project guidance](../PROJECT-GUIDANCE.md) requires. See Compatibility.
 
 ## Architecture and invariants
 
@@ -97,11 +97,21 @@ The rule: a load gives every entity and request a new runtime identity, and ever
 - A failed load leaves no usable world and touches neither the running world nor the files.
 - Navigation routes are recalculated. A saved route serial or leg index must never be applied to a newly calculated route; today a restarted route counter could collide with the stored `Mover.Route`.
 
-### Compatibility identity
+### Compatibility
 
-Recommended: the manifest records the format version, a schema description of every persisted store, the module version ID of each engine and game assembly the composition names, a content hash for the produced world and each data-authored definition set, and a composition fingerprint. The fingerprint covers the ordered names of stores, queues, periodic systems, activity groups, movement policies and locomotions, and the options the game declares. It is needed because saved values hold positions in these lists (`Mover.Policy`, `PlanHeader.Group`), and options such as `DecisionOptions` change composition without changing the build. These names must be unique and stable. Load compares all of them and reports which differs. This relies on deterministic builds giving a stable module version ID.
+[Project guidance](../PROJECT-GUIDANCE.md) requires that stable authored identities support additive content across saves. The December design requires round trips within the same supported build and safe rejection, and excludes arbitrary cross-version support. Both hold: same-build round trips are guaranteed, a later build that only adds content also loads, and there is no migration of anything else. Items are authored in C#, so the build identity is recorded for diagnostics and is not a reason to reject.
 
-**Open, not settled:** because items are authored in C#, comparing build identity rejects every save after adding one, which conflicts with the project guidance above. The proposed replacement compares only what a save depends on, by name, and is awaiting the owner.
+A save depends only on what it uses, by name:
+
+- definitions, by catalog name and stable definition name;
+- stores, queues, periodic systems, activity groups, movement policies and locomotions, by unique stable name. Saved positions in such lists (`Mover.Policy`, `PlanHeader.Group`, catalog positions such as `PlaceGood.Good`) are translated through those names;
+- the stored layout of each persisted value type;
+- the graph shape of each activity that has saved progress, because progress is saved as node positions;
+- the content hash of the produced world, and the game-declared options that change what saved values mean.
+
+Added definitions load; stores and systems that the save does not know start empty, and an added periodic system is next due after the loaded time. A missing or renamed entry that the save uses, a changed layout or activity shape, or a changed produced world rejects the load and names the difference.
+
+**Accepted consequence:** a changed rule or value with the same name and layout is not detected. The old save loads and continues under the new rules. Load still checks invariants, so a change that breaks one rejects the save.
 
 ### Working file and publication
 
@@ -140,6 +150,7 @@ A save must never be lost to a failed or interrupted write.
 - **AC-10:** Block-wise dirty tracking captures only changed blocks, yields the same loadable state as a full capture, and adds no warmed allocation.
 - **AC-11:** Periodic recovery checkpoints are consistent, write without pausing the simulation for disk I/O, and a stale one never supersedes a newer one.
 - **AC-12:** Capture pause, memory, disk bytes, write cost added by dirty tracking and save and load duration are measured on a representative settlement, and a default checkpoint cadence is chosen from them.
+- **AC-13:** A save made before content was added still loads; removing or renaming something it uses, or changing a stored layout, rejects it.
 - **DOC-01:** An operative `docs/greenfield/persistence.md`, plus the affected statements in the simulation, temporal, activity, navigation and engineering documents and the exact commands.
 
 ## Execution obligation ledger
@@ -151,6 +162,7 @@ A save must never be lost to a failed or interrupted write.
 Integration tests on real stores and real SQLite files, each run with its own temporary directory.
 
 - **Identity after load:** compare every persisted store between the saved and loaded world, matching entities through the load's old-to-new mapping and reading through the public store interface and not through the codec under test. The loaded world is created after other worlds, catalogs and reason codes, and hands out entity numbers that differ from the saved ones, so that untranslated numbers fail.
+- **Additive content:** save, add a definition and an activity to the composition, load and continue; then remove or rename a used definition and expect rejection. Add the definition so that existing catalog positions shift.
 - **Fresh process:** at least one integrated settlement scenario saves in one process and loads and continues in another.
 - **Continue after load**, one per subsystem in AC-04 to AC-06, saved mid-flight: for example a suspended activity holding a claim, a mover part way along a route, a deferred plan activation, a scheduled and a coalesced request. Assert completion and conservation (nothing lost, duplicated or left reserved), not equality with an uninterrupted run.
 - **Negative cases:** dead entity and request references stay dead and distinct; an undeclared label is rejected; destroyed initial objects stay gone; save with an unaccounted store, mid-instant or while faulted is refused; each kind of mismatch and damage is rejected.
