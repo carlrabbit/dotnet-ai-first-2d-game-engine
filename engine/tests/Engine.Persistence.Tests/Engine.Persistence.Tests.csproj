@@ -12,4 +12,8 @@
     <ProjectReference Include="../../src/Engine.Persistence/Engine.Persistence.csproj" />
     <ProjectReference Include="../../src/Engine.Planning/Engine.Planning.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The navigation tests' world and manifest builder, used here for movement that continues after a load. -->
+    <Compile Include="..\Engine.Navigation.Tests\NavWorld.cs" Link="NavWorld.cs" />
+  </ItemGroup>
 </Project>
