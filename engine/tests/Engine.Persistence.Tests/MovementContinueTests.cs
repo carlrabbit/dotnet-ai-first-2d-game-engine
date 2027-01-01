@@ -151,6 +151,25 @@ public class MovementContinueTests
     }
 
     [Test]
+    public async Task A_released_mover_of_a_game_without_activity_groups_loads()
+    {
+        using var folder = new Folder();
+        var manifest = NavWorld.Square();
+        NavGame Compose() => new(manifest);
+        var game = Compose();
+        var actor = game.World.Actor(100, 100);
+        var receipt = game.World.Go(actor, game.World.At(500, 100));
+        game.World.Run(1);
+        await Assert.That(game.Clock.Execute(game.World.Movement.Release, receipt).IsCommitted).IsTrue();
+
+        var loaded = await SaveAndLoad(folder, game, Compose);
+        var mover = loaded.OnlyMover();
+        var again = loaded.World.Go(mover, loaded.World.At(900, 100));
+        loaded.World.Run(30);
+        await Assert.That(loaded.World.Inspect(again).Status).IsEqualTo(MovementStatus.Arrived);
+    }
+
+    [Test]
     public async Task A_paused_walk_resumes_where_it_stopped()
     {
         using var folder = new Folder();
