@@ -1,8 +1,23 @@
+using Engine.Gameplay.Examples;
 namespace Engine.Persistence.Tests;
 
 /// <summary>What a child process of these tests does; nothing in a normal run.</summary>
 public class ChildEntry
 {
+    private static void SaveAVillage(string directory)
+    {
+        var village = RoundTripTests.Village(new DecisionOptions { Claims = true }, out _);
+        village.Run(5.5);
+        using (var session = PersistenceSession.Attach(village, new() { RecoveryDirectory = directory, Build = "child" }))
+        {
+            session.Save(Path.Combine(directory, "village.save"), expectSaved: true);
+            session.End();
+        }
+
+        village.Run(40);
+        File.WriteAllText(Path.Combine(directory, "expected.txt"), WorldDump.Of(village.Clock, RoundTripTests.Recalculated));
+    }
+
     private static (Field Game, PersistenceSession Session) Start(string directory, Action<string> probe)
     {
         var game = new Field().Add(60_000);
@@ -101,6 +116,9 @@ public class ChildEntry
                     session.End();
                 }
 
+                break;
+            case "save-village":
+                SaveAVillage(directory);
                 break;
             case "crash-pending":
                 CrashWithPendingBlocks(directory);

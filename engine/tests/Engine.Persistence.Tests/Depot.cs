@@ -289,6 +289,81 @@ internal sealed class Depot : IPersistentGame
         return this;
     }
 
+    /// <summary>One change of some kind: a value, a sequence, a cell, a relationship, a request or an entity.</summary>
+    public void Churn(int round)
+    {
+        var ids = Clock.Setup(context =>
+        {
+            var found = new List<EntityId>();
+            foreach (var id in context.Read(_tags))
+            {
+                found.Add(id);
+            }
+
+            return found;
+        });
+        var one = ids[round % ids.Count];
+        var other = ids[(round + 1) % ids.Count];
+        if (round % 7 == 5)
+        {
+            Clock.Schedule(_jobs, Clock.Now + SimulationDuration.FromMilliseconds(40 + round), new Chore(one, round % 10));
+            return;
+        }
+
+        Clock.Setup(context =>
+        {
+            switch (round % 7)
+            {
+                case 0:
+                    var created = context.CreateEntity();
+                    context.Write(_tags).Add(created, 100 + round);
+                    break;
+                case 1 when ids.Count > 3:
+                    context.DestroyEntity(one);
+                    break;
+                case 2:
+                    var trail = context.Write(_trail);
+                    if (!trail.Has(one))
+                    {
+                        trail.Attach(one);
+                    }
+
+                    trail.Reserve(one, 10 + round);
+                    trail.Append(one, other);
+                    break;
+                case 3:
+                    var likes = context.Write(_likes);
+                    if (likes.Contains(one, other))
+                    {
+                        likes.Remove(one, other);
+                    }
+                    else
+                    {
+                        likes.Add(one, other, round);
+                    }
+
+                    break;
+                case 4:
+                    context.Write(_ledger).Set(new(round % 8, 2 + (round % 6)), round);
+                    break;
+                default:
+                    var holdings = context.Write(_holdings!);
+                    if (holdings.Has(one))
+                    {
+                        holdings.Remove(one);
+                    }
+                    else
+                    {
+                        holdings.Add(one, new(Id("coal"), Colour("red"), other, Mood.Glad));
+                    }
+
+                    break;
+            }
+
+            return 0;
+        });
+    }
+
     /// <summary>The state by names and tags, which mean the same in every build.</summary>
     public string Describe() => Clock.Setup(context =>
     {

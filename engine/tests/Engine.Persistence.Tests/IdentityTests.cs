@@ -1,3 +1,5 @@
+using Engine.Gameplay.Examples;
+
 namespace Engine.Persistence.Tests;
 
 public class IdentityTests
@@ -33,6 +35,18 @@ public class IdentityTests
         var loaded = Saves.Loaded(Saved(folder, "depot.save"), () => new Depot(Build.Reordered));
 
         await Assert.That(loaded.Describe()).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task A_settlement_saved_in_one_process_continues_in_another()
+    {
+        using var folder = new Folder();
+        ChildProcess.Run("save-village", folder.Root);
+        var expected = await File.ReadAllTextAsync(folder.File("expected.txt"));
+        var loaded = Saves.Loaded(folder.File("village.save"), () => new DecisionWorld(new DecisionOptions { Claims = true }));
+        loaded.Run(40);
+
+        await Assert.That(Dumps.Differences(expected, WorldDump.Of(loaded.Clock, RoundTripTests.Recalculated))).IsEqualTo("");
     }
 
     [Test]

@@ -13,7 +13,7 @@ public class RoundTripTests
         "movement.movers/Maneuver.", "movement.movers/Progress.Basis",
     ];
 
-    private static DecisionWorld Village(DecisionOptions options, out EntityId settlement)
+    internal static DecisionWorld Village(DecisionOptions options, out EntityId settlement)
     {
         var world = new DecisionWorld(options);
         settlement = world.SpawnSettlement();

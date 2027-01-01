@@ -141,6 +141,30 @@ public class StreamingTests
     }
 
     [Test]
+    public async Task Changes_of_every_kind_of_store_between_the_calls_reach_the_point()
+    {
+        using var folder = new Folder();
+        var game = new Depot().Populate();
+        var session = PersistenceSession.Attach(game, folder.Options(buffers: 4));
+        Until(session, s => s.Point is not null);
+
+        // One block a call, and something else changes before each next one.
+        for (var i = 0; i < 40; i++)
+        {
+            game.Churn(i);
+            session.Stream(1);
+        }
+
+        game.Advance(100);
+        Until(session, s => s.Point == game.Clock.Now && !s.Held, budget: 1);
+        session.Dispose();
+        var loaded = Saves.Loaded(SavedFile.FindRecovery(folder.Recovery).Single().Path, () => new Depot());
+
+        await Assert.That(loaded.Describe()).IsEqualTo(game.Describe());
+        await Assert.That(Dumps.Differences(WorldDump.Of(game.Clock), WorldDump.Of(loaded.Clock))).IsEqualTo("");
+    }
+
+    [Test]
     public async Task A_world_that_does_not_change_writes_nothing()
     {
         using var folder = new Folder();
