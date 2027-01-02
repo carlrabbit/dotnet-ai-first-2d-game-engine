@@ -1,0 +1,27 @@
+# Fidelity transitions — planning record
+
+Status: discussion; no implementation authorization. Baseline: `247fb47098c7328d86efaa0c2da0eccd14eb7b93` (M073 accepted and merged). Greenfield only. Planning context, not operative implementation authority.
+
+## Owner-agreed direction — 2027-01-02
+
+- Full fidelity and DES share one semantic clock and authoritative world. DES is event-driven semantic progression, not another world or a universal duplicate of every capability. Statistical fidelity is outside implementation scope; speed and fidelity are independent.
+- Assign fidelity at meaningful subject/responsibility granularity. Independent capabilities may continue using their existing execution mechanism across a transition; capabilities need not support both models. Decision-making is an important consumer of DES-enabled capabilities, not the sole driver: autonomous and reactive processes also progress.
+- Preserve meaningful identity, committed effects, resources, obligations and activity continuation; different execution models may use different algorithms and activity decompositions. Transfer execution ownership atomically at an appropriate boundary, prevent duplicate progression and stale work, and retain valid source authority on failed conversion.
+- DES movement excludes continuous local navigation patching. Presentation interpolation is separate from authoritative spatial projection. Persistence preserves meaningful ownership and continuation.
+- Distinguish scheduled work, low-level mutation observations, and semantic gameplay events. Meaningful occurrences should be expressible regardless of fidelity, with potential consumers including decision-making, knowledge, quests, notifications and history. Investigate typed commit-associated delivery and selective retention, not universal event sourcing or mandatory history of every mutation.
+- Distinguish semantic interaction from interactions requiring particular physical representations. No blanket prohibition of cross-fidelity claims or interactions, and no blanket permission for detailed physical interaction without the relevant representation. Existing voluntary coordination and game-authored rules remain meaningful across modes.
+- Game-authored fidelity policy expresses preferences; capabilities/activities may express execution requirements and request necessary transitions. Investigate reusable coordination, ownership transfer, unmet requirement reporting and recovery; the author should not have to orchestrate every handoff manually. Distinguish desired from required fidelity, including temporary requirements. A blocked gameplay obligation is not automatically a technical deadlock.
+- Use Farm-Punk individual settlers, production, starvation/departure and mixed claims, plus Zombie Survival aggregate horde and detailed interactions as grounding cases.
+
+## Discussion order (open detailed decisions)
+
+A1. Semantic progression and actual scope of DES.
+A2. Gameplay events, consumption and history.
+A3. Mixed-fidelity interactions and dependencies.
+A4. Fidelity policy, requests and execution requirements.
+A5. Execution ownership and transition composition.
+A6. Semantic activity and movement continuation.
+A7. Spatial materialization and aggregate subjects.
+A8. Persistence and accelerated execution.
+
+Consult operative greenfield simulation, temporal execution, capability composition, activity execution, needs, navigation, decision-making, coordination and persistence contracts plus actual affected sources/tests. Historical research is planning evidence. Do not prepare a ready milestone until material decisions and technical uncertainties are resolved or bounded. No separate event sourcing, geographic region ownership or universal capability interface is implied by these decisions.
