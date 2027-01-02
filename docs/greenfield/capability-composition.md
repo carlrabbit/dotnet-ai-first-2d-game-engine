@@ -26,7 +26,7 @@ dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --fil
 
 ## Definition identity
 
-`DefinitionId<T>` is a catalog identity and a one-based slot; lookup is an array access. `default` and ids of any other catalog, including an identical catalog of the same type, are rejected: `TryGet` returns false and the indexer throws. A catalog copies its input, reports every finding of its validator and duplicate or empty names in one `DefinitionException`, and issues no id if there is any. Ids are runtime values only; persistence, not provided here, would store names.
+`DefinitionId<T>` is a catalog identity and a one-based slot; lookup is an array access. `default` and ids of any other catalog, including an identical catalog of the same type, are rejected: `TryGet` returns false and the indexer throws. A catalog copies its input, reports every finding of its validator and duplicate or empty names in one `DefinitionException`, and issues no id if there is any. Ids are runtime values only; [persistence](persistence.md) stores names and translates them on load.
 
 Deep immutability is an authoring obligation of the concrete definition types. It is not checked by reflection.
 

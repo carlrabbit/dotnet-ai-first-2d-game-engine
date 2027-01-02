@@ -17,7 +17,7 @@ The owner-directed game-led pivot supersedes previous forward-roadmap recommenda
 
 | Subject | Status / freshness | Revalidate when | Related authority | Research path |
 |---|---|---|---|---|
-| Greenfield technical architecture discussions | Reconciled technical directions — 2026-12-25 | implementation planning and material decision changes | research only; agreed directions and open engineering choices | `docs/research/technical-architecture-discussions.md` |
+| Greenfield technical architecture discussions | M073 persistence rework acceptance reconciled — 2027-01-02 | implementation planning and material decision changes | research only; agreed directions and open engineering choices | `docs/research/technical-architecture-discussions.md` |
 | Engine implementation transition | Transition assessment with M054 reconciliation — 2026-12-25 | greenfield core milestone planning | research only; no implementation authority | `docs/research/engine-implementation-transition-2026-12-24.md` |
 | Game-led engine pivot | Current owner direction — updated 2026-12-24 | game selection or material core/UI/workbench/renderer/validation decision | planning direction only; existing project thesis unchanged | `docs/research/game-led-engine-pivot-2026-12-10.md` |
 | Zombie survival game concept | Current owner concept and proposals — 2026-12-11 | new mechanics, scope decisions or prototypes | planning only; no implementation contract | `docs/research/zombie-survival-game-concept-2026-12-11.md` |

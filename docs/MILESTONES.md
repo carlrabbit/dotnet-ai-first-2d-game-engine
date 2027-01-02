@@ -41,11 +41,13 @@ This document indexes planned and completed implementation milestones.
 | M070 | [Objectives and decision-making](milestones/MILESTONE-070-objectives-and-decision-making.md) | Complete |
 | M071 | [Priority evaluation and policy analysis](milestones/MILESTONE-071-priority-evaluation-and-policy-analysis.md) | Planned — open scope, not ready |
 | M072 | [Dynamic navigation (superseded by M069)](milestones/MILESTONE-072-dynamic-navigation-destination-regions-and-crowd-movement.md) | Superseded by M069 |
-| M073 | [Save and load — architecture rework](milestones/MILESTONE-073-persistence-save-and-restore.md) | Delivered (rework with C1 corrections; awaiting planner review) |
+| M073 | [Save and load — architecture rework](milestones/MILESTONE-073-persistence-save-and-restore.md) | Done — accepted |
 
 M069: Combined actor coordination and navigation. F1 accepted at db245dd; SP1–SP3 research complete on isolated branches. F2–F6 production delivery and C2 corrections provide native destination/action regions, structural routing, selectable locomotion, independent collision and avoidance, qualified movement outcomes, optional typed claims, revision-scoped commitments and detached projections through existing state authority. Residual R03 bounds local guidance preparation independently of global route length. M069 accepted; see parent milestone and ledger for evidence. Settlement is a validation fixture, M071 separate, M072 superseded. No mandatory predictive congestion intelligence or DES fidelity transitions.
 
 M072 is superseded by M069. Its full navigation scope is retained in M069, with independent technical contracts and joint settlement validation. Collision-disabled M070 evidence does not qualify autonomous crowd movement.
+
+M073: Persistence rework and C1 accepted at `5eed4a78`. Per-key dirty capture, single-flight SQLite recovery, exact selected-point named saves, fresh-world streamed restoration and semantic compatibility. See [operative persistence contract](greenfield/persistence.md) and [ledger](../.execution/M073.md). Reported Windows persistence suite 137/137 on three C1 runs; earlier rework suite evidence retained for unaffected components. Original block architecture rejected; release-only qualifications remain deferred.
 
 ## Current milestone documents
 

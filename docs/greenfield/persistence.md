@@ -5,10 +5,10 @@ Operative contract for saving and loading in `engine/`, delivered by [M073](../m
 ## What is guaranteed
 
 - **A point is one settled instant, copied at once.** A load never shows a mixture of two instants.
-- **State is identical after a load** and all running work finishes. The future need not be exactly the same: routes, search workspaces, caches and statistics start empty, and a round-robin may begin with another actor.
-- **Ordinary play never waits for the disk.** Persistence costs the host one memory copy of what changed. A stalled or broken disk only grows the lag.
+- **Declared authoritative state is identical after a load**, modulo identity translation and documented resets; running work can resume. The future need not be exactly the same: routes, search workspaces, caches and statistics start empty, and a round-robin may begin with another actor.
+- **Ordinary play never waits for the disk.** Ordinary capture copies changed records in memory at a settled boundary; an initial baseline copies all records. A stalled or broken disk does not prevent normal advancement and may increase recovery lag or leave recovery unavailable.
 - **A named save is replaced only by a checked copy.** A failure or a kill at any step leaves the previous save or the complete new one.
-- **A crash loses at most the lag:** the simulated time since the last committed point, which `PersistenceStatus` reports. Before the first point nothing is recoverable.
+- **A process crash recovers the last committed point:** the host reports lag relative to its last acknowledged point; an unacknowledged committed point may be newer. Before the first point nothing is recoverable.
 
 Not provided: migrations between builds, saves of the earlier unaccepted format or of the old engine, world streaming, save menus or slots, compression, encryption. Only Windows x64 is qualified. Power loss is not tested; the flush before the swap and the kept previous save are the protection.
 
@@ -191,11 +191,11 @@ A record is a field by field encoding without padding. A component row begins wi
 ## Memory and cost
 
 - A capture buffer holds 16 segments (1 MiB) from `Attach` on. It grows by segments to whatever one capture needs, without copying or a fixed limit; one long sequence is one record. It keeps the largest size of the last 8 captures and returns to 1 MiB after 30 s without a capture.
-- At established capacity, writes, capture, encoding and the writer thread allocate no managed memory, with a session as without. Exceptions: new names, growth, errors, the first point, explicit saves and loads. `MemoryTests` measures this in a process of its own: 100 warming and 200 kept samples of 10 operations each, for writes without and with a session and for write, capture and commit. On 2027-01-02 the measuring thread and the writer thread (1,999 captures) allocated 0 bytes in every run. The process as a whole had 0 to 5 samples of 200 with other allocations, of at most 2 KB each, also without a session; an idle control as long as the captures had 3 to 4 such samples of at most 768 bytes. These come from the runtime and the test host and are not attributed further. The measurement cannot exclude an allocation on another thread that recurs less than about once in a hundred operations.
+- At established capacity, writes, capture, encoding and the writer thread allocate no managed memory, with a session as without. Exceptions: new names, growth, errors, the first point, explicit saves and loads. `MemoryTests` measures this in a process of its own: 100 warming and 200 kept samples of 10 operations each, for writes without and with a session and for write, capture and commit. On 2027-01-02 the measuring thread and the writer thread (1,999 captures) allocated 0 bytes in every run. The process as a whole had 0 to 5 samples of 200 with other allocations, of at most 2 KB each, also without a session; an idle control as long as the captures had 3 to 4 such samples of at most 768 bytes. These are also observed in controls and are not attributed further. The measurement cannot exclude an allocation on another thread that recurs less than about once in a hundred operations.
 - SQLite uses native memory beside this (a page cache of about 2 MB per connection; more while copying a save).
 - A load builds the whole state in one atomic setup and drops its undo record afterwards. While it runs it takes several times the memory it leaves behind.
 
-Measured on 2027-01-02 on a shared Windows x64 machine (.NET 10.0.15, 8 logical processors), component of 32 bytes, medians of 40 warmed captures. **Times are diagnostic, not limits.**
+Measured before C1 on 2027-01-02 on a shared Windows x64 machine (.NET 10.0.15, 8 logical processors), component of 32 bytes, medians of 40 warmed captures. **Times are diagnostic, not limits.**
 
 | World and changed records | Host copy | Until committed | Bytes the process wrote per point |
 |---|---|---|---|
@@ -218,7 +218,7 @@ Measured on 2027-01-02 on a shared Windows x64 machine (.NET 10.0.15, 8 logical 
 
 **Traversal.** A capture walks the flags in key order, skipping clean keys 32 at a time. Compared with walking the dense slots of a component (which cannot see removals): for 200 changed of 1M it is 0.06 against 1.8 ms; for all changed with rows still in key order the two are equal (12 against 11 ms); for a fragmented store with everything changed key order is slower, 67 against 14 ms at 1M and 2.1 against 1.1 ms at 100k, because it reads the values out of order. Key order is used alone: the ordinary case is a small changed share, and it handles removals and every store kind the same way. A host that changes most of a fragmented store of about a million rows in every interval would feel this.
 
-The measurement command below reproduces these.
+The measurement command below runs these workloads. The timing matrix, including load, was not rerun after C1 added value checks.
 
 ## Commands
 

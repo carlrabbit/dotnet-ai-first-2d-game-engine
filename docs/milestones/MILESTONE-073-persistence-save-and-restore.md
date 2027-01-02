@@ -1,9 +1,9 @@
 # Milestone — Save and load (architecture rework)
 
 **ID:** M073
-**State:** ready
+**State:** Done — accepted for merge.
 **Type:** feature (rework of unaccepted implementation)
-**Owner decisions:** 2027-01-01–02, P1–P8; readiness review R01–R08 accepted 2027-01-02. This replaces the original ready plan and supersedes its block/convergence architecture. PR #51 implementation at 4d49d0344ebf3211abc8c036564eb4bd12966e63 is a starting point, not accepted delivery; no compatibility or reuse requirement for its experimental save format. Historical ledger/results are available at that revision. This plan takes precedence over conflicting descriptions of that implementation in greenfield contracts until their delivery sync.
+**Owner decisions:** 2027-01-01–02, P1–P8; readiness review R01–R08 accepted 2027-01-02. This replaces the original ready plan and supersedes its block/convergence architecture. PR #51 implementation at 4d49d0344ebf3211abc8c036564eb4bd12966e63 is a starting point, not accepted delivery; no compatibility or reuse requirement for its experimental save format. Historical ledger/results are available at that revision. The delivered [greenfield persistence contract](../greenfield/persistence.md) is now the operative authority; the plan and its corrections below preserve the delivery history.
 
 ## Implementation responsibility
 
@@ -332,6 +332,8 @@ Reconcile reopened ledger obligations against C1 with actual evidence; no new ID
 
 ## Completion note
 
+### Historical rework delivery (before C1)
+
 Rework delivered 2027-01-02 on PR #51, from planning baseline `1f25987d`, and returned for planner review. Nothing is merged. The implementation at `4d49d034` and its results are not used as evidence; its persistence code was replaced.
 
 **Checks, Windows x64, .NET SDK 10.0.404, from `engine/`.**
@@ -378,3 +380,10 @@ From the authorized baseline `9580c166`, returned for planner review. Nothing is
 - Other suites and the measurement run were not repeated: no source they cover changed. Load times in the contract were measured before the added value checks.
 
 **Limitations that change.** The two statements above that the unreadable commit outcome and two running publishers are not exercised no longer apply; the injection is at the read and reopen seam, not a real storage failure. A file that someone renames by hand to the exact recovery name of its session is taken for a recovery file. `SUBST` aliases, link changes during a save, Linux, NativeAOT and power loss remain unqualified.
+
+
+### Final planner acceptance — 2027-01-02
+
+C1 delivery at `5eed4a7845980e2e9e08ef6272303be5669f093e` accepted after source, ledger and evidence review. F01–F04 are resolved: recovery-only replacement, bounded/stoppable unresolved-commit handling, restore invariant validation, and fixed-sample allocation plus independent-process publication evidence. All 64 effective obligations are done; 13 superseded obligations remain historical. The original implementation at `4d49d034` is not accepted. The owner authorized documentation synchronization and merge of PR #51; the implementation-only handoff instruction not to merge applied to the executor, not this closeout.
+
+The executor reported a clean Windows x64 Release build, 137/137 persistence tests on each of three C1 runs, and the previous 1,230/1,230 across eight suites at rework delivery (not a new full-suite result at C1). The seven unaffected suites and the timing run were not repeated. The planner reviewed the evidence and sources, not an independent Windows execution. The C1 qualifications above remain, including limited filesystem alias scope, fault injection rather than physical storage outage, pre-C1 load timing, rare unclassified process allocations, and unqualified Linux/NativeAOT/power-loss behavior. No further implementation correction or research is required for M073. This is milestone acceptance, not release qualification.
