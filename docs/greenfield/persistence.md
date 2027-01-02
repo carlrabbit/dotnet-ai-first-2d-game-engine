@@ -106,7 +106,7 @@ While a session is attached every saved store and the entity table keep one byte
 
 A capture happens when the writer is free, `CaptureInterval` has passed since the last commit (the first point and an explicit save do not wait), the instant is settled and something differs: a flag, the clock, a periodic schedule or a new name. Under one boundary it copies every flagged record and the metadata into 64 KiB segments, then clears the flags, then lets the writer see it. There is no partial capture. A state that has not changed is not written.
 
-The writer owns the capture and never reads the world. It encodes each record and writes all of them with the metadata in **one transaction**. Until it reports, no second capture is made; changes keep accumulating in the flags. A failed write hands the captured keys back to the flags, beside what changed meanwhile, and waits 1 s, doubling to 30 s. A failed capture keeps its flags (`capture.failed`). When `COMMIT` itself fails, the file is asked which point it holds before anything else is written (`file.unresolved` while it cannot be read).
+The writer owns the capture and never reads the world. It encodes each record and writes all of them with the metadata in **one transaction**. Until it reports, no second capture is made; changes keep accumulating in the flags. A failed write hands the captured keys back to the flags, beside what changed meanwhile, and waits 1 s, doubling to 30 s. A failed capture keeps its flags (`capture.failed`). When `COMMIT` itself fails, the file is asked which point it holds before anything else is written. One attempt reads it, reopening the file once if the read fails. While the point cannot be read, `Issue` is `file.unresolved`, the writer is `Retrying` and attempts are 1 s apart, doubling to 30 s. The capture and its keys stay with the writer: nothing is written or captured, and the game goes on. Once the file can be read, the prior point means the keys go back to the flags and the selected point means the capture is acknowledged. A save that is waiting keeps its pause. `End` and `Dispose` do not wait for the next attempt, fail an unfinished save and keep or delete the recovery file as always; the file then holds one of the two points.
 
 ### Saving
 
@@ -119,7 +119,7 @@ The writer owns the capture and never reads the world. It encodes each record an
 
 ### Recovery and file ownership
 
-The working file is `{guid}.recovery` with SQLite's `-wal` file beside it, and `{guid}.recovery.lease`, which the session holds open without sharing for its whole life. `FindRecovery` leaves out files that are held, lists the others newest first and deletes nothing; a file it cannot read is listed with its `Problem`, and one without a committed point only with `includeIncomplete`. `Delete` refuses a held file (`file.locked`) and one that holds another session or point than was inspected (`file.changed`). To accept a recovery, load it and attach with `replaces`: the new session holds the old file and deletes it when its own first point is committed. Until then, whatever fails, it stays.
+The working file is `{guid}.recovery` with SQLite's `-wal` file beside it, and `{guid}.recovery.lease`, which the session holds open without sharing for its whole life. `FindRecovery` leaves out files that are held, lists the others newest first and deletes nothing; a file it cannot read is listed with its `Problem`, and one without a committed point only with `includeIncomplete`. `Delete` refuses a held file (`file.locked`) and one that holds another session or point than was inspected (`file.changed`). To accept a recovery, load it and attach with `replaces`: the new session holds the old file and deletes it when its own first point is committed. Until then, whatever fails, it stays. Only a recovery file is replaced: it must be named `{session}.recovery` after the session it holds, in any directory, reached by a path without links. A named save, a copy under another name, a file with a second hard link or one without a readable point is refused with `file.replace` before anything is held or changed. A save cannot be published under a name containing `.recovery`; a file that someone renames to the exact recovery name by hand is taken for a recovery file.
 
 A destination is refused with `file.path` when it could name a file twice or reach a working file: network, UNC and extended paths, alternate data streams, device names, trailing dots or spaces, short (`~1`) names, names containing `.recovery` or ending in `.lock`, `-wal`, `-shm` or `-journal`, anything inside the recovery directory, a directory, a reparse point on the file or above it, and an existing file with more than one hard link. While publishing, `{destination}.lock` is held, so that two sessions or processes do not write one destination together (`file.locked`). This guards against mistakes on local Windows drives, not against another program that changes links while a save runs.
 
@@ -135,12 +135,18 @@ A destination is refused with `file.path` when it could name a file twice or rea
 | `capture.failed`, `file.write`, `file.unresolved` | `Issue`, ticket, `Attach` | Copying or writing failed |
 | `save.busy`, `save.faulted`, `save.cancelled`, `save.check`, `save.swap` | Ticket | See above |
 | `file.path`, `file.locked`, `file.changed`, `file.incomplete` | Ticket, `Attach`, `Delete`, `Problem` | See above |
+| `file.replace` | `Attach` | The file given as `replaces` is not a recovery file |
 | `file.missing`, `file.format`, `file.damaged` | `Load`, `Problem` | The file itself |
 | `world.populated` | `Load` | `compose` created entities |
 | `content.store`, `content.layout`, `content.name`, `content.fact`, `content.graph`, `content.map` | `Load` | A row of the table below |
-| `state.invalid` | `Load` | An invariant or a declared check failed |
+| `state.invalid` | `Load` | An invariant, a value check or a declared check failed |
 
 `Load` checks every checksum, length, count, key and identity before using it, returns the issues it can establish together, and throws only what `compose`, `Declare` or `AfterLoad` throws. Damage that makes further reading unsafe ends the report early. A failed load changes neither the running world nor any file. It reads the file in one transaction, record by record, without holding an encoded copy of the world.
+
+A checksum shows that a record is as written, not that a running world could hold it, so a load also refuses:
+
+- a request due at or before the saved instant (`state.invalid`), as a point is a settled instant, and two pending requests of one queue with one insertion number (`file.damaged`);
+- an enum value its type does not define (`state.invalid`). Zero is always accepted, a `[Flags]` type takes any combination of its members, a type without members is a plain number, and a field declared as naming a list entry is checked by that list. A game that keeps other values in an enum marks it `[Flags]` or stores a number.
 
 ## Compatibility
 
@@ -185,7 +191,7 @@ A record is a field by field encoding without padding. A component row begins wi
 ## Memory and cost
 
 - A capture buffer holds 16 segments (1 MiB) from `Attach` on. It grows by segments to whatever one capture needs, without copying or a fixed limit; one long sequence is one record. It keeps the largest size of the last 8 captures and returns to 1 MiB after 30 s without a capture.
-- At established capacity, writes, capture, encoding and the writer thread allocate no managed memory, with a session as without. Exceptions: new names, growth, errors, the first point, explicit saves and loads.
+- At established capacity, writes, capture, encoding and the writer thread allocate no managed memory, with a session as without. Exceptions: new names, growth, errors, the first point, explicit saves and loads. `MemoryTests` measures this in a process of its own: 100 warming and 200 kept samples of 10 operations each, for writes without and with a session and for write, capture and commit. On 2027-01-02 the measuring thread and the writer thread (1,999 captures) allocated 0 bytes in every run. The process as a whole had 0 to 5 samples of 200 with other allocations, of at most 2 KB each, also without a session; an idle control as long as the captures had 3 to 4 such samples of at most 768 bytes. These come from the runtime and the test host and are not attributed further. The measurement cannot exclude an allocation on another thread that recurs less than about once in a hundred operations.
 - SQLite uses native memory beside this (a page cache of about 2 MB per connection; more while copying a save).
 - A load builds the whole state in one atomic setup and drops its undo record afterwards. While it runs it takes several times the memory it leaves behind.
 
@@ -230,4 +236,4 @@ dotnet test --project tests/Engine.Persistence.Tests -c Release
 dotnet run -c Release --project benchmarks/Engine.Benchmarks -- persistence
 ```
 
-The crash tests start copies of the test program and kill them. `Microsoft.Data.Sqlite` 10.0.16 is pinned in `Directory.Packages.props`.
+The crash, publisher and allocation tests start copies of the test program. `Microsoft.Data.Sqlite` 10.0.16 is pinned in `Directory.Packages.props`.

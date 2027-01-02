@@ -66,6 +66,50 @@ internal static class Destination
         "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
 
+    /// <summary>
+    /// The full path of a recovery file that a new session may delete, or why it may not. It has to be a file of
+    /// the recovery namespace, which holds <c>{session}.recovery</c> and never a named save, reached by a path that
+    /// names it once. Nothing is created or changed.
+    /// </summary>
+    public static (string Path, string? Refusal) CheckReplaced(SavedFile replaces)
+    {
+        var path = replaces.Path;
+        if (replaces.Problem is not null || replaces.Session is not { } session || replaces.Point <= 0)
+        {
+            return (path, "it holds no readable committed point");
+        }
+
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
+        {
+            return (path, "network, device and extended paths are not supported");
+        }
+
+        try
+        {
+            var full = System.IO.Path.GetFullPath(path);
+            var name = System.IO.Path.GetFileName(full);
+            if (!name.Equals(session + ".recovery", StringComparison.OrdinalIgnoreCase))
+            {
+                return (full, "it is not the recovery file of a session but a named save or a copy");
+            }
+
+            if (OperatingSystem.IsWindows() && CheckWindows(full, name, path) is { } why)
+            {
+                return (full, why);
+            }
+
+            var file = new FileInfo(full);
+            return file.Exists && (file.Attributes & FileAttributes.ReparsePoint) != 0
+                ? (full, "it is a link or another reparse point")
+                : (full, null);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or IOException
+            or UnauthorizedAccessException)
+        {
+            return (path, exception.Message);
+        }
+    }
+
     /// <summary>The full path, or why it is refused. Nothing is created or changed.</summary>
     public static (string Path, PersistenceIssue? Issue) Check(string path, string recoveryDirectory)
     {

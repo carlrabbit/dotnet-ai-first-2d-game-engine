@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Engine.Simulation;
 using Microsoft.Data.Sqlite;
 
@@ -23,6 +24,7 @@ internal sealed class Writer
     }
 
     private static readonly TimeSpan SwapPatience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
     private const int ScratchKept = 1 << 20;
 
     private readonly WorkingFile _file;
@@ -110,7 +112,7 @@ internal sealed class Writer
             Monitor.PulseAll(Gate);
         }
 
-        if ((_thread.ThreadState & ThreadState.Unstarted) == 0)
+        if ((_thread.ThreadState & System.Threading.ThreadState.Unstarted) == 0)
         {
             _thread.Join();
         }
@@ -212,6 +214,7 @@ internal sealed class Writer
             _file.PutPoint(batch.Point, batch.Now, batch.Periodic.AsSpan(0, batch.PeriodicLength));
             _options.Probe?.Invoke("commit");
             committing = true;
+            _options.Probe?.Invoke("committing");
             _file.Commit();
             _options.Probe?.Invoke("committed");
             _committed = batch.Point;
@@ -235,50 +238,43 @@ internal sealed class Writer
         }
     }
 
-    // COMMIT was called and something failed: the database says which point it holds.
+    // COMMIT was called and something failed: the database says which point it holds. Each cycle makes one
+    // attempt; while none succeeds the capture stays outstanding and nothing is written.
     private PersistenceIssue? Resolve(long point, Exception cause)
     {
         var delay = _options.FirstRetry;
+        var broken = false;
         while (true)
         {
-            try
+            var found = ReadOutcome(ref broken, ref cause);
+            if (found == point)
             {
-                _file.Rollback();
-                var found = _file.Point();
-                if (found == point)
-                {
-                    _committed = point;
-                    ClearUnresolved();
-                    return null;
-                }
-
-                if (found == _committed)
-                {
-                    ClearUnresolved();
-                    return new("file.write", cause.Message);
-                }
+                _committed = point;
+                ClearUnresolved();
+                return null;
             }
-            catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException
-                or InvalidOperationException)
+
+            if (found == _committed)
             {
-                try
-                {
-                    _file.Reopen();
-                    continue;
-                }
-                catch (Exception again) when (again is SqliteException or IOException or UnauthorizedAccessException)
-                {
-                    cause = again;
-                }
+                ClearUnresolved();
+                return new("file.write", cause.Message);
+            }
+
+            if (found is { } other)
+            {
+                cause = new IOException($"The file holds point {other}, which is neither the last nor the next.");
             }
 
             lock (Gate)
             {
                 Unresolved = new("file.unresolved", $"Whether point {point} was committed cannot be read: {cause.Message}");
                 Monitor.PulseAll(Gate);
-                if (!_stopping)
+
+                // Only Stop ends the wait early.
+                var started = Stopwatch.GetTimestamp();
+                for (var left = delay; !_stopping && left > TimeSpan.Zero; left = delay - Stopwatch.GetElapsedTime(started))
                 {
-                    Monitor.Wait(Gate, delay);
+                    Monitor.Wait(Gate, left);
                 }
 
                 if (_stopping)
@@ -287,8 +283,52 @@ internal sealed class Writer
                 }
             }
 
-            delay = delay * 2 < TimeSpan.FromSeconds(30) ? delay * 2 : TimeSpan.FromSeconds(30);
+            delay = delay * 2 < LongestRetry ? delay * 2 : LongestRetry;
         }
+    }
+
+    // One bounded attempt: read on the connection there is; if that fails, open the file again once and read. A
+    // connection that failed before is not tried again. Null while the point cannot be read.
+    private long? ReadOutcome(ref bool broken, ref Exception cause)
+    {
+        if (!broken)
+        {
+            try
+            {
+                return ReadPoint();
+            }
+            catch (Exception exception)
+            {
+                // Nothing may escape a background thread.
+                (broken, cause) = (true, exception);
+            }
+        }
+
+        if (Stopping)
+        {
+            return null;
+        }
+
+        try
+        {
+            _options.Probe?.Invoke("resolve-reopen");
+            _file.Reopen();
+            var found = ReadPoint();
+            broken = false;
+            return found;
+        }
+        catch (Exception exception)
+        {
+            cause = exception;
+            return null;
+        }
+    }
+
+    private long ReadPoint()
+    {
+        _options.Probe?.Invoke("resolve-read");
+        _file.Rollback();
+        return _file.Point();
     }
 
     private void ClearUnresolved()
@@ -419,7 +459,7 @@ internal sealed class Writer
             Verify(copy, point);
 
             code = "save.swap";
-            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var started = Stopwatch.GetTimestamp();
             while (true)
             {
                 if (Stopping)
@@ -444,7 +484,7 @@ internal sealed class Writer
                     _options.Probe?.Invoke("swapped");
                     return;
                 }
-                catch (IOException) when (copy is not null && System.Diagnostics.Stopwatch.GetElapsedTime(started) < SwapPatience)
+                catch (IOException) when (copy is not null && Stopwatch.GetElapsedTime(started) < SwapPatience)
                 {
                     Thread.Sleep(50);
                 }

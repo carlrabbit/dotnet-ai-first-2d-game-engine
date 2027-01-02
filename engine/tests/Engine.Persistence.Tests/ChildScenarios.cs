@@ -94,6 +94,68 @@ public class ChildEntry
         session.Finish(session.Save(Path.Combine(directory, "game.save")), TimeSpan.FromSeconds(80));
     }
 
+    private static void Signal(string directory, string name) => File.WriteAllText(Path.Combine(directory, name), name);
+
+    private static void Await(string directory, string name)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while (!File.Exists(Path.Combine(directory, name)))
+        {
+            if (started.Elapsed > TimeSpan.FromSeconds(60))
+            {
+                throw new InvalidOperationException($"'{name}' was not signalled.");
+            }
+
+            Thread.Sleep(5);
+        }
+    }
+
+    /// <summary>
+    /// One of two publishers of "shared.save", each with its own session and the same recovery directory. The first
+    /// stops while it owns the destination, with its temporary copy made.
+    /// </summary>
+    private static void Publish(string directory, string name, bool holds)
+    {
+        var game = new Field().Add(holds ? 300 : 500);
+        using var session = PersistenceSession.Attach(game, new()
+        {
+            RecoveryDirectory = Path.Combine(directory, "recovery"),
+            Build = "child",
+            CaptureInterval = TimeSpan.Zero,
+            Probe = step =>
+            {
+                if (holds && step == "verify" && !File.Exists(Path.Combine(directory, "held")))
+                {
+                    Signal(directory, "held");
+                    Await(directory, "release");
+                }
+            },
+        });
+        var shared = Path.Combine(directory, "shared.save");
+
+        string Publish()
+        {
+            var ticket = session.Save(shared);
+            return session.Finish(ticket, TimeSpan.FromSeconds(80))
+                ? $"{ticket.State} {ticket.Error?.Code}"
+                : "unfinished";
+        }
+
+        File.WriteAllText(Path.Combine(directory, name + ".expected"), WorldDump.Of(game.Clock));
+        var first = Publish();
+        File.WriteAllText(Path.Combine(directory, name + ".first"), first);
+        if (!holds)
+        {
+            // Refused while the other one publishes; the same session publishes afterwards.
+            Await(directory, "again");
+            game.Change(0, -1);
+            File.WriteAllText(Path.Combine(directory, name + ".expected"), WorldDump.Of(game.Clock));
+            File.WriteAllText(Path.Combine(directory, name + ".second"), Publish());
+        }
+
+        session.End();
+    }
+
     [Test]
     public void Run_the_scenario_of_the_environment()
     {
@@ -114,6 +176,15 @@ public class ChildEntry
                     session.End();
                 }
 
+                break;
+            case "allocations":
+                MemoryTests.Measure(directory);
+                break;
+            case "publish-held":
+                Publish(directory, "held-one", holds: true);
+                break;
+            case "publish-other":
+                Publish(directory, "other-one", holds: false);
                 break;
             case "save-village":
                 SaveAVillage(directory);

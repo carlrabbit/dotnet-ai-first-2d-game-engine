@@ -359,3 +359,22 @@ Rework delivered 2027-01-02 on PR #51, from planning baseline `1f25987d`, and re
 - Linux, NativeAOT and power loss are not qualified.
 
 **Planner disposition 2027-01-02 (C1):** review of `c84c5d878532a27751a0a2f6271eea87d549397f` found F01–F04 above. Previous completion claims are not acceptance; affected obligations reopened for targeted correction. No corrective production work or tests by planner.
+
+### C1 correction delivered 2027-01-02
+
+From the authorized baseline `9580c166`, returned for planner review. Nothing is merged. Changes are confined to `Engine.Persistence`, its tests and documentation; the architecture, file format and traversal are unchanged.
+
+- **F01.** `replaces` must be named `{session}.recovery` after the session it holds, without links, and hold a readable point; session and point are checked again under its lease. Anything else is refused with `file.replace` before a file is held or the world changes.
+- **F02.** One read, with at most one reopen, per retry; then `file.unresolved`, a wait doubling from 1 s to 30 s that stopping ends, and the next attempt.
+- **F03.** A load refuses requests due at or before the saved instant, repeated insertion numbers within a queue, and enum values the type does not define (rules in the [contract](../greenfield/persistence.md#status-and-codes)).
+- **F04.** Minimum-of-rounds allocation check replaced by fixed samples in an isolated process; two-process publisher test added.
+
+**Checks, Windows x64, .NET SDK 10.0.404, from `engine/`.**
+
+- `dotnet build -c Release Engine.slnx`: 0 warnings, 0 errors.
+- `dotnet test --project tests/Engine.Persistence.Tests -c Release`: 137/137, three consecutive runs.
+- The new tests against the `9580c166` sources (with probe points added for F02): F01 4 of 5 fail (the fifth is the legitimate replacement), F03 8 of 9 fail (the ninth holds legal values), F02 the backoff case fails and the run does not finish.
+- Allocation: measuring and writer threads 0 bytes; the process had 0 to 5 nonzero samples of 200 (at most 2 KB each), also without a session, and the idle control 3 to 4 (at most 768 bytes). These are not attributed further; an allocation on another thread recurring less than about once in a hundred operations would not be distinguished.
+- Other suites and the measurement run were not repeated: no source they cover changed. Load times in the contract were measured before the added value checks.
+
+**Limitations that change.** The two statements above that the unreadable commit outcome and two running publishers are not exercised no longer apply; the injection is at the read and reopen seam, not a real storage failure. A file that someone renames by hand to the exact recovery name of its session is taken for a recovery file. `SUBST` aliases, link changes during a save, Linux, NativeAOT and power loss remain unqualified.

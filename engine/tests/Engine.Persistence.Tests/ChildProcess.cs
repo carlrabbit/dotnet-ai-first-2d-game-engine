@@ -31,10 +31,10 @@ internal static class ChildProcess
     }
 
     /// <summary>Runs a scenario to its end.</summary>
-    public static void Run(string scenario, string directory)
+    public static void Run(string scenario, string directory, int seconds = 60)
     {
         using var process = Start(scenario, directory);
-        if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
+        if (!process.WaitForExit(TimeSpan.FromSeconds(seconds)))
         {
             process.Kill();
             throw new InvalidOperationException($"'{scenario}' did not end.");

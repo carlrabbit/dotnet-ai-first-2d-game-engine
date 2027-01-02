@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -193,6 +194,28 @@ internal sealed class Loader
         {
             world.Resume(silenced);
         }
+
+        if (_issues.Count == 0)
+        {
+            CheckSettled();
+        }
+    }
+
+    // A point is a settled instant: the coordinator, which decides what is due, finds nothing at or before it.
+    private void CheckSettled()
+    {
+        foreach (var part in _matches.Values)
+        {
+            if (part.Store is IRequestQueue queue && queue.TryPeek(out var due) && due <= _content.Now.Ticks)
+            {
+                Report("state.invalid", $"'{part.Name}' has a request that is due at or before the saved instant.", part.Name);
+            }
+        }
+
+        if (_issues.Count == 0 && !_composition.Clock.IsSettled)
+        {
+            Report("state.invalid", "Work is due at or before the saved instant.");
+        }
     }
 
     private sealed class Refused : Exception;
@@ -310,6 +333,8 @@ internal sealed class Loader
     {
         foreach (var queue in _content.Stores.Values.Where(s => s.Kind == StoreKind.Request))
         {
+            // The insertion number orders requests that are due together, so no two pending ones share it.
+            var inserted = new HashSet<long>();
             using var records = _content.Records(queue);
             for (var slot = 0; records.Step(); slot++)
             {
@@ -319,6 +344,12 @@ internal sealed class Loader
                     (row[4] == 0 ? row.Length != 5 : row.Length < 13 || BinaryPrimitives.ReadInt64LittleEndian(row[5..]) is < 0 or long.MaxValue))
                 {
                     Damaged($"'{queue.Name}' has a gap or a malformed request slot.", queue.Name);
+                    return false;
+                }
+
+                if (row[4] == 1 && !inserted.Add(BinaryPrimitives.ReadInt64LittleEndian(row[5..])))
+                {
+                    Damaged($"'{queue.Name}' has two requests with one insertion number.", queue.Name);
                     return false;
                 }
             }
@@ -806,6 +837,7 @@ internal sealed class Loader
         private readonly List<(int Offset, ValueTranslator Translator)> _translators = [];
         private readonly ValueReset? _reset;
         private readonly LoadNames _names;
+        private readonly List<EnumField> _enums = [];
 
         public Translation(Loader loader, Part part)
         {
@@ -844,6 +876,19 @@ internal sealed class Loader
                     var at = _starts[value] + reference.Offset;
                     _references.Remove(at);
                     Add(value, at, reference);
+                }
+            }
+
+            // A field that names an entry of a list is checked by that list; every other enum field by its type.
+            for (var i = 0; i < parts.Length; i++)
+            {
+                foreach (var field in parts[i].Fields)
+                {
+                    var at = _starts[i] + field.Offset;
+                    if (field.ValueType.IsEnum && !_references.ContainsKey(at) && EnumField.Of(parts[i].Prefix + field.Name, field.ValueType, at) is { } checkedField)
+                    {
+                        _enums.Add(checkedField);
+                    }
                 }
             }
 
@@ -896,10 +941,50 @@ internal sealed class Loader
                     }
                 }
 
+                foreach (var field in _enums)
+                {
+                    if (!field.Accepts(value))
+                    {
+                        _loader.Report(
+                            "state.invalid",
+                            $"'{_part.Name}' holds a value of '{field.Name}' that {field.Type.Name} does not define.",
+                            _part.Name,
+                            field.Name);
+                    }
+                }
+
                 _reset?.Apply(value);
             }
 
             return raw;
+        }
+
+        // What an enum type itself says about legal values. Zero, the default of a record, always is one. A flags
+        // type accepts any combination of its members; a type without members is a number and is not checked.
+        private sealed record EnumField(string Name, Type Type, int Offset, int Size, ulong[] Members, ulong? Flags)
+        {
+            public static EnumField? Of(string name, Type type, int offset)
+            {
+                var size = Marshal.SizeOf(Enum.GetUnderlyingType(type));
+                var mask = size == 8 ? ulong.MaxValue : (1UL << (size * 8)) - 1;
+                var members = Enum.GetValuesAsUnderlyingType(type).Cast<object>()
+                    .Select(v => v is ulong u ? u : unchecked((ulong)Convert.ToInt64(v, CultureInfo.InvariantCulture)) & mask)
+                    .Distinct()
+                    .ToArray();
+                ulong? flags = type.IsDefined(typeof(FlagsAttribute), false) ? members.Aggregate(0UL, (all, v) => all | v) : null;
+                return members.Length == 0 ? null : new(name, type, offset, size, members, flags);
+            }
+
+            public bool Accepts(ReadOnlySpan<byte> value)
+            {
+                var number = 0UL;
+                for (var i = Size - 1; i >= 0; i--)
+                {
+                    number = (number << 8) | value[Offset + i];
+                }
+
+                return number == 0 || (Flags is { } all ? (number & ~all) == 0 : Array.IndexOf(Members, number) >= 0);
+            }
         }
 
         private static int Read(ReadOnlySpan<byte> field, Type type) => Type.GetTypeCode(type) switch

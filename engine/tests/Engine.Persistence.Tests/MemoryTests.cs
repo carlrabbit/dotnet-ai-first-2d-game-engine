@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using Engine.Simulation;
 
 namespace Engine.Persistence.Tests;
@@ -145,59 +148,132 @@ public class MemoryTests
         }
     }
 
-    private static long Least(Action measured)
+    // Each workload is warmed, then every one of a fixed number of samples is kept.
+    private const int Warming = 100;
+    private const int Samples = 200;
+    private const int Rounds = 10;
+
+    /// <summary>
+    /// Bytes allocated per sample by the whole process, by the measuring thread and, between the starts of two
+    /// captures, by the writer thread. Runs in a process of its own, where no other test allocates.
+    /// </summary>
+    internal static void Measure(string directory)
     {
-        var least = long.MaxValue;
-        // Workers of a parallel run are new threads now and then; the smallest of several rounds leaves that out.
-        for (var attempt = 0; attempt < 20 && least > 0; attempt++)
+        var report = new StringBuilder();
+        var game = new Churn();
+        var round = 0L;
+        var writerBytes = new long[(Warming + Samples) * Rounds * 2];
+        var captures = 0;
+        void Write() => game.Write(++round);
+        Sample("detached", Write);
+
+        var options = new PersistenceOptions
         {
-            var before = GC.GetTotalAllocatedBytes(precise: true);
-            measured();
-            least = Math.Min(least, GC.GetTotalAllocatedBytes(precise: true) - before);
+            RecoveryDirectory = Path.Combine(directory, "recovery"),
+            Build = "child",
+            CaptureInterval = TimeSpan.Zero,
+            Probe = step =>
+            {
+                if (step == "write" && captures < writerBytes.Length)
+                {
+                    writerBytes[captures++] = GC.GetAllocatedBytesForCurrentThread();
+                }
+            },
+        };
+        using var session = PersistenceSession.Attach(game, options);
+        void Capture()
+        {
+            game.Write(++round);
+            game.Clock.AdvanceBy(Step);
+            Commit(game.Clock, session);
         }
 
-        return least;
+        // The first captures establish buffer and encoding capacity.
+        for (var i = 0; i < 20 * Rounds; i++)
+        {
+            Capture();
+        }
+
+        Sample("attached", Write);
+        Commit(game.Clock, session);
+        var started = Stopwatch.GetTimestamp();
+        Sample("captured", Capture, writer: true);
+
+        // The control: as long as the captured samples took, with the session idle and nothing done. What it
+        // allocates is the runtime's and the test host's.
+        // It sleeps once a sample: short sleeps are rounded up.
+        var pause = Stopwatch.GetElapsedTime(started) / (Warming + Samples);
+        var idled = 0;
+        Sample("idle", () =>
+        {
+            if (idled++ % Rounds == 0)
+            {
+                Thread.Sleep(pause);
+            }
+        });
+        File.WriteAllText(Path.Combine(directory, "allocations.txt"), report.ToString());
+
+        void Sample(string name, Action operation, bool writer = false)
+        {
+            var process = new long[Samples];
+            var host = new long[Samples];
+            var first = 0;
+            for (var sample = -Warming; sample < Samples; sample++)
+            {
+                if (sample == 0)
+                {
+                    first = captures;
+                }
+
+                var all = GC.GetTotalAllocatedBytes(precise: true);
+                var own = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < Rounds; i++)
+                {
+                    operation();
+                }
+
+                own = GC.GetAllocatedBytesForCurrentThread() - own;
+                all = GC.GetTotalAllocatedBytes(precise: true) - all;
+                if (sample >= 0)
+                {
+                    (process[sample], host[sample]) = (all, own);
+                }
+            }
+
+            var written = writer ? writerBytes[captures - 1] - writerBytes[first] : 0;
+            var count = writer ? captures - 1 - first : 0;
+            report.AppendLine(CultureInfo.InvariantCulture, $"{name} samples={Samples} operations={Samples * Rounds} " +
+                $"process.total={process.Sum()} process.nonzero={process.Count(v => v != 0)} process.max={process.Max()} " +
+                $"host.total={host.Sum()} writer.total={written} writer.captures={count} " +
+                $"values={string.Join(',', process.Where(v => v != 0).Order())}");
+        }
     }
 
     [Test]
-    public async Task Warmed_writes_and_passes_allocate_nothing_with_persistence_attached()
+    public async Task Warmed_writes_and_captures_allocate_nothing()
     {
         using var folder = new Folder();
-        var game = new Churn();
-        var round = 0L;
-        void Write()
+        ChildProcess.Run("allocations", folder.Root, seconds: 300);
+
+        var report = await File.ReadAllLinesAsync(folder.File("allocations.txt"));
+        Console.WriteLine(string.Join('\n', report));
+        var results = report.Select(l => l.Split(' ')).ToDictionary(
+            f => f[0],
+            f => f.Skip(1).Select(p => p.Split('=')).Where(p => p[0] != "values")
+                .ToDictionary(p => p[0], p => long.Parse(p[1], CultureInfo.InvariantCulture)));
+        foreach (var name in (string[])["detached", "attached", "captured"])
         {
-            for (var i = 0; i < 10; i++)
-            {
-                game.Write(++round);
-            }
+            var result = results[name];
+
+            // The threads that mutate, capture and write allocate nothing at all.
+            await Assert.That((name, result["host.total"], result["writer.total"])).IsEqualTo((name, 0L, 0L));
+
+            // Anything else in the process is rare. An allocation that recurred with the work, even once in a
+            // hundred operations and on any thread, would appear in far more samples than this.
+            await Assert.That(result["process.nonzero"]).IsLessThanOrEqualTo(Samples / 20L);
         }
 
-        for (var i = 0; i < 20; i++)
-        {
-            Write();
-        }
-
-        var without = Least(Write);
-        using var session = PersistenceSession.Attach(game, folder.Options());
-        void Captures()
-        {
-            for (var i = 0; i < 10; i++)
-            {
-                game.Write(++round);
-                game.Clock.AdvanceBy(Step);
-                Commit(game.Clock, session);
-            }
-        }
-
-        for (var i = 0; i < 20; i++)
-        {
-            Captures();
-        }
-
-        await Assert.That(without).IsEqualTo(0);
-        await Assert.That(Least(Write)).IsEqualTo(0);
-        await Assert.That(Least(Captures)).IsEqualTo(0);
+        await Assert.That(results["captured"]["writer.captures"]).IsGreaterThanOrEqualTo((Samples * Rounds) - 1L);
     }
 
     [Test]

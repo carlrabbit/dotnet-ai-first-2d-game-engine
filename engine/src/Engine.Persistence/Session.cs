@@ -258,16 +258,23 @@ public sealed class PersistenceSession : IDisposable
 
     private static Superseded Take(SavedFile replaces)
     {
-        var lease = Lease.TryAcquire(replaces.Path)
-            ?? throw new PersistenceException("file.locked", "A running session holds the file to replace.");
-        var found = SavedFile.Inspect(replaces.Path, lease);
-        if (found.Session is not { } session || session != replaces.Session || found.Point != replaces.Point)
+        // Refused before anything is held or made: a lease beside a named save would be a change already.
+        var (path, refusal) = Destination.CheckReplaced(replaces);
+        if (refusal is not null)
         {
-            lease.Dispose();
-            throw new PersistenceException("file.changed", $"'{replaces.Path}' is no longer the file that was inspected.");
+            throw new PersistenceException("file.replace", $"'{replaces.Path}' cannot be replaced: {refusal}.");
         }
 
-        return new(replaces.Path, lease, session, found.Point);
+        var lease = Lease.TryAcquire(path)
+            ?? throw new PersistenceException("file.locked", "A running session holds the file to replace.");
+        var found = SavedFile.Inspect(path, lease);
+        if (found.Problem is not null || found.Session != replaces.Session || found.Point != replaces.Point)
+        {
+            SavedFile.Release(lease);
+            throw new PersistenceException("file.changed", $"'{path}' is no longer the file that was inspected.");
+        }
+
+        return new(path, lease, replaces.Session!, found.Point);
     }
 
     private static (WorkingFile, Lease) Create(Composition composition, PersistenceOptions options)
@@ -431,7 +438,7 @@ public sealed class PersistenceSession : IDisposable
 
         var writer = stage switch
         {
-            Writer.Stage.Published or Writer.Stage.Writing => WriterState.Writing,
+            Writer.Stage.Published or Writer.Stage.Writing => unresolved is null ? WriterState.Writing : WriterState.Retrying,
             Writer.Stage.Publishing => WriterState.Publishing,
             _ => _retrying ? WriterState.Retrying : WriterState.Idle,
         };
