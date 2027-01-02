@@ -1,0 +1,2 @@
+2027-01-02 | M073 | PLAN | Fixed key-range tracking/capture/storage amplified 200 scattered 8-byte updates to 1.2 MB copied; repeated closing could hold simulation awaiting a stalled writer despite no disk-wait guarantee | PR #51 at 4d49d034; MemoryTests and Session.CopyRest; owner rework P1–P4
+2027-01-02 | M073 | PLAN | Blanket geometry hash rejected all map edits rather than checking meaningful spatial compatibility and declared exact dependencies | PR #51 original decision 8, Loader.CompareMaps; owner rework P6

@@ -1,5 +1,7 @@
 # Persistence
 
+> **M073 rework pending (2027-01-02):** this document describes the original, unaccepted implementation at `4d49d034`. The [ready M073 rework](../milestones/MILESTONE-073-persistence-save-and-restore.md) supersedes conflicting mechanisms (block tracking/storage, convergence, ordinary holds, Stream budget, mandatory map hashes). Its P1–P8 contract is authoritative for assigned rework; reconcile this document to actual delivery under DOC-01. No completion or merge implied.
+
 Operative contract for saving and loading in `engine/`, delivered by [M073](../milestones/MILESTONE-073-persistence-save-and-restore.md). Code: `src/Engine.Persistence`, with the declarations, change flags and hold in `src/Engine.Simulation` (`Saving.cs`, `Persisting.cs`, `Coordinator.cs`). It extends the [simulation core](simulation.md) and [temporal execution](temporal-execution.md).
 
 ## What is guaranteed

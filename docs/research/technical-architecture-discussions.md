@@ -205,3 +205,8 @@ The coarse architecture Carl agreed to, and the planner's decisions for the rest
 - Encoding follows `ValueSchema<T>` instead of source generation (planner decision).
 
 Two proposals were rejected on the way: a snapshot every 5 seconds, and restoring the original runtime IDs.
+
+
+## M073 rework — 2027-01-02
+
+Owner accepted SP1 ([findings and raw evidence](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/tree/5ac6130ce7badfbfd3e5616dc5ce41446fe7a3d6/engine/scratchpads/m073-dirty-capture)). The original block implementation at `4d49d034` remains unaccepted. P1–P8 are agreed and replace the block/convergence decision above: per-key byte flags, atomic raw logical-record capture into reusable segments, single-flight async writer, one SQLite transaction per point, deliberate explicit-save pause only, fresh recovery baseline, streamed restoration, semantic spatial compatibility and explicit exact-content dependencies, host Pump and focused validation. SP1 established accumulation/locality and first-buffer growth risks, not writer performance; no copy-on-write or further scratchpad required. Operative delivery plan: [M073 rework](../milestones/MILESTONE-073-persistence-save-and-restore.md). No code delivery implied.
