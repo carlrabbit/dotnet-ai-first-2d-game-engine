@@ -31,6 +31,10 @@ The engine is headless-first, CLI/API-first, validation-first, and artifact-firs
 
 M036 establishes the supported development baseline as native Linux/Bash and Windows/PowerShell 7. Linux export remains supported; Windows development does not imply Windows export.
 
+## Greenfield engine
+
+The new source-integrated engine lives under `engine/`; see [greenfield architecture](docs/ARCHITECTURE.md#greenfield-architecture), [specifications](docs/SPECS.md#greenfield-specs), and [engineering commands](docs/greenfield/engineering.md). M073 adds [persistence](docs/greenfield/persistence.md): optional background recovery, checked named saves and fresh-world restoration. The solution and CLI commands below describe the legacy engine, not the greenfield implementation.
+
 ## Current solution shape
 
 ```text

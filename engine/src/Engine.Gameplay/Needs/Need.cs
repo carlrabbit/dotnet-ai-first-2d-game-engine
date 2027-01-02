@@ -170,6 +170,13 @@ public sealed class Need<TState, TCondition, TInput>
 
     public ComponentStore<NeedHold<TCondition>> Holds { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Store);
+        save.Saved(Holds);
+    }
+
     public Operation<EntityId, bool> Applicable { get; }
 
     public Operation<NeedQuery, NeedReading> Read { get; }

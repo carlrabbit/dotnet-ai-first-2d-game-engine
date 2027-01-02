@@ -115,6 +115,44 @@ public sealed partial class Inventory
         Destroy = Composed.Atomic<DestroyItem>("inventory.destroy", AccessSet.Exclusive, DestroyBody);
     }
 
+    /// <summary>Declares the items, containers, locations and attachments; not the mass or access policy.</summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Items);
+        save.Saved(Containers);
+        save.Saved(Locations);
+        save.Saved(Attachments);
+        save.Check(Detached);
+    }
+
+    // Attachments are exactly the locations with a role.
+    private IEnumerable<string> Detached(SimContext context)
+    {
+        var findings = new List<string>();
+        var locations = context.Read(Locations);
+        var attachments = context.Read(Attachments);
+        foreach (var location in locations)
+        {
+            if (location.Value.Role != 0 &&
+                (!attachments.TryGet(location.Source, location.Target, out var attached) || attached != location.Value))
+            {
+                findings.Add($"{location.Source} has a role on {location.Target} without an attachment.");
+            }
+        }
+
+        foreach (var attachment in attachments)
+        {
+            if (!locations.TryGet(attachment.Source, attachment.Target, out var located) || located != attachment.Value ||
+                located.Role == 0)
+            {
+                findings.Add($"{attachment.Source} is attached to {attachment.Target} without that location.");
+            }
+        }
+
+        return findings;
+    }
+
     public MassPolicy? Mass { get; }
 
     public IAccessPolicy? Access { get; }

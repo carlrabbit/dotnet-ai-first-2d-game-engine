@@ -21,6 +21,8 @@ This document indexes permanent behavioral authority. Milestones sequence work; 
 - [Coordination claims](greenfield/coordination.md): optional typed claims over relationships, live admission, revision-scoped obligations and detached projections.
 - [Objectives and decision-making](greenfield/decision-making.md): discovery, projections, bounded search, retained plans and commitment for `engine/` work only.
 
+- [Persistence](greenfield/persistence.md): declared state, settled points, background recovery, exact named saves, load, identity translation and semantic compatibility for `engine/` work only.
+
 ## Current spec documents
 
 | Document | Authority area |

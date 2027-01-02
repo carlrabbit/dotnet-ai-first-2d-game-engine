@@ -1,3 +1,4 @@
+using System.Numerics;
 using Engine.Simulation;
 using NetTopologySuite.Geometries;
 
@@ -112,6 +113,39 @@ public sealed partial class NavigationService
         var service = new NavigationService(content, bodies, index.Catalog, members, list, options);
         world.Participate(new Invalidation(service));
         return service;
+    }
+
+    /// <summary>
+    /// Declares the context associations, the names of contexts, connections and areas, and the manifest as the
+    /// map of the save. The bodies are the game's to declare.
+    /// </summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        var content = Content;
+        save.Saved(Members);
+        save.EngineNames("terrain.contexts", content.Contexts, first: 1, none: 0);
+        save.EngineNames("terrain.connections", [.. content.Connections.Select(c => c.Id)], none: -1);
+        save.EngineNames("navigation.areas", [.. _areas.Select(a => a.Name)]);
+        save.Translate<TerrainContextId>((context, names) =>
+            context.Value == 0 ? context : ContextOf(names.Map("terrain.contexts", context.Value)));
+        save.Translate<NavigationBody>((body, names) =>
+        {
+            var mask = 0UL;
+            for (var rest = body.Contexts; rest != 0; rest &= rest - 1)
+            {
+                mask |= 1UL << (names.Map("terrain.contexts", BitOperations.TrailingZeroCount(rest) + 1) - 1);
+            }
+
+            return body with { Contexts = mask };
+        });
+        save.Translate<NavDestination>((destination, names) => destination.Shape == DestinationShape.Area
+            ? destination with { Value = names.Map("navigation.areas", destination.Value) }
+            : destination);
+
+        // A number that has no name rejects the load, so what is returned for it is never used.
+        TerrainContextId ContextOf(int number) =>
+            (uint)(number - 1) < (uint)content.Contexts.Count ? content.Context(content.Contexts[number - 1]) : default;
     }
 
     /// <summary>The association of a structural body with one or more contexts.</summary>

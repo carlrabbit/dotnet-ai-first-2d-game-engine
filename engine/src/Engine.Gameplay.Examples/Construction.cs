@@ -61,6 +61,12 @@ public sealed class Construction
 
     public ActivityDefinition<BarricadeJob> Definition { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Sites);
+    }
+
     private static bool Free(SimContext context, EntityId holder) => holder.IsNone || !context.IsAlive(holder);
 
     private Decision ClaimBody(SimContext context, WorkPosition position)

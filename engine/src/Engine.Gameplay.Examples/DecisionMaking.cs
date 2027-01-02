@@ -211,13 +211,9 @@ public sealed partial class DecisionWorld
         }
 
         var consume = Clock.RegisterRequests<ProduceRequest>("decision.commit");
-        var cursor = Clock.World.RegisterComponent<int>("decision.cursor");
-        var dispatcher = Clock.Setup(context =>
-        {
-            var id = context.CreateEntity();
-            context.Write(cursor).Add(id, 0);
-            return id;
-        });
+        var cursor = _cursor = Clock.World.RegisterComponent<int>("decision.cursor");
+        _scratch.AddRange(produce);
+        _scratch.Add(consume);
 
         Clock.Handle(Reconsider.Queue, Composed.Atomic<CoalescedRequest>(
             "decision.collect",
@@ -249,8 +245,12 @@ public sealed partial class DecisionWorld
             ]),
             (context, _) =>
             {
+                if (!context.Read(cursor).TryGet(_dispatcher, out var next))
+                {
+                    return Decision.Commit;
+                }
+
                 var wanting = context.Read(Wanting);
-                var next = context.Read(cursor).Get(dispatcher);
                 var count = 0;
 
                 // Round the actors from where the last batch ended, so that none is passed over for ever.
@@ -277,7 +277,7 @@ public sealed partial class DecisionWorld
                     Interlocked.Increment(ref Counters.Dispatched);
                 }
 
-                context.Write(cursor).Set(dispatcher, next);
+                context.Write(cursor).Set(_dispatcher, next);
                 return Decision.Commit;
             });
         Clock.AddFixedStep(dispatch, SimulationDuration.FromMilliseconds(100), SimulationInstant.Zero);
@@ -287,6 +287,7 @@ public sealed partial class DecisionWorld
         {
             // Writing the lane is what makes the queue take one request at a time.
             var claim = Clock.World.RegisterComponent<byte>($"decision.lane.{lane}");
+            _scratch.Add(claim);
             producers[lane] = Clock.Handle(produce[lane], Operation.Define<ProduceRequest, CommitResult>(
                 $"decision.evaluate.{lane}",
                 AccessSet.Union(_gatherAccess, AccessSet.Of(Access.Read(Wanting), Access.Write(claim))),

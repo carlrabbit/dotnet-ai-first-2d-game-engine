@@ -230,6 +230,39 @@ public sealed class ClaimDomain<TPool>
 
     public bool Exclusive { get; }
 
+    /// <summary>Declares the claims, their index and numbering and their scheduled ends.</summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Claims);
+        save.Saved(Members);
+        save.Saved(_numbers);
+        save.Saved(_expiries);
+        save.Check(Miscounted);
+    }
+
+    // The index says how many claims each actor holds of each pool.
+    private IEnumerable<string> Miscounted(SimContext context)
+    {
+        var findings = new List<string>();
+        var claims = context.Read(Claims);
+        foreach (var member in context.Read(Members))
+        {
+            var count = 0;
+            for (var i = 0; claims.Has(member.Source) && claims.TryGet(member.Source, i, out var claim); i++)
+            {
+                count += claim.Pool.Equals(member.Target) ? 1 : 0;
+            }
+
+            if (count != member.Value.Claims)
+            {
+                findings.Add($"{Name}: {member.Source} is counted with {member.Value.Claims} claims of a pool and holds {count}.");
+            }
+        }
+
+        return findings;
+    }
+
     /// <summary>What tells this domain's tokens from another's.</summary>
     public int Id { get; }
 

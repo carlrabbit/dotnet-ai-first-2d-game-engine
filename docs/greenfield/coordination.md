@@ -26,6 +26,8 @@ Per actor, a sequence of contributions `(pool, owner, number, amount, until, exp
 
 The methods need an atomic scope and return a `ClaimRejection` having written nothing; reject the scope with it. Operations are the same wrapped in one. Do not probe by expecting a refusal inside a larger scope: nested scopes have no savepoints.
 
+After a [load](persistence.md) claims, their counts and their scheduled expiries are what they were, so each claim expires or is released once; a load checks that the counts match the claims.
+
 A claim with `until` counts only while `Now < until`, whether or not its scheduled removal has run.
 
 `Claimed`, `Held` and `Shortfall` walk the pool's holders: cost grows with fan in and contributions per holder. There is no cached aggregate. Writes claim the whole domain, so writers of one domain do not run in parallel.

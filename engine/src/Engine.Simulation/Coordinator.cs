@@ -98,6 +98,38 @@ public sealed class PeriodicSystem : WorkSource
         return !_exhausted && !_held;
     }
 
+    internal bool IsExhausted => _exhausted;
+
+    /// <summary>Continues a saved schedule.</summary>
+    internal void Restore(SimulationInstant nextDue, SimulationInstant lastSuccess, bool exhausted)
+    {
+        NextDue = nextDue;
+        LastSuccess = lastSuccess;
+        _exhausted = exhausted;
+    }
+
+    /// <summary>
+    /// A system that the save does not know first runs at its next regular instant after the loaded time, and
+    /// counts elapsed time from the one before.
+    /// </summary>
+    internal void Join(SimulationInstant now)
+    {
+        if (NextDue > now)
+        {
+            return;
+        }
+
+        var passed = ((now.Ticks - NextDue.Ticks) / Interval.Microseconds) + 1;
+        if (passed > (long.MaxValue - NextDue.Ticks) / Interval.Microseconds)
+        {
+            _exhausted = true;
+            return;
+        }
+
+        NextDue += new SimulationDuration(passed * Interval.Microseconds);
+        LastSuccess = new(NextDue.Ticks - Interval.Microseconds);
+    }
+
     internal override int CountDue(long now) => TryPeek(out var due) && due <= now ? 1 : 0;
 
     internal override void Select(long now, int wave)
@@ -228,6 +260,12 @@ public enum AdvanceStatus
 
     /// <summary>A handler threw; see <see cref="SimulationCoordinator.Fault"/>.</summary>
     Faulted,
+
+    /// <summary>
+    /// Persistence is copying the current instant, which must not change. The clock did not move; call again
+    /// after the next call of the persistence session.
+    /// </summary>
+    Held,
 }
 
 /// <summary>The outcome of one advancement call.</summary>
@@ -307,6 +345,50 @@ public sealed class SimulationCoordinator
 
     /// <summary>The committed clock. It never moves backwards and only advancement moves it.</summary>
     public SimulationInstant Now => new(Volatile.Read(ref _now));
+
+    /// <summary>
+    /// Set by persistence while the rest of a consistent point does not fit into its buffers: the clock does not
+    /// move and nothing that can write is admitted from the host.
+    /// </summary>
+    internal bool IsHeld { get; set; }
+
+    /// <summary>Nothing is due at or before the current instant and no fault is waiting. Under the host lock.</summary>
+    internal bool IsSettled => Fault is null && (!TryNextDue(out var next) || next > _now);
+
+    internal IReadOnlyList<WorkSource> Sources => _sources;
+
+    /// <summary>Runs a body under the host lock while nothing else is admitted.</summary>
+    internal void Persist(Action body)
+    {
+        Boundary();
+        lock (_host)
+        {
+            World.Quiescent(body);
+        }
+    }
+
+    /// <summary>Sets the clock of a world that has not run, for a load.</summary>
+    internal void RestoreClock(SimulationInstant now)
+    {
+        Boundary();
+        lock (_host)
+        {
+            if (_now != 0)
+            {
+                throw new SimulationException("time.started", "Only a world that has not advanced takes a saved clock.");
+            }
+
+            Volatile.Write(ref _now, now.Ticks);
+        }
+    }
+
+    private void Unheld()
+    {
+        if (IsHeld)
+        {
+            throw new SimulationException("time.held", "A save is copying this instant; nothing can be written until it has.");
+        }
+    }
 
     /// <summary>The unacknowledged fault, or null.</summary>
     public TemporalFault? Fault { get; private set; }
@@ -401,6 +483,7 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            Unheld();
             return World.Setup(body, Stamp(correlation), coordinated: true);
         }
     }
@@ -412,6 +495,11 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            if (operation.Access.CanWrite)
+            {
+                Unheld();
+            }
+
             return World.ExecuteAt(operation, args, Stamp(correlation));
         }
     }
@@ -423,6 +511,7 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            Unheld();
             return batch.Run(World, Stamp(correlation), mode);
         }
     }
@@ -434,6 +523,7 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            Unheld();
             Owned(queue);
             return World.ExecuteAt(queue.ScheduleOperation, new Request<TArgs>(due, order, correlation, args), Stamp(correlation));
         }
@@ -445,6 +535,7 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            Unheld();
             Owned(queue);
             return World.ExecuteAt(queue.CancelOperation, handle, Stamp(correlation));
         }
@@ -456,6 +547,7 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            Unheld();
             Owned(queue);
             return World.ExecuteAt(queue.RescheduleOperation, (handle, due, order), Stamp(correlation));
         }
@@ -511,6 +603,11 @@ public sealed class SimulationCoordinator
             }
 
             int dispatched = 0, rejected = 0;
+            if (IsHeld)
+            {
+                return Result(AdvanceStatus.Held, 0, 0, 0);
+            }
+
             if (Fault is not null)
             {
                 return Result(AdvanceStatus.Faulted, 0, 0, 0);
@@ -575,6 +672,7 @@ public sealed class SimulationCoordinator
         Boundary();
         lock (_host)
         {
+            Unheld();
             var fault = Fault ?? throw new SimulationException("time.fault", "There is no fault to acknowledge.");
             foreach (var work in fault.Work)
             {
@@ -674,6 +772,12 @@ public sealed class SimulationCoordinator
             if (firstDue < Now)
             {
                 throw new SimulationException("time.past", $"'{operation.Name}' cannot first run at {firstDue.Ticks}, before {_now}.");
+            }
+
+            // Saves and failure reports name a system by its operation.
+            if (_sources.Any(s => s is PeriodicSystem other && other.Name == operation.Name))
+            {
+                throw new SimulationException("time.duplicate", $"A periodic system named '{operation.Name}' exists.");
             }
 
             var system = new PeriodicSystem(this, operation, interval, firstDue, baseline, elapsed, LevelAfter(after));

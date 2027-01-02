@@ -7,7 +7,7 @@ namespace Engine.Simulation;
 /// that issued it and is refused by every other, including another load of the same manifest.
 /// <c>default</c> names none.
 /// </summary>
-public readonly record struct TerrainContextId
+public readonly record struct TerrainContextId : ISaveTranslated
 {
     internal TerrainContextId(long owner, int value)
     {
@@ -106,6 +106,9 @@ public sealed partial class TerrainContent
 
     /// <summary>The schema version of the loaded manifest.</summary>
     public int Version { get; }
+
+    /// <summary>SHA-256 of the manifest file, in hexadecimal. The tile packages it names are not part of it.</summary>
+    public string ManifestSha256 { get; private set; } = string.Empty;
 
     /// <summary>Authored positive navigation extents; empty for version 1.</summary>
     public ReadOnlyCollection<NavigationDomain> NavigationDomains { get; }

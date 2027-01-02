@@ -61,6 +61,8 @@ public sealed class AccessSet
 
     public IReadOnlyList<Claim> Claims => _view;
 
+    internal bool CanWrite => IsExclusive || Array.Exists(_claims, c => c.Mode != AccessMode.Read);
+
     internal SimulationWorld? World { get; }
 
     internal StoreAccess[] Stores { get; }

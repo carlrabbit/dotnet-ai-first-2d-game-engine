@@ -1,3 +1,4 @@
+using System.Globalization;
 using Engine.Simulation;
 
 namespace Engine.Gameplay.Items;
@@ -171,6 +172,24 @@ public sealed class ItemKind<TDefinition, TState> : IStockLedger
         Merge = Composed.Atomic<MergeStacks>("stack.merge." + name, AccessSet.Exclusive, MergeBody);
         Aggregate = Composed.Atomic<AggregateStack>("stack.aggregate." + name, AccessSet.Exclusive, AggregateBody);
         ConsumeFromStack = Composed.Atomic<ConsumeStack>("stack.consume." + name, AccessSet.Exclusive, ConsumeStackBody);
+    }
+
+    /// <summary>
+    /// Declares the stock, stacks and individual items of this kind. The game names the catalog with
+    /// <see cref="SaveDeclarations.Definitions"/> and declares the inventory. With a mass policy a save depends
+    /// on the unit masses.
+    /// </summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Stock);
+        save.Saved(Stacks);
+        save.Saved(Individuals);
+        if (_inventory.Mass is not null)
+        {
+            var masses = Catalog.Ids.Select(id => _rules.UnitMass(Catalog[id]).ToString(CultureInfo.InvariantCulture)).ToArray();
+            save.DefinitionFacts.Add((typeof(TDefinition), (_, slot) => masses[slot - 1]));
+        }
     }
 
     public DefinitionCatalog<TDefinition> Catalog { get; }

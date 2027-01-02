@@ -83,6 +83,7 @@ internal sealed class Journal<T>(Store<T> store) : Journal
         for (var i = 0; i < _deferredCount; i++)
         {
             ref var entry = ref _deferred[i];
+            store.MarkChanged(entry.Key);
             store.ValueRef(entry.Slot) = entry.Value;
             store.RevisionRef(entry.Key)++;
         }
@@ -169,6 +170,7 @@ internal sealed class Journal<T>(Store<T> store) : Journal
     {
         foreach (ref var entry in CollectionsMarshal.AsSpan(_entries))
         {
+            store.MarkChanged(entry.Key);
             if (!entry.Changed)
             {
                 continue;

@@ -145,6 +145,6 @@ C02 BenchmarkDotNet short job (not rerun for localized C03): one 8 s walk of the
 
 ## Limitations
 
-Sight is geometric only: no light, sound, partial visibility, or size of the target beyond one point. The static field is immutable; anything that opens or breaks is a body. Static content is validated only by the headless loader; rendering a v3 scene does not imply it. No persistence, decision making, fidelity levels or aggregate horde perception. Windows x64 only; Linux and NativeAOT are unqualified.
+Sight is geometric only: no light, sound, partial visibility, or size of the target beyond one point. The static field is immutable; anything that opens or breaks is a body. Static content is validated only by the headless loader; rendering a v3 scene does not imply it. Declared knowledge and membership records are [saved](persistence.md); derived sensing fields and temporary buffers are rebuilt or reset. No fidelity levels or aggregate horde perception; decision policy is separate. Windows x64 only; Linux and NativeAOT are unqualified.
 
 Inventory opportunities use actual local contents and authored observations; retained knowledge is not access or transfer authorization. See [inventory](inventory.md) for the M068 integration and competitive collection example.

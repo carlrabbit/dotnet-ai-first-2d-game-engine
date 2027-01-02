@@ -27,7 +27,7 @@ public readonly record struct DepotReport(EntityId Observer, EntityId Settlement
 
 public readonly record struct SackQuestion(EntityId Member, EntityId Depot);
 
-public sealed class FarmHomestead
+public sealed class FarmHomestead : IPersistentGame
 {
     public const long SackGrams = 5;
 
@@ -119,6 +119,22 @@ public sealed class FarmHomestead
     }
 
     private Operation<QuantityChange, CommitResult>? _consumeProduct;
+
+    public SimulationCoordinator Clock => Goods.Clock;
+
+    /// <summary>The goods world the homestead stands in, its synthesis and what its clones know.</summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        Goods.Declare(save);
+        Synthesis.Declare(save);
+        save.Saved(Members);
+        save.Saved(Known);
+    }
+
+    public void AfterLoad(SimContext context)
+    {
+    }
 
     public GoodsWorld Goods { get; }
 

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Engine.Simulation;
@@ -19,9 +20,12 @@ public sealed partial class TerrainContent
         var path = Path.GetFullPath(manifestPath);
         try
         {
-            using var stream = File.OpenRead(path);
+            var manifest = File.ReadAllBytes(path);
+            using var stream = new MemoryStream(manifest, writable: false);
             using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowDuplicateProperties = false });
-            return Read(document.RootElement, Path.GetDirectoryName(path)!);
+            var content = Read(document.RootElement, Path.GetDirectoryName(path)!);
+            content.ManifestSha256 = Convert.ToHexString(SHA256.HashData(manifest));
+            return content;
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or UnauthorizedAccessException or ArgumentException)
         {

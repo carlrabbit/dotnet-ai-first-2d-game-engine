@@ -42,6 +42,9 @@ internal interface IPendingAdapter
 
     IPendingParameters Parameters { get; }
 
+    /// <summary>The name of the deferrable activity, which saves know it by.</summary>
+    string Name { get; }
+
     Decision Begin(SimContext context, EntityId actor);
 }
 
@@ -52,6 +55,8 @@ internal interface IPendingParameters
 
     Claim Read { get; }
 
+    Store Untyped { get; }
+
     void Remove(SimContext context, EntityId actor);
 
     int Count(SimContext context);
@@ -61,6 +66,8 @@ internal sealed class PendingParameters<TState>(ComponentStore<TState> store) : 
     where TState : unmanaged
 {
     public ComponentStore<TState> Store => store;
+
+    public Store Untyped => store;
 
     public Claim Structure => Access.Structure(store);
 
@@ -102,6 +109,8 @@ public sealed class DeferredActivation<TState> : IPendingAdapter
     /// </summary>
     public Operation<DeferredStart<TState>, CommitResult> Reserve =>
         _reserve ?? throw new ActivityException("activity.unsealed", "Seal the runtime before deferring activities.");
+
+    string IPendingAdapter.Name => _activity.Name;
 
     AccessSet IPendingAdapter.StartAccess => _activity.Group.StartAccess();
 
@@ -198,7 +207,7 @@ public sealed partial class ActivityRuntime
     {
         if (!_parameters.TryGetValue(typeof(TState), out var parameters))
         {
-            parameters = new PendingParameters<TState>(World.RegisterComponent<TState>($"activity.pending.{typeof(TState).FullName}"));
+            parameters = new PendingParameters<TState>(World.RegisterComponent<TState>($"activity.pending.{SaveNames.Of(typeof(TState))}"));
             _parameters.Add(typeof(TState), parameters);
         }
 

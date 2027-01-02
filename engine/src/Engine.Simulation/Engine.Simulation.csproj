@@ -4,5 +4,9 @@
     <InternalsVisibleTo Include="Engine.Simulation.Tests" />
     <InternalsVisibleTo Include="Engine.Navigation" />
     <InternalsVisibleTo Include="Engine.Gameplay" />
+    <InternalsVisibleTo Include="Engine.Planning" />
+    <InternalsVisibleTo Include="Engine.Persistence" />
+    <InternalsVisibleTo Include="Engine.Persistence.Tests" />
+    <InternalsVisibleTo Include="Engine.Benchmarks" />
   </ItemGroup>
 </Project>

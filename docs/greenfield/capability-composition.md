@@ -26,7 +26,7 @@ dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --fil
 
 ## Definition identity
 
-`DefinitionId<T>` is a catalog identity and a one-based slot; lookup is an array access. `default` and ids of any other catalog, including an identical catalog of the same type, are rejected: `TryGet` returns false and the indexer throws. A catalog copies its input, reports every finding of its validator and duplicate or empty names in one `DefinitionException`, and issues no id if there is any. Ids are runtime values only; persistence, not provided here, would store names.
+`DefinitionId<T>` is a catalog identity and a one-based slot; lookup is an array access. `default` and ids of any other catalog, including an identical catalog of the same type, are rejected: `TryGet` returns false and the indexer throws. A catalog copies its input, reports every finding of its validator and duplicate or empty names in one `DefinitionException`, and issues no id if there is any. Ids are runtime values only; [persistence](persistence.md) stores names and translates them on load.
 
 Deep immutability is an authoring obligation of the concrete definition types. It is not checked by reflection.
 
@@ -118,8 +118,9 @@ Declared hot paths: definition lookup, unobserved composed commands, synthesis s
 
 ## Limitations
 
-- Examples only: items and containment are the separate [inventory](inventory.md) contract; no crafting, equipment framework, power network, rendering, persistence or streaming.
+- Examples only: items and containment are the separate [inventory](inventory.md) contract; no crafting, equipment framework, power network, rendering or streaming.
 - No definition reload or runtime definition mutation.
+- A [save](persistence.md) refers to definitions by catalog and definition name, never by id; a game has one catalog of each definition type it saves, and declares values such as a unit mass as facts.
 - The one-location and busy rules hold for these commands; trusted low-level writes can break them.
 - Applicability, outcomes and guarantees in metadata are authored claims, verified by tests rather than derived.
 - Windows only; Linux and NativeAOT were not run.

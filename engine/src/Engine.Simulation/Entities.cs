@@ -12,9 +12,53 @@ internal sealed class EntityTable(int world)
     private int[] _free = new int[16];
     private int _freeCount;
 
+    /// <summary>One byte per slot, set by every change; null while the world is not persisted.</summary>
+    internal byte[]? Dirty;
+
     public int KeyBound { get; private set; }
 
     public int Count { get; private set; }
+
+    /// <summary>Starts tracking with every slot that was ever used flagged.</summary>
+    internal void Track()
+    {
+        var dirty = new byte[_generations.Length];
+        dirty.AsSpan(0, KeyBound).Fill(1);
+        Dirty = dirty;
+    }
+
+    /// <summary>Appends a record for every flagged slot and returns how many. Flags are kept.</summary>
+    internal int CaptureDirty(SegmentBuffer into)
+    {
+        if (Dirty is not { } dirty)
+        {
+            return 0;
+        }
+
+        var records = 0;
+        for (var from = 0; DirtyFlags.Next(dirty, ref from, out var mask); from += 32)
+        {
+            for (; mask != 0; mask &= mask - 1)
+            {
+                var index = from + System.Numerics.BitOperations.TrailingZeroCount(mask);
+                into.Record(index, 9);
+                into.Value(in _generations[index]);
+                into.Value(in _issued[index]);
+                into.Value(_alive[index] ? (byte)1 : (byte)0);
+                records++;
+            }
+        }
+
+        return records;
+    }
+
+    private void MarkChanged(int index)
+    {
+        if (Dirty is { } dirty && dirty[index] == 0)
+        {
+            dirty[index] = 1;
+        }
+    }
 
     public bool IsAlive(EntityId id) =>
         id.World == world && (uint)id.Index < (uint)KeyBound && _alive[id.Index] && _generations[id.Index] == id.Generation;
@@ -39,6 +83,11 @@ internal sealed class EntityTable(int world)
 
                 // Sized with the table so that freeing a slot can never allocate.
                 Array.Resize(ref _free, size);
+                if (Dirty is { } dirty)
+                {
+                    Array.Resize(ref dirty, size);
+                    Dirty = dirty;
+                }
             }
 
             index = KeyBound++;
@@ -47,6 +96,7 @@ internal sealed class EntityTable(int world)
         _generations[index] = ++_issued[index];
 
         _alive[index] = true;
+        MarkChanged(index);
         Count++;
         return Current(index);
     }
@@ -55,6 +105,7 @@ internal sealed class EntityTable(int world)
     public void Destroy(int index)
     {
         _alive[index] = false;
+        MarkChanged(index);
         Count--;
         if (_issued[index] != uint.MaxValue)
         {

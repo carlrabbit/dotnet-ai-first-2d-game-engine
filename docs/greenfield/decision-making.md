@@ -176,4 +176,4 @@ After the commitment stamp and progression policy (`decision plans`): first comm
 - Zero recurring allocation holds once pooled storage has reached the workload's size; a new peak grows it again.
 - Uncertainty covers only what the domain declares. Places, goods or producers the actor has never heard of are not counted.
 - Projections cover needs, quantities, stock and mass only.
-- No persistence, resumable search or wall-clock budget. Linux and GC pause qualification are not done.
+- Plans are [saved](persistence.md); searches, workspaces and handoff slots are not. No resumable search or wall-clock budget. Linux and GC pause qualification are not done.

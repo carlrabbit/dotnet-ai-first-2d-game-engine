@@ -129,6 +129,14 @@ public sealed class SurvivalLight
 
     public Operation<PeriodicTick, CommitResult> Drain { get; }
 
+    /// <summary>Declares batteries and flashlights. The game names the resources and lights.</summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Battery);
+        save.Saved(Flashlights);
+    }
+
     public void Describe(CapabilityCatalog.Registration catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);

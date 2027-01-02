@@ -21,6 +21,8 @@ This document indexes structural design documents for the engine.
 - [Coordination claims](greenfield/coordination.md): optional typed claims over relationships, live admission, revision-scoped obligations and detached projections.
 - [Objectives and decision-making](greenfield/decision-making.md): detached search and projections outside authority, revision-checked commitment inside it; `Engine.Search` and `Engine.Planning` are optional.
 
+- [Persistence](greenfield/persistence.md): optional session over authoritative stores, atomic dirty-record captures, single-flight SQLite transactions, checked named-save publication and fresh-world restoration.
+
 ## Current architecture documents
 
 - `docs/architecture/repository-profile.md`

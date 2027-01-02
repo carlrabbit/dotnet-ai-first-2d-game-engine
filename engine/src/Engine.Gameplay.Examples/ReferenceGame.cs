@@ -4,7 +4,7 @@ using Engine.Simulation;
 namespace Engine.Gameplay.Examples;
 
 /// <summary>Both reference compositions in one coordinated world, with their discovery catalog.</summary>
-public sealed class ReferenceGame
+public sealed class ReferenceGame : IPersistentGame
 {
     public ReferenceGame()
     {
@@ -31,6 +31,7 @@ public sealed class ReferenceGame
             [new("torch", Resources.IdOf("charge"), 2)],
             light => LightDefinition.Validate(light, Resources));
 
+        Lights = lights;
         Clock = new SimulationWorld().Coordinate();
         Synthesis = new FarmSynthesis(Clock, Resources, recipes);
         Items = new Inventory(Clock.World);
@@ -53,6 +54,22 @@ public sealed class ReferenceGame
     public Inventory Items { get; }
 
     public CapabilityCatalog Capabilities { get; }
+
+    public DefinitionCatalog<LightDefinition> Lights { get; }
+
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Definitions("resources", Resources);
+        save.Definitions("lights", Lights);
+        Synthesis.Declare(save);
+        Items.Declare(save);
+        Light.Declare(save);
+    }
+
+    public void AfterLoad(SimContext context)
+    {
+    }
 
     /// <summary>
     /// Instantiates a synthesizer: the entity, its reservoirs for the reference recipe's resources and the

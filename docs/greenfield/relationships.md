@@ -130,4 +130,6 @@ dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- relat
 dotnet run -c Release --project benchmarks/Engine.Simulation.Benchmarks -- --filter '*RelationshipBenchmarks*' --job short --artifacts ../artifacts/greenfield/m066/benchmarkdotnet
 ```
 
-Not provided: persistence, range or partition claims, ordered adjacency, graph queries, migration of existing associations. Linux and NativeAOT are unqualified.
+Pairs in both directions are [saved](persistence.md), historical pairs with dead endpoints included; a load restores them without the rule that an added endpoint is alive.
+
+Not provided: range or partition claims, ordered adjacency, graph queries, migration of existing associations. Linux and NativeAOT are unqualified.

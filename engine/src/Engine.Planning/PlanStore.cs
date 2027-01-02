@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Engine.Gameplay.Activities;
 using Engine.Simulation;
 
 namespace Engine.Planning;
@@ -96,6 +97,24 @@ public sealed class PlanStore<TAction>
         else
         {
             sequence.Attach(actor, capacity);
+        }
+    }
+
+    /// <summary>
+    /// Declares the plans. Actions are stored as they are; a number in them that names something needs a
+    /// reference of the game.
+    /// </summary>
+    /// <param name="runtime">The activity runtime whose runs carry these plans, or null.</param>
+    public void Declare(SaveDeclaration save, ActivityRuntime? runtime)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(_actions);
+        save.Saved(_headers);
+        if (runtime is not null)
+        {
+            // Only a plan with a run names a group.
+            save.TranslateOnce<PlanHeader>((header, names) =>
+                header.Run == 0 ? header : header with { Group = names.Map("activity.groups", header.Group) });
         }
     }
 

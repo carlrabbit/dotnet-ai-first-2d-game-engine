@@ -1,0 +1,3 @@
+2027-01-02 | M073 | PLAN | Fixed key-range tracking/capture/storage amplified 200 scattered 8-byte updates to 1.2 MB copied; repeated closing could hold simulation awaiting a stalled writer despite no disk-wait guarantee | PR #51 at 4d49d034; MemoryTests and Session.CopyRest; owner rework P1–P4
+2027-01-02 | M073 | PLAN | Blanket geometry hash rejected all map edits rather than checking meaningful spatial compatibility and declared exact dependencies | PR #51 original decision 8, Loader.CompareMaps; owner rework P6
+2027-01-02 | M073 | PLAN | R1 left worker visibility versus dirty-flag clearing ambiguous and AC-08C contradicted additive enum compatibility in P6 | b60eb1f M073 P1/P3 and AC-08C; R01/R07 readiness review

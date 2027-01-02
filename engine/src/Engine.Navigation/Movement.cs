@@ -110,6 +110,34 @@ public sealed partial class MovementService
         return service;
     }
 
+    /// <summary>
+    /// Declares the movers and interactions and the names of policies, strategies and activity groups. Route
+    /// state is not kept: routes are found again after a load.
+    /// </summary>
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Movers);
+        save.Saved(Interactions);
+        save.EngineNames("movement.policies", [.. _policies.Select(p => p.Source.Name)]);
+        save.EngineNames("movement.locomotions", [.. _locomotions.Select(l => l.Name)]);
+        save.EngineNames("movement.groups", [.. _groups.Select(g => g.Name)], none: -1);
+        save.Reference(Movers, "Policy", "movement.policies");
+        save.Reference(Movers, "Locomotion", "movement.locomotions");
+        save.Reference(Movers, "Owner.Group", "movement.groups");
+        save.Reference(Movers, "Connection", "terrain.connections");
+        save.Reference<ActorInteraction>(nameof(ActorInteraction.PassiveRole), "physical.roles");
+        save.AfterLoad(Movers, static mover => mover with
+        {
+            Route = 0,
+            Leg = 0,
+            Waypoint = 0,
+            // What a change of corridor keeps.
+            Maneuver = new Maneuver { DeferredSince = mover.Maneuver.DeferredSince, Data = mover.Maneuver.Data },
+            Progress = mover.Progress with { Basis = 0 },
+        });
+    }
+
     public int PolicyIndex(string name)
     {
         for (var i = 0; i < _policies.Length; i++)

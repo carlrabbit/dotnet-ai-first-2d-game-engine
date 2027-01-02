@@ -147,12 +147,14 @@ internal sealed class NavWorld
         int intervalMs = 100,
         TerrainContent? content = null,
         Func<SimulationCoordinator, ActivityRuntime, ActivityGroup[]>? groups = null,
-        MovementOptions? movement = null)
+        MovementOptions? movement = null,
+        PhysicalCatalog? catalog = null)
     {
         World = new SimulationWorld();
         Clock = World.Coordinate();
         Content = content ?? manifest.Load();
-        Bodies = World.RegisterSpatial("bodies", Catalog);
+        Physical = catalog ?? Catalog;
+        Bodies = World.RegisterSpatial("bodies", Physical);
         Navigation = NavigationService.Compose(World, Content, Bodies, profiles ?? [Walker()], options ?? new NavigationOptions(Small));
         Runtime = new ActivityRuntime(Clock);
         Groups = groups?.Invoke(Clock, Runtime) ?? [];
@@ -165,6 +167,9 @@ internal sealed class NavWorld
     public SimulationCoordinator Clock { get; }
 
     public TerrainContent Content { get; }
+
+    /// <summary>The catalog of this world's bodies.</summary>
+    public PhysicalCatalog Physical { get; }
 
     public ComponentStore<SpatialBody> Bodies { get; }
 
@@ -197,7 +202,7 @@ internal sealed class NavWorld
     public EntityId Structure(string definition, int x, int z, float yaw = 0, int state = 0, string context = "ground") => Clock.Setup(c =>
     {
         var id = c.CreateEntity();
-        c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), new Yaw(yaw), Catalog.Id(definition), state));
+        c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), new Yaw(yaw), Physical.Id(definition), state));
         c.Write(Navigation.Members).Add(id, Navigation.Structural(Content.Context(context)));
         return id;
     });
@@ -215,7 +220,7 @@ internal sealed class NavWorld
     public EntityId Passive(int x, int z, string context = "ground", string definition = "person") => Clock.Setup(c =>
     {
         var id = c.CreateEntity();
-        c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, Catalog.Id(definition)));
+        c.Write(Bodies).Add(id, new SpatialBody(new WorldPosition(x, 0, z), default, Physical.Id(definition)));
         c.Write(Navigation.Members).Add(id, Navigation.Actor(Content.Context(context)));
         return id;
     });

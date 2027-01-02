@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
     <ProjectReference Include="../../src/Engine.Multimedia/Engine.Multimedia.csproj" />
+    <ProjectReference Include="../../src/Engine.Persistence/Engine.Persistence.csproj" />
     <ProjectReference Include="../../src/Engine.Simulation/Engine.Simulation.csproj" />
   </ItemGroup>
   <ItemGroup>

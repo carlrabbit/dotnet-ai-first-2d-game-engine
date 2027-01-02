@@ -17,7 +17,7 @@ Updated 2026-12-25. Planning research, not operative implementation authority. S
 | Activity execution | Agreed 2026-12-25 | Typed graphs, persistent continuation, event-driven execution and interruption; concrete implementation open |
 | Temporal execution and fidelity | Agreed 2026-12-25 | Full fidelity and DES; causal coordination and atomic handoffs; statistical fidelity out of scope |
 | Physical scene and spatial representation | Agreed 2026-12-25 | Metric authority, specialized spatial views, sparse indexing, obstruction composition and kinematic movement |
-| Persistence — concrete technical design | Agreed 2026-12-25 | SQLite, revision-based blocks, consistent checkpoints and reconstruction |
+| Persistence — concrete technical design | M073 rework accepted 2027-01-02; December block design superseded | SQLite logical records, atomic dirty capture, consistent points and reconstruction |
 | Renderer and multimedia | M054 delivered and accepted 2026-12-25 | [Operative contract](../greenfield/multimedia.md); later appearance, streaming and game integration open |
 | Authoring benches and human review | Agreed 2026-12-25 | Concrete domain boundaries, production contracts and review manifest details open |
 | Engineering and guide adaptation | Established operative authority | [Greenfield engineering](../greenfield/engineering.md); PR #30 guide adoption and M054 delivery |
@@ -196,3 +196,23 @@ M057 completed and merged via PR #34 (cbb0b0bb30ac4f162ac7c403c97bd5757dd97d5a).
 ## M059 delivery reconciliation — 2026-12-26
 
 Physical scene implementation accepted in PR #38 at bc74fe895c5aa5664898dc5ebee2f9b8b759485c; merge pending M060 reconciliation. Operative contract: [physical scene](../greenfield/spatial.md). One metric spatial component, shared immutable role/state definitions, sparse grid with oversize list, journal-aware staged queries and commit-integrated index, arbitrary-yaw binary occupancy prisms, headless producer import and host-only rendering projection. Reported zero warmed allocations at 10k/100k and local candidate counts stable with density. No terrain, navigation, perception or support propagation delivered. Prior native evidence and correction evidence recorded in ledger; planner did not independently execute Windows tests.
+
+## Persistence for M073 — 2027-01-01 (historical; superseded by rework below)
+
+The coarse architecture Carl agreed to, and the planner's decisions for the rest, are in [M073](../milestones/MILESTONE-073-persistence-save-and-restore.md). Where they differ from the [December notes](#agreed-persistence--concrete-technical-design--2026-12-25), M073 is newer:
+
+- No periodic checkpoints. Changed blocks stream continuously, and a pass closes into a consistent point.
+- Encoding follows `ValueSchema<T>` instead of source generation (planner decision).
+
+Two proposals were rejected on the way: a snapshot every 5 seconds, and restoring the original runtime IDs.
+
+
+## M073 rework — 2027-01-02
+
+Owner accepted SP1 ([findings and raw evidence](https://github.com/carlrabbit/dotnet-ai-first-2d-game-engine/tree/5ac6130ce7badfbfd3e5616dc5ce41446fe7a3d6/engine/scratchpads/m073-dirty-capture)). The original block implementation at `4d49d034` remains unaccepted. P1–P8 are agreed and replace the block/convergence decision above: per-key byte flags, atomic raw logical-record capture into reusable segments, single-flight async writer, one SQLite transaction per point, deliberate explicit-save pause only until capture handoff or exact-point reuse (author may pause longer), fresh recovery baseline without gating simulation, streamed restoration, semantic spatial compatibility and explicit exact-content dependencies, host Pump and focused validation. SP1 established accumulation/locality and first-buffer growth risks, not writer performance; no copy-on-write or further scratchpad required. Operative delivery plan: [M073 rework](../milestones/MILESTONE-073-persistence-save-and-restore.md). No code delivery implied.
+
+
+Readiness review R01–R08 accepted 2027-01-02: explicit dirty-to-batch ownership before worker visibility; keep single flight reserved through named publication while gameplay may resume after capture; recovery readiness is not a simulation gate; existing fixed coordinate convention and named contexts instead of speculative abstraction; scoped local Windows file ownership; evidence-led locality without mandatory crossover; additive enum compatibility and consolidated managed-allocation contract. See M073 and ledger R2 for superseded outcomes.
+
+
+**Delivery reconciliation, 2027-01-02:** M073 accepted at `5eed4a78` (PR #51) after C1. The [operative persistence contract](../greenfield/persistence.md) supersedes these research proposals for implementation. Key-order capture alone was selected from locality measurements; fixed-sample allocation and independent-process publication evidence added in C1. No further scratchpad or convergence scheme needed. See milestone completion note for evidence and unqualified cases.

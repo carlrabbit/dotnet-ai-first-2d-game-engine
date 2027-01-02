@@ -157,12 +157,62 @@ public sealed class ActivityGroup
         return activity;
     }
 
+    internal void Declare(SaveDeclaration save)
+    {
+        save.Saved(Roots);
+        foreach (var branch in Branches)
+        {
+            save.Saved(branch);
+        }
+
+        save.Saved(Queue);
+        foreach (var (_, _, queue) in _consumers)
+        {
+            save.Saved(queue);
+        }
+
+        foreach (var slot in _slots)
+        {
+            save.Saved(slot.Untyped);
+        }
+
+        var list = $"activity.{Name}";
+        save.EngineNames(list, [.. _compiled.Select(a => a.Name)]);
+        save.Reference(Roots, "Activity", list);
+        save.Reference(Roots, "Reason", "activity.texts");
+        save.Reference(Roots, "Blocker", "activity.texts");
+
+        var groupSlots = _slots.Select(s => s.Untyped).ToArray();
+        foreach (var activity in _compiled)
+        {
+            var graph = $"activity.graph.{Name}.{activity.Name}";
+            var slots = activity.Slots.Select(s => s.Untyped).ToArray();
+            string[] shape =
+            [
+                .. activity.Nodes.Select(n => $"{n.Path}|{KindOf(n)}"),
+                $"branches|{activity.BranchCount}",
+                .. slots.Select(s => $"slot|{s.Name}").Order(StringComparer.Ordinal),
+            ];
+            save.EngineNames(graph, shape);
+            save.Graphs.Add(new(
+                Roots, activity.Index, graph, [.. Branches], activity.BranchCount, groupSlots, slots,
+                status => (ActivityStatus)status is ActivityStatus.Running or ActivityStatus.Suspended or ActivityStatus.Ending));
+        }
+    }
+
+    private static string KindOf(Node node)
+    {
+        var name = node.GetType().Name;
+        var generic = name.IndexOf('`', StringComparison.Ordinal);
+        return generic < 0 ? name : name[..generic];
+    }
+
     internal TSlot Slot<TSlot>((string Kind, Type Type, int Index) key, Func<SimulationWorld, string, TSlot> create)
         where TSlot : Slot
     {
         if (!_keyed.TryGetValue(key, out var slot))
         {
-            slot = create(Runtime.World, $"{Name}.{key.Kind}.{key.Type}.{key.Index}");
+            slot = create(Runtime.World, $"{Name}.{key.Kind}.{SaveNames.Of(key.Type)}.{key.Index}");
             _keyed.Add(key, slot);
             _slots.Add(slot);
         }

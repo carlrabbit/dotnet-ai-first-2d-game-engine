@@ -13,6 +13,8 @@
     <PackageVersion Include="TUnit" Version="1.45.29" />
     <!-- Polygon construction for navigation only; referenced by Engine.Navigation alone. BSD-3-Clause. -->
     <PackageVersion Include="NetTopologySuite" Version="2.6.0" />
+    <!-- The save and recovery file; referenced by Engine.Persistence alone. Brings SQLitePCLRaw. MIT. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>
 </Project>

@@ -59,6 +59,12 @@ public sealed class MassPolicy
 
     public ComponentStore<Weight> Weights { get; }
 
+    public void Declare(SaveDeclaration save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        save.Saved(Weights);
+    }
+
     public AccessSet ReadAccess { get; }
 
     public AccessSet WriteAccess { get; }

@@ -293,6 +293,8 @@ public sealed partial class MovementService
     {
         context.Write(Movers).Set(actor, new Mover
         {
+            // No group: the default group number would name the first one, which a saved game has to find.
+            Owner = MovementOwner.Direct(),
             Token = mover.Token,
             Request = mover.Request,
             Transition = mover.Transition,
