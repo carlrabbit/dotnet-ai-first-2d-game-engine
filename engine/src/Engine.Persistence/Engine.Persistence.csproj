@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../Engine.Simulation/Engine.Simulation.csproj" />
     <InternalsVisibleTo Include="Engine.Persistence.Tests" />
+    <InternalsVisibleTo Include="Engine.Benchmarks" />
   </ItemGroup>
 </Project>

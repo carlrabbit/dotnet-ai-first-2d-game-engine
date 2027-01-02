@@ -25,28 +25,77 @@ public static class SavedGame
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(compose);
         List<PersistenceIssue> issues = [];
-        var content = SaveContent.Read(path, issues);
-        if (content is null)
+
+        // A recovery file is held while it is read, so that nothing deletes or opens it meanwhile.
+        Lease? lease = null;
+        if (SavedFile.IsRecovery(path) && File.Exists(path) && (lease = Lease.TryAcquire(path)) is null)
         {
+            issues.Add(new("file.locked", "A running session holds the file."));
             return new(null, issues);
         }
 
-        var game = compose();
-        var world = game.Clock.World;
-        if (world.EntityCount != 0 || game.Clock.Now != SimulationInstant.Zero ||
-            world.Stores.Any(s => s.Shape.Kind is StoreKind.Relationship or StoreKind.Request && !s.IsEmpty))
+        try
         {
-            issues.Add(new("world.populated", "Composing must not create state; a new game populates after it."));
-            return new(null, issues);
+            var game = Restore(path, compose, issues);
+            return new(issues.Count == 0 ? game : null, issues);
+        }
+        finally
+        {
+            if (lease is not null)
+            {
+                SavedFile.Release(lease);
+            }
+        }
+    }
+
+    private static TGame? Restore<TGame>(string path, Func<TGame> compose, List<PersistenceIssue> issues)
+        where TGame : class, IPersistentGame
+    {
+        TGame game;
+        Composition composition;
+        using (var content = SaveContent.Open(path, issues))
+        {
+            if (content is null)
+            {
+                return null;
+            }
+
+            game = compose();
+            var world = game.Clock.World;
+            if (world.EntityCount != 0 || game.Clock.Now != SimulationInstant.Zero ||
+                world.Stores.Any(s => s.Shape.Kind is StoreKind.Relationship or StoreKind.Request && !s.IsEmpty))
+            {
+                issues.Add(new("world.populated", "Composing must not create state; a new game populates after it."));
+                return null;
+            }
+
+            composition = Composition.Build(game, issues);
+            if (issues.Count != 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                new Loader(content, composition, issues).Run();
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException exception)
+            {
+                issues.Add(SavedFile.Failure(exception));
+            }
+            catch (OutOfMemoryException)
+            {
+                issues.Add(new("state.invalid", "The file asks for more memory than there is."));
+            }
         }
 
-        var composition = Composition.Build(game, issues);
+        // The file is closed; the checks and the game's own refilling see only the new world.
         if (issues.Count == 0)
         {
-            new Loader(content, composition, issues).Run(game);
+            Loader.Finish(game, composition, issues);
         }
 
-        return new(issues.Count == 0 ? game : null, issues);
+        return game;
     }
 }
 
@@ -58,6 +107,9 @@ internal sealed class Loader
     private readonly List<PersistenceIssue> _issues;
     private readonly HashSet<(string Code, string? Store, string? Name)> _reported = [];
     private readonly Dictionary<SavedStore, Part> _matches = [];
+
+    // Scratch for one decoded record.
+    private byte[] _decoded = [];
 
     // The entity table as saved, by index.
     private (uint Generation, uint Issued, bool Alive)[] _saved = [];
@@ -84,11 +136,15 @@ internal sealed class Loader
 
     private SaveDeclaration Save => _composition.Save;
 
-    public void Run(IPersistentGame game)
+    public void Run()
     {
-        CompareMaps();
+        CompareDependencies();
         var periodic = ReadPeriodic();
-        ReadEntities();
+        if (periodic is null || !ReadEntities() || !ReadRequestSlots())
+        {
+            return;
+        }
+
         Match();
         FindEndedRuns();
         CheckStores();
@@ -127,20 +183,16 @@ internal sealed class Loader
         }
         catch (Refused)
         {
-            return;
         }
         catch (SimulationException exception)
         {
             // An invariant, or content that contradicts itself.
             Report("state.invalid", exception.Message);
-            return;
         }
         finally
         {
             world.Resume(silenced);
         }
-
-        Finish(game);
     }
 
     private sealed class Refused : Exception;
@@ -155,71 +207,124 @@ internal sealed class Loader
 
     private void Damaged(string message, string? store = null) => Report("file.damaged", message, store);
 
-    private void CompareMaps()
+    // Only what this build declares as required is compared; geometry as such is not.
+    private void CompareDependencies()
     {
-        var saved = _content.Meta.Keys.Where(k => k.StartsWith("map:", StringComparison.Ordinal)).Select(k => k[4..]);
-        foreach (var name in saved.Union(Save.Maps.Keys, StringComparer.Ordinal).ToArray())
+        foreach (var (name, hash) in Save.Maps)
         {
-            var was = _content.Meta.GetValueOrDefault("map:" + name) as string;
-            if (was != Save.Maps.GetValueOrDefault(name))
+            if (_content.Meta.GetValueOrDefault("map:" + name) as string != hash)
             {
-                Report("content.map", $"The map '{name}' is not the one of the save.", name: name);
+                Report("content.map", $"The content '{name}' is not the one of the save.", name: name);
             }
         }
     }
 
-    private Dictionary<string, (SimulationInstant Next, SimulationInstant Last, bool Exhausted)> ReadPeriodic()
+    // The count, then for each system: length and name, next due, last success, exhausted.
+    private Dictionary<string, (SimulationInstant Next, SimulationInstant Last, bool Exhausted)>? ReadPeriodic()
     {
         var result = new Dictionary<string, (SimulationInstant, SimulationInstant, bool)>(StringComparer.Ordinal);
         ReadOnlySpan<byte> data = _content.Periodic;
-        var count = BinaryPrimitives.ReadInt32LittleEndian(data);
-        data = data[4..];
-        for (var i = 0; i < count; i++)
-        {
-            var length = BinaryPrimitives.ReadInt32LittleEndian(data);
-            var name = Encoding.UTF8.GetString(data.Slice(4, length));
-            data = data[(4 + length)..];
-            result[name] = (
-                new(BinaryPrimitives.ReadInt64LittleEndian(data)),
-                new(BinaryPrimitives.ReadInt64LittleEndian(data[8..])),
-                data[16] != 0);
-            data = data[17..];
-        }
-
-        return result;
-    }
-
-    private void ReadEntities()
-    {
-        var table = _content.Stores.Values.FirstOrDefault(s => s.Name == Format.Entities);
-        if (table is null)
-        {
-            Damaged("The entity table is missing.");
-            return;
-        }
-
-        var rows = new List<(int Index, uint Generation, uint Issued, bool Alive)>();
-        foreach (var (_, data) in table.Blocks)
+        var now = _content.Now.Ticks;
+        if (data.Length >= 4)
         {
             var count = BinaryPrimitives.ReadInt32LittleEndian(data);
+            data = data[4..];
             for (var i = 0; i < count; i++)
             {
-                var row = data.AsSpan(4 + (i * 13), 13);
-                rows.Add((
-                    BinaryPrimitives.ReadInt32LittleEndian(row),
-                    BinaryPrimitives.ReadUInt32LittleEndian(row[4..]),
-                    BinaryPrimitives.ReadUInt32LittleEndian(row[8..]),
-                    row[12] != 0));
+                if (data.Length < 4)
+                {
+                    break;
+                }
+
+                var length = BinaryPrimitives.ReadInt32LittleEndian(data);
+                if (length < 0 || length > data.Length - 21)
+                {
+                    break;
+                }
+
+                var name = Encoding.UTF8.GetString(data.Slice(4, length));
+                data = data[(4 + length)..];
+                var next = BinaryPrimitives.ReadInt64LittleEndian(data);
+                var last = BinaryPrimitives.ReadInt64LittleEndian(data[8..]);
+                var exhausted = data[16];
+                data = data[17..];
+
+                // At a settled instant every schedule that runs on is due later.
+                // The last success may lie ahead: a system starts with its first occurrence as the baseline.
+                if (exhausted > 1 || last < 0 || (exhausted == 0 && next <= now) ||
+                    !result.TryAdd(name, (new(next), new(last), exhausted == 1)))
+                {
+                    Report("state.invalid", $"The schedule of '{name}' is impossible at the saved instant.");
+                    return null;
+                }
+            }
+
+            if (result.Count == count && data.IsEmpty)
+            {
+                return result;
             }
         }
 
-        _saved = new (uint, uint, bool)[rows.Count == 0 ? 0 : rows.Max(r => r.Index) + 1];
-        foreach (var row in rows)
+        Damaged("The periodic schedules are cut off or have a wrong length.");
+        return null;
+    }
+
+    // Every slot that was ever used is a record, so the keys run from 0 without a gap: nothing is sized from a
+    // number the file merely states.
+    private bool ReadEntities()
+    {
+        var table = _content.Stores.Values.FirstOrDefault(s => s.Name == Format.Entities);
+        if (table is not { Kind: StoreKind.Entities })
         {
-            _saved[row.Index] = (row.Generation, row.Issued, row.Alive);
+            Damaged("The entity table is missing.");
+            return false;
         }
 
-        _live = new EntityId[_saved.Length];
+        _saved = new (uint, uint, bool)[table.Rows];
+        _live = new EntityId[table.Rows];
+        using var records = _content.Records(table);
+        for (var index = 0; records.Step(); index++)
+        {
+            var row = records.Blob(1);
+            if (records.Integer(0) != index || row.Length != 9)
+            {
+                Damaged("The entity table has a gap or a record of the wrong length.", table.Name);
+                return false;
+            }
+
+            var generation = BinaryPrimitives.ReadUInt32LittleEndian(row);
+            var issued = BinaryPrimitives.ReadUInt32LittleEndian(row[4..]);
+            if (row[8] > 1 || generation > issued || generation == 0)
+            {
+                Report("state.invalid", $"The entity slot {index} has impossible generations.", table.Name);
+                return false;
+            }
+
+            _saved[index] = (generation, issued, row[8] == 1);
+        }
+
+        return true;
+    }
+
+    private bool ReadRequestSlots()
+    {
+        foreach (var queue in _content.Stores.Values.Where(s => s.Kind == StoreKind.Request))
+        {
+            using var records = _content.Records(queue);
+            for (var slot = 0; records.Step(); slot++)
+            {
+                var row = records.Blob(1);
+                if (records.Integer(0) != slot || row.Length < 5 || row[4] > 1 ||
+                    BinaryPrimitives.ReadUInt32LittleEndian(row) == 0 ||
+                    (row[4] == 0 ? row.Length != 5 : row.Length < 13 || BinaryPrimitives.ReadInt64LittleEndian(row[5..]) is < 0 or long.MaxValue))
+                {
+                    Damaged($"'{queue.Name}' has a gap or a malformed request slot.", queue.Name);
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private void Match()
@@ -263,16 +368,13 @@ internal sealed class Loader
             return false;
         }
 
-        foreach (var (_, data) in saved.Blocks)
+        using var records = _content.Records(saved);
+        while (records.Step())
         {
-            var count = BinaryPrimitives.ReadInt32LittleEndian(data);
-            for (var i = 0; i < count; i++)
+            var index = (int)records.Integer(0);
+            if (!_endedActors.Any(e => e.Entity == index && saved.Name.StartsWith(e.Group + ".", StringComparison.Ordinal)))
             {
-                var index = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4 + (i * saved.RowSize)));
-                if (!_endedActors.Any(e => e.Entity == index && saved.Name.StartsWith(e.Group + ".", StringComparison.Ordinal)))
-                {
-                    return false;
-                }
+                return false;
             }
         }
 
@@ -298,44 +400,50 @@ internal sealed class Loader
                 continue;
             }
 
-            foreach (var (_, data) in match.Key.Blocks)
+            var part = match.Value.Shape.Parts[0];
+            var size = Format.EncodedSize(part);
+            var activityAt = EncodedOffset(part, reference.Offset);
+            var statusAt = EncodedOffset(part, status.Offset);
+            using var records = _content.Records(match.Key);
+            while (records.Step())
             {
-                var count = BinaryPrimitives.ReadInt32LittleEndian(data);
-                for (var i = 0; i < count; i++)
+                var entity = (int)records.Integer(0);
+                var row = records.Blob(1);
+                if (row.Length != 4 + size || (uint)entity >= (uint)_saved.Length)
                 {
-                    var row = data.AsSpan(4 + (i * match.Key.RowSize), match.Key.RowSize);
-                    var entity = BinaryPrimitives.ReadInt32LittleEndian(row);
-                    var number = BinaryPrimitives.ReadInt32LittleEndian(row[(4 + EncodedOffset(match.Value.Shape.Parts[0], reference.Offset))..]);
-                    if (!savedActivities.TryGetValue(number - current.First, out var activity) &&
-                        !savedActivities.TryGetValue(number, out activity))
-                    {
-                        continue;
-                    }
+                    // Reported when the records are decoded.
+                    continue;
+                }
 
-                    var index = IndexOf(current.Names, activity.Name);
-                    var graph = roots.FirstOrDefault(g => g.Number == current.First + index);
-                    if (index < 0 || graph is null || SameGraph(graph))
-                    {
-                        continue;
-                    }
+                var number = BinaryPrimitives.ReadInt32LittleEndian(row[(4 + activityAt)..]);
+                if (!savedActivities.TryGetValue(number - current.First, out var activity) &&
+                    !savedActivities.TryGetValue(number, out activity))
+                {
+                    continue;
+                }
 
-                    var state = BinaryPrimitives.ReadInt32LittleEndian(row[(4 + EncodedOffset(match.Value.Shape.Parts[0], status.Offset))..]);
-                    if (graph.InProgress(state))
-                    {
-                        Report(
-                            "content.graph",
-                            $"The activity '{activity.Name}' of '{group}' has changed and an actor is in the middle of it.",
-                            match.Key.Name,
-                            activity.Name);
-                        continue;
-                    }
+                var index = IndexOf(current.Names, activity.Name);
+                var graph = roots.FirstOrDefault(g => g.Number == current.First + index);
+                if (index < 0 || graph is null || SameGraph(graph))
+                {
+                    continue;
+                }
 
-                    _ended.Add((graph, entity));
-                    _endedActors.Add((group, entity));
-                    foreach (var store in graph.Branches.Concat(graph.GroupSlots))
-                    {
-                        _dropped.Add((store, entity));
-                    }
+                if (graph.InProgress(BinaryPrimitives.ReadInt32LittleEndian(row[(4 + statusAt)..])))
+                {
+                    Report(
+                        "content.graph",
+                        $"The activity '{activity.Name}' of '{group}' has changed and an actor is in the middle of it.",
+                        match.Key.Name,
+                        activity.Name);
+                    continue;
+                }
+
+                _ended.Add((graph, entity));
+                _endedActors.Add((group, entity));
+                foreach (var store in graph.Branches.Concat(graph.GroupSlots))
+                {
+                    _dropped.Add((store, entity));
                 }
             }
         }
@@ -388,19 +496,16 @@ internal sealed class Loader
         foreach (var saved in _content.Stores.Values.Where(s => s.Kind == StoreKind.Request).OrderBy(s => s.Id))
         {
             _matches.TryGetValue(saved, out var part);
-            foreach (var (_, data) in saved.Blocks)
+            using var records = _content.Records(saved);
+            while (records.Step())
             {
-                var count = BinaryPrimitives.ReadInt32LittleEndian(data);
-                for (var i = 0; i < count; i++)
+                var slot = (int)records.Integer(0);
+                var row = records.Blob(1);
+                var generation = BinaryPrimitives.ReadUInt32LittleEndian(row);
+                _issuedSlots[(saved.Id, slot)] = generation;
+                if (part is not null && row[4] == 1)
                 {
-                    var row = data.AsSpan(4 + (i * saved.RowSize));
-                    var slot = BinaryPrimitives.ReadInt32LittleEndian(row);
-                    var generation = BinaryPrimitives.ReadUInt32LittleEndian(row[4..]);
-                    _issuedSlots[(saved.Id, slot)] = generation;
-                    if (part is not null && BinaryPrimitives.ReadInt64LittleEndian(row[8..]) >= 0)
-                    {
-                        _requests[(saved.Id, slot)] = (generation, part.Store!.RestoreSlot(live: true));
-                    }
+                    _requests[(saved.Id, slot)] = (generation, part.Store!.RestoreSlot(live: true));
                 }
             }
         }
@@ -411,10 +516,23 @@ internal sealed class Loader
         var restored = _matches.OrderBy(m => m.Value.Id).ToArray();
         foreach (var (saved, part) in restored)
         {
-            var translation = new Translation(this, part);
-            foreach (var (block, data) in saved.Blocks)
+            // A dense store holds every address; a different number of cells is a different layout.
+            if (saved.Kind == StoreKind.Dense && saved.Rows != part.Store!.KeyCapacity)
             {
-                Block(saved, part, translation, block, data);
+                Report("content.layout", $"The size of '{saved.Name}' has changed.", saved.Name);
+                continue;
+            }
+
+            var translation = new Translation(this, part);
+            var element = part.Shape.Parts.Sum(Format.EncodedSize);
+            var position = 0;
+            using var records = _content.Records(saved);
+            while (records.Step())
+            {
+                if (!Record(saved, part, translation, element, position++, (int)records.Integer(0), records.Blob(1)))
+                {
+                    return;
+                }
             }
         }
 
@@ -432,94 +550,123 @@ internal sealed class Loader
         }
     }
 
-    private void Block(SavedStore saved, Part part, Translation translation, int block, byte[] data)
+    // Every length and key is checked before anything is read or allocated from it.
+    private bool Record(
+        SavedStore saved, Part part, Translation translation, int element, int position, int savedKey, ReadOnlySpan<byte> payload)
     {
         var store = part.Store!;
-        var shape = part.Shape;
-        var count = BinaryPrimitives.ReadInt32LittleEndian(data);
-        var at = 4;
-        for (var row = 0; row < count; row++)
+        var owner = default(EntityId);
+        var key = 0;
+        long extra = 0;
+        var items = 1;
+        var header = 0;
+        switch (saved.Kind)
         {
-            var head = data.AsSpan(at, shape.HeaderSize);
-            at += shape.HeaderSize;
-            var owner = default(EntityId);
-            var key = 0;
-            long extra = 0;
-            var items = 1;
-            var skip = false;
-            switch (shape.Kind)
-            {
-                case StoreKind.Component or StoreKind.Sequence:
-                    var entity = BinaryPrimitives.ReadInt32LittleEndian(head);
-                    if ((uint)entity >= (uint)_saved.Length || !_saved[entity].Alive)
-                    {
-                        Damaged($"'{saved.Name}' has a row of an entity that does not exist.", saved.Name);
-                        return;
-                    }
-
-                    owner = _live[entity];
-                    key = owner.Index;
-                    skip = _dropped.Contains((store, entity));
-                    if (shape.Kind == StoreKind.Sequence)
-                    {
-                        extra = head[4];
-                        items = BinaryPrimitives.ReadInt32LittleEndian(head[5..]);
-                    }
-
-                    break;
-                case StoreKind.Dense:
-                    key = (block << saved.Shift) + row;
-                    if (key >= store.KeyCapacity)
-                    {
-                        Report("content.layout", $"The size of '{saved.Name}' has changed.", saved.Name);
-                        return;
-                    }
-
-                    break;
-                case StoreKind.Request:
-                    extra = BinaryPrimitives.ReadInt64LittleEndian(head[8..]);
-                    skip = extra < 0;
-                    key = skip ? 0 : _requests[(saved.Id, BinaryPrimitives.ReadInt32LittleEndian(head))].Handle.Slot;
-                    break;
-            }
-
-            var encoded = items * shape.Parts.Sum(Format.EncodedSize);
-            if (!skip)
-            {
-                var raw = translation.Decode(data.AsSpan(at, encoded), items);
-                if (_issues.Count == 0)
+            case StoreKind.Component or StoreKind.Sequence:
+                header = saved.Kind == StoreKind.Component ? 4 : 9;
+                if (payload.Length < header)
                 {
-                    store.RestoreRow(_frame, owner, key, extra, raw);
+                    return Malformed(saved);
                 }
-            }
 
-            at += encoded;
+                if ((uint)savedKey >= (uint)_saved.Length || !_saved[savedKey].Alive ||
+                    _saved[savedKey].Generation != BinaryPrimitives.ReadUInt32LittleEndian(payload))
+                {
+                    Damaged($"'{saved.Name}' has a row of an entity that does not exist.", saved.Name);
+                    return false;
+                }
+
+                owner = _live[savedKey];
+                key = owner.Index;
+                if (saved.Kind == StoreKind.Sequence)
+                {
+                    extra = payload[4];
+                    items = BinaryPrimitives.ReadInt32LittleEndian(payload[5..]);
+                    if (extra >= SequenceClasses || items < 0 || items > 1L << (int)(extra + 2))
+                    {
+                        return Malformed(saved);
+                    }
+                }
+
+                break;
+            case StoreKind.Dense:
+                key = savedKey;
+                if (savedKey != position)
+                {
+                    return Malformed(saved);
+                }
+
+                break;
+            case StoreKind.Relationship:
+                break;
+            case StoreKind.Request:
+                // The slots themselves were checked before any identity was made.
+                if (payload[4] == 0)
+                {
+                    return true;
+                }
+
+                header = 13;
+                extra = BinaryPrimitives.ReadInt64LittleEndian(payload[5..]);
+                key = _requests[(saved.Id, savedKey)].Handle.Slot;
+                break;
+            default:
+                return Malformed(saved);
         }
+
+        if (payload.Length != header + ((long)items * element))
+        {
+            return Malformed(saved);
+        }
+
+        if (saved.Kind is StoreKind.Component && _dropped.Contains((store, savedKey)))
+        {
+            return true;
+        }
+
+        var raw = translation.Decode(payload[header..], items, ref _decoded);
+        if (_issues.Count == 0)
+        {
+            store.RestoreRow(_frame, owner, key, extra, raw);
+        }
+
+        return true;
     }
 
-    private void Finish(IPersistentGame game)
+    // The same as SequenceStore: the capacity of class c is 4 << c.
+    private const int SequenceClasses = 24;
+
+    private bool Malformed(SavedStore saved)
     {
-        var clock = _composition.Clock;
-        var world = _composition.World;
-        var read = AccessSet.Of([.. world.Stores.Select(Access.Read)]);
+        Damaged($"'{saved.Name}' has a record with a wrong length, count or key.", saved.Name);
+        return false;
+    }
+
+    public static void Finish(IPersistentGame game, Composition composition, List<PersistenceIssue> issues)
+    {
+        var clock = composition.Clock;
+        var read = AccessSet.Of([.. composition.World.Stores.Select(Access.Read)]);
         var operation = Operation.Define<Action<SimContext>, bool>("persistence.after-load", read, static (context, body) =>
         {
             body(context);
             return true;
         });
 
-        foreach (var check in Save.Checks)
+        foreach (var check in composition.Save.Checks)
         {
             clock.Execute(operation, context =>
             {
                 foreach (var finding in check(context))
                 {
-                    Report("state.invalid", finding);
+                    if (!issues.Any(i => i.Code == "state.invalid" && i.Message == finding))
+                    {
+                        issues.Add(new("state.invalid", finding));
+                    }
                 }
             });
         }
 
-        if (_issues.Count != 0)
+        if (issues.Count != 0)
         {
             return;
         }
@@ -710,13 +857,20 @@ internal sealed class Loader
             }
         }
 
-        public byte[] Decode(ReadOnlySpan<byte> encoded, int items)
+        public ReadOnlySpan<byte> Decode(ReadOnlySpan<byte> encoded, int items, ref byte[] scratch)
         {
             var repeats = _part.Shape.Kind == StoreKind.Sequence;
-            var raw = new byte[repeats ? checked(items * _size) : _size];
+            var length = repeats ? checked(items * _size) : _size;
+            if (scratch.Length < length)
+            {
+                scratch = new byte[Math.Max(length, scratch.Length * 2)];
+            }
+
+            var raw = scratch.AsSpan(0, length);
+            raw.Clear();
             for (var item = 0; item < (repeats ? items : 1); item++)
             {
-                var value = repeats ? raw.AsSpan(item * _size, _size) : raw;
+                var value = repeats ? raw.Slice(item * _size, _size) : raw;
 
                 // Identities first, then declared fields, then types from the innermost to the outermost.
                 for (var i = 0; i < _part.Shape.Parts.Length; i++)
@@ -732,7 +886,14 @@ internal sealed class Loader
 
                 foreach (var (at, translator) in _translators)
                 {
-                    translator.Apply(value.Slice(at, translator.Size), _names);
+                    try
+                    {
+                        translator.Apply(value.Slice(at, translator.Size), _names);
+                    }
+                    catch (Exception) when (_loader._issues.Count != 0)
+                    {
+                        // A translation that was given a number with no name; that is already reported.
+                    }
                 }
 
                 _reset?.Apply(value);

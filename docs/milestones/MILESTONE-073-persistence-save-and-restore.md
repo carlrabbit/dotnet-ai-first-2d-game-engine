@@ -292,4 +292,28 @@ Reconcile docs/greenfield/persistence.md (primary operative contract), simulatio
 
 ## Completion note
 
-Rework outstanding. Original implementation and its reported tests at 4d49d0344ebf3211abc8c036564eb4bd12966e63 are not acceptance. Planner reviewed architecture against source and accepted SP1 evidence; no code or test executed for this revision yet.
+Rework delivered 2027-01-02 on PR #51, from planning baseline `1f25987d`, and returned for planner review. Nothing is merged. The implementation at `4d49d034` and its results are not used as evidence; its persistence code was replaced.
+
+**Checks, Windows x64, .NET SDK 10.0.404, from `engine/`.**
+
+- Preflight at the baseline before any change: `dotnet build -c Release Engine.slnx` without warnings or errors; `Engine.Persistence.Tests` 80/80, which includes the native SQLite load, a killed writing child, the exclusive lock, `VACUUM INTO` and `MoveFileExW`.
+- After the rework: `dotnet build -c Release Engine.slnx` 0 warnings, 0 errors. `dotnet test --project tests/<name> -c Release` for each of the eight projects: Persistence 116/116, Simulation 358/358, Gameplay 197/197, Navigation 251/251, Planning 89/89, Search 26/26, Multimedia 141/141, Viewer 52/52.
+- Measurements: `dotnet run -c Release --project benchmarks/Engine.Benchmarks -- persistence`, one run; results in the [persistence contract](../greenfield/persistence.md#memory-and-cost). Direct process-wide measurement was used instead of BenchmarkDotNet, because one operation spans the host and the writer thread.
+
+**Decisions and deviations.**
+
+- Traversal is by key only. It is 30 times cheaper than a slot walk for 200 changed of 1M, and about 4.7 times slower (67 against 14 ms) when every row of a fragmented 1M store is dirty. No crossover was added.
+- 16 buffer segments (1 MiB) are allocated at `Attach`; the release policy is in the contract.
+- The save format is version 2. Files of the unaccepted implementation are refused (`file.format`).
+- A save that waits behind a write which then fails is failed with that error.
+- `NavigationService` and the perception example no longer declare geometry hashes. No coordinate fact beyond context names is declared: no authored value that would change the meaning of a stored position exists.
+- Destinations are refused more broadly than strictly needed (for example any `~1` name and any name containing `.recovery`).
+
+**Limits and unverified cases.**
+
+- Disk cost of scattered changes follows SQLite pages: 200 scattered changed records of 100k wrote about 1 MB.
+- A load takes several times the memory it leaves behind while it runs (296 MB against 67 MB for 1M rows).
+- The branch in which a failed `COMMIT` cannot be read back (`file.unresolved`) is not exercised by a test; the readable outcome is.
+- Two publishers of one destination are shown with a held lock file in one process, not with two running games. Aliases made by `SUBST` drives or by changing links during a save are not covered.
+- A checksum-valid file may state a large sequence capacity within the format's classes; running out of memory is reported as an issue.
+- Linux, NativeAOT and power loss are not qualified.

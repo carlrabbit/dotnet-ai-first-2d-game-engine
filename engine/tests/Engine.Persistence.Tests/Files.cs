@@ -13,12 +13,11 @@ internal sealed class Folder : IDisposable
 
     public string File(string name) => Path.Combine(Root, name);
 
-    public PersistenceOptions Options(int buffers = 64, Action<string>? probe = null) => new()
+    public PersistenceOptions Options(Action<string>? probe = null) => new()
     {
         RecoveryDirectory = Recovery,
         Build = "test",
-        Buffers = buffers,
-        PassPause = TimeSpan.Zero,
+        CaptureInterval = TimeSpan.Zero,
         Probe = probe,
         FirstRetry = TimeSpan.FromMilliseconds(20),
     };
@@ -38,6 +37,36 @@ internal sealed class Folder : IDisposable
 
 internal static class Saves
 {
+    /// <summary>Pumps until the state is as wanted.</summary>
+    public static PersistenceStatus PumpUntil(this PersistenceSession session, Func<PersistenceStatus, bool> done)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            var status = session.Pump();
+            if (done(status))
+            {
+                return status;
+            }
+
+            if (started.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                throw new InvalidOperationException($"Not reached: {status}");
+            }
+
+            Thread.Sleep(1);
+        }
+    }
+
+    /// <summary>Pumps until the writer is idle and a point shows the current instant with nothing left over.</summary>
+    public static PersistenceStatus Settle(this PersistenceSession session)
+    {
+        // Twice: the first capture after an outstanding one takes what changed in between.
+        var first = session.PumpUntil(s => s is { Writer: WriterState.Idle, Point: > 0 });
+        _ = first;
+        return session.PumpUntil(s => s is { Writer: WriterState.Idle, Lag.Microseconds: 0 });
+    }
+
     /// <summary>Saves the current instant and waits for the file.</summary>
     public static void Save(this PersistenceSession session, string path, bool expectSaved)
     {

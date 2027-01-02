@@ -35,7 +35,7 @@ public class HostTests
     private static void Frame(DecisionWorld game, PersistenceSession session)
     {
         game.Clock.AdvanceBy(SimulationDuration.FromMilliseconds(100));
-        session.Stream(256 * 1024);
+        session.Pump();
     }
 
     [Test]
@@ -48,7 +48,7 @@ public class HostTests
             RecoveryDirectory = folder.Recovery,
             Build = "1.0",
             Settings = settings,
-            PassPause = TimeSpan.Zero,
+            CaptureInterval = TimeSpan.Zero,
         };
         var savePath = folder.File("game.save");
 

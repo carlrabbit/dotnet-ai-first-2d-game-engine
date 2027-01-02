@@ -183,7 +183,7 @@ One batch resolves all paths over the same semantic time, ending at the batch. A
 
 A run holds movement once. A second `Acquire` while it does is refused with `movement.held` and changes nothing, so movement scopes of one run cannot nest or overlap; forked branches that both move fail the activity, and cleanup releases what was acquired. Scopes one after another are fine. For the same reason the public `Release` refuses (`movement.held`) control that a live run holds. Movement is owned by the actor's run: ending, suspended or stale runs do not move at once. `ActivityRoot.Changed` and `ActivityGroup.RootClaim`/`TryReadRoot` were added for this; an actor's run counter refuses to wrap.
 
-**Saves (M073).** A [save](persistence.md) keeps the movers and their requests, not their routes: `Route`, `Leg`, `Waypoint`, the progress basis and the local maneuver apart from `DeferredSince` and `Data` are reset on load, and routes are found again. Policies, strategies, groups, areas, contexts and connections are saved by name. A released mover names no activity group.
+**Saves (M073).** A [save](persistence.md) keeps the movers and their requests, not their routes: `Route`, `Leg`, `Waypoint`, the progress basis and the local maneuver apart from `DeferredSince` and `Data` are reset on load, and routes are found again. Changed geometry does not reject a save and positions are not moved. Policies, strategies, groups, areas, contexts and connections are saved by name. A released mover names no activity group.
 
 ## Local locomotion (M069-F3)
 

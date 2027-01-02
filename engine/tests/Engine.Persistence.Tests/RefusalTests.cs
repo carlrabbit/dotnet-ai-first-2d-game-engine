@@ -101,7 +101,7 @@ public class RefusalTests
         game.Work(-1);
         var waiting = session.Save(folder.File("game.save"));
         game.Clock.AdvanceBy(SimulationDuration.Zero);
-        session.Stream(64 * 1024);
+        session.Pump();
         var asked = session.Save(folder.File("game.save"));
 
         await Assert.That(waiting.Error!.Code).IsEqualTo("save.faulted");
@@ -123,11 +123,11 @@ public class RefusalTests
         var ticket = session.Save(folder.File("game.save"));
 
         await Assert.That(ticket.Error!.Code).IsEqualTo("store.scratch");
-        await Assert.That(session.Stream(64 * 1024).Error!.Code).IsEqualTo("store.scratch");
+        await Assert.That(session.Pump().Issue!.Code).IsEqualTo("store.scratch");
 
         game.Hand(null);
         session.Save(folder.File("game.save"), expectSaved: true);
-        await Assert.That(session.Stream(0).Error).IsNull();
+        await Assert.That(session.Pump().Issue).IsNull();
     }
 
     [Test]
@@ -142,7 +142,7 @@ public class RefusalTests
         session.Finish(ticket, TimeSpan.FromSeconds(30));
 
         await Assert.That(ticket.Error!.Code).IsEqualTo("id.foreign");
-        await Assert.That(session.Stream(0).Error!.Code).IsEqualTo("id.foreign");
+        await Assert.That(session.Pump().Issue!.Code).IsEqualTo("id.foreign");
         await Assert.That(File.Exists(folder.File("game.save"))).IsFalse();
         await Assert.That(game.Clock.AdvanceBy(SimulationDuration.FromSeconds(1)).Status).IsEqualTo(AdvanceStatus.Reached);
     }

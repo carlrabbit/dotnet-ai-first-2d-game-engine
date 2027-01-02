@@ -11,13 +11,6 @@ namespace Engine.Persistence.Tests;
 /// </summary>
 internal sealed class WorldDump
 {
-    private sealed class Sink : IBlockSink
-    {
-        public readonly List<byte> Bytes = [];
-
-        public void Write(ReadOnlySpan<byte> bytes) => Bytes.AddRange(bytes);
-    }
-
     private readonly SimulationWorld _world;
     private readonly Dictionary<int, int> _ordinals = [];
     private readonly Dictionary<(int Queue, int Slot, uint Generation), string> _requests = [];
@@ -66,37 +59,67 @@ internal sealed class WorldDump
         return text.ToString();
     }
 
+    // Every existing record of a store, read through the capture of persistence with flags of its own.
+    private static List<(int Key, byte[] Record)> Records(Store store)
+    {
+        var buffer = new SegmentBuffer(new SegmentPool(4096));
+        var kept = store.Dirty;
+        store.Track();
+        var count = store.CaptureDirty(buffer);
+        store.Dirty = kept;
+        buffer.Rewind();
+        List<(int, byte[])> records = [];
+        for (var i = 0; i < count; i++)
+        {
+            var key = buffer.TakeInt32();
+            var length = buffer.TakeInt32();
+            records.Add((key, buffer.Take(length, new byte[length]).ToArray()));
+        }
+
+        return records;
+    }
+
     private List<string> Rows(Store store, string[] ignore)
     {
         var shape = store.Shape;
-        var sink = new Sink();
-        var end = store.KeyCapacity;
-        store.MeasureBlock(0, end, out var count);
-        store.CopyBlock(0, end, sink);
-        ReadOnlySpan<byte> raw = CollectionsMarshal.AsSpan(sink.Bytes);
         List<string> rows = [];
-        for (var row = 0; row < count; row++)
+        foreach (var (key, record) in Records(store))
         {
-            var head = raw[..shape.HeaderSize];
-            raw = raw[shape.HeaderSize..];
+            ReadOnlySpan<byte> raw = record;
             var text = new StringBuilder();
             var items = 1;
+            var free = false;
             switch (shape.Kind)
             {
                 case StoreKind.Component:
-                    text.Append('#').Append(_ordinals[BinaryPrimitives.ReadInt32LittleEndian(head)]).Append(' ');
+                    text.Append('#').Append(_ordinals[key]).Append(' ');
+                    raw = raw[4..];
                     break;
                 case StoreKind.Sequence:
-                    items = BinaryPrimitives.ReadInt32LittleEndian(head[5..]);
-                    text.Append('#').Append(_ordinals[BinaryPrimitives.ReadInt32LittleEndian(head)])
-                        .Append(" class ").Append(head[4]).Append(" count ").Append(items).Append(' ');
+                    items = BinaryPrimitives.ReadInt32LittleEndian(raw[5..]);
+                    text.Append('#').Append(_ordinals[key])
+                        .Append(" class ").Append(raw[4]).Append(" count ").Append(items).Append(' ');
+                    raw = raw[9..];
                     break;
                 case StoreKind.Dense:
-                    text.Append('[').Append(row).Append("] ");
+                    text.Append('[').Append(key).Append("] ");
+                    break;
+                case StoreKind.Request:
+                    free = raw[4] == 0;
                     break;
             }
 
-            var free = shape.Kind == StoreKind.Request && BinaryPrimitives.ReadInt64LittleEndian(head[8..]) < 0;
+            var generation = shape.Kind == StoreKind.Request ? BinaryPrimitives.ReadUInt32LittleEndian(raw) : 0;
+            if (free)
+            {
+                continue;
+            }
+
+            if (shape.Kind == StoreKind.Request)
+            {
+                raw = raw[13..];
+            }
+
             for (var item = 0; item < items; item++)
             {
                 foreach (var part in shape.Parts)
@@ -106,15 +129,9 @@ internal sealed class WorldDump
                 }
             }
 
-            if (free)
-            {
-                continue;
-            }
-
             if (shape.Kind == StoreKind.Request)
             {
-                _requests[(store.Id, BinaryPrimitives.ReadInt32LittleEndian(head), BinaryPrimitives.ReadUInt32LittleEndian(head[4..]))] =
-                    $"{store.Name}({text})";
+                _requests[(store.Id, key, generation)] = $"{store.Name}({text})";
             }
 
             rows.Add(text.ToString());

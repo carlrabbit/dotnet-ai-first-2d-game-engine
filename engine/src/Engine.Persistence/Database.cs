@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 
@@ -16,7 +15,7 @@ internal static class Sqlite
             Mode = mode,
             Pooling = false,
 
-            // A file another session holds is refused, not waited for.
+            // A file another connection holds is refused, not waited for.
             DefaultTimeout = 1,
         }.ToString());
         try
@@ -52,8 +51,8 @@ internal static class Sqlite
 }
 
 /// <summary>
-/// A statement prepared once. Running it allocates nothing, which <see cref="SqliteCommand"/> does not offer,
-/// and it takes a blob of any length from a span.
+/// A statement prepared once. Running it and reading its rows allocates nothing, which
+/// <see cref="SqliteCommand"/> does not offer, and blobs pass as spans.
 /// </summary>
 internal sealed class Statement : IDisposable
 {
@@ -74,7 +73,10 @@ internal sealed class Statement : IDisposable
 
     public Statement Bind(int index, ReadOnlySpan<byte> value)
     {
-        Check(raw.sqlite3_bind_blob(_statement, index, value));
+        // An empty span must stay an empty blob and not become NULL.
+        Check(value.IsEmpty
+            ? raw.sqlite3_bind_zeroblob(_statement, index, 0)
+            : raw.sqlite3_bind_blob(_statement, index, value));
         return this;
     }
 
@@ -94,6 +96,32 @@ internal sealed class Statement : IDisposable
         }
     }
 
+    /// <summary>Whether there is a next row; its columns are valid until the next call.</summary>
+    public bool Step()
+    {
+        var result = raw.sqlite3_step(_statement);
+        if (result == raw.SQLITE_ROW)
+        {
+            return true;
+        }
+
+        raw.sqlite3_reset(_statement);
+        if (result != raw.SQLITE_DONE)
+        {
+            Fail(result);
+        }
+
+        return false;
+    }
+
+    public bool IsInteger(int column) => raw.sqlite3_column_type(_statement, column) == raw.SQLITE_INTEGER;
+
+    public bool IsBlob(int column) => raw.sqlite3_column_type(_statement, column) == raw.SQLITE_BLOB;
+
+    public long Integer(int column) => raw.sqlite3_column_int64(_statement, column);
+
+    public ReadOnlySpan<byte> Blob(int column) => raw.sqlite3_column_blob(_statement, column);
+
     public void Dispose() => _statement.Dispose();
 
     private void Check(int result)
@@ -108,65 +136,51 @@ internal sealed class Statement : IDisposable
         throw new SqliteException($"SQLite error {result}: '{raw.sqlite3_errmsg(_database).utf8_to_string()}'.", result);
 }
 
-/// <summary>The working file of a session. Pending blocks carry the point after the last consistent one.</summary>
+/// <summary>The recovery database of a session: one row for each logical record of the last committed point.</summary>
 internal sealed class WorkingFile : IDisposable
 {
     public const string Schema = """
         CREATE TABLE meta    (key TEXT PRIMARY KEY, value);
         CREATE TABLE store   (id INTEGER PRIMARY KEY, name TEXT UNIQUE, kind TEXT, layout TEXT);
         CREATE TABLE name    (list TEXT, number INTEGER, name TEXT, fact TEXT, PRIMARY KEY (list, number));
-        CREATE TABLE block   (store INTEGER, block INTEGER, point INTEGER, crc INTEGER, data BLOB,
-                              PRIMARY KEY (store, block, point));
-        CREATE TABLE section (name TEXT, point INTEGER, crc INTEGER, data BLOB, PRIMARY KEY (name, point));
+        CREATE TABLE record  (store_id INTEGER, record_key INTEGER, crc INTEGER, payload BLOB,
+                              PRIMARY KEY (store_id, record_key)) WITHOUT ROWID;
+        CREATE TABLE section (name TEXT PRIMARY KEY, crc INTEGER, data BLOB);
         """;
 
-    private readonly Statement _begin;
-    private readonly Statement _commit;
-    private readonly Statement _rollback;
-    private readonly Statement _putBlock;
-    private readonly Statement _dropOlder;
-    private readonly Statement _dropBlock;
-    private readonly Statement _putSection;
-    private readonly Statement _dropSections;
-    private readonly Statement _putPoint;
-    private readonly Statement _putNow;
-    private readonly Statement _putWritten;
-    private readonly Statement _putName;
+    private readonly List<Statement> _statements = [];
+    private Statement _begin = null!;
+    private Statement _commit = null!;
+    private Statement _rollback = null!;
+    private Statement _put = null!;
+    private Statement _delete = null!;
+    private Statement _putSection = null!;
+    private Statement _putPoint = null!;
+    private Statement _putNow = null!;
+    private Statement _putWritten = null!;
+    private Statement _putName = null!;
 
     public WorkingFile(string path)
     {
         Path = path;
-        Connection = Sqlite.Open(path, SqliteOpenMode.ReadWriteCreate);
-        try
-        {
-            Sqlite.Execute(Connection, "PRAGMA locking_mode=EXCLUSIVE");
-            Sqlite.Execute(Connection, "PRAGMA journal_mode=WAL");
-            Sqlite.Execute(Connection, "PRAGMA synchronous=NORMAL");
-            Sqlite.Execute(Connection, "PRAGMA cache_size=-2000");
-            Sqlite.Execute(Connection, Schema);
-            _begin = new(Connection, "BEGIN IMMEDIATE");
-            _commit = new(Connection, "COMMIT");
-            _rollback = new(Connection, "ROLLBACK");
-            _putBlock = new(Connection, "INSERT OR REPLACE INTO block (store, block, point, crc, data) VALUES (?1, ?2, ?3, ?4, ?5)");
-            _dropOlder = new(Connection, "DELETE FROM block WHERE store = ?1 AND block = ?2 AND point < ?3");
-            _dropBlock = new(Connection, "DELETE FROM block WHERE store = ?1 AND block = ?2 AND point = ?3");
-            _putSection = new(Connection, "INSERT OR REPLACE INTO section (name, point, crc, data) VALUES ('periodic', ?1, ?2, ?3)");
-            _dropSections = new(Connection, "DELETE FROM section WHERE point < ?1");
-            _putPoint = new(Connection, "INSERT OR REPLACE INTO meta (key, value) VALUES ('point', ?1)");
-            _putNow = new(Connection, "INSERT OR REPLACE INTO meta (key, value) VALUES ('now', ?1)");
-            _putWritten = new(Connection, "INSERT OR REPLACE INTO meta (key, value) VALUES ('written', ?1)");
-            _putName = new(Connection, "INSERT OR REPLACE INTO name (list, number, name, fact) VALUES (?1, ?2, ?3, ?4)");
-        }
-        catch
-        {
-            Connection.Dispose();
-            throw;
-        }
+        Open(create: true);
     }
 
     public string Path { get; }
 
-    public SqliteConnection Connection { get; }
+    public SqliteConnection Connection { get; private set; } = null!;
+
+    public bool InTransaction => raw.sqlite3_get_autocommit(Connection.Handle!) == 0;
+
+    /// <summary>Opens the database again after an outcome that left the connection unusable.</summary>
+    public void Reopen()
+    {
+        Close();
+        Open(create: false);
+    }
+
+    /// <summary>The committed point; 0 before the first.</summary>
+    public long Point() => Sqlite.Scalar(Connection, "SELECT value FROM meta WHERE key = 'point'") as long? ?? 0;
 
     public void Begin() => _begin.Run();
 
@@ -175,49 +189,31 @@ internal sealed class WorkingFile : IDisposable
     public void Rollback()
     {
         // A failed statement may have ended the transaction already.
-        if (raw.sqlite3_get_autocommit(Connection.Handle!) == 0)
+        if (InTransaction)
         {
             _rollback.Run();
         }
     }
 
-    public void PutBlock(int store, int block, long point, ReadOnlySpan<byte> data) =>
-        _putBlock.Bind(1, store).Bind(2, block).Bind(3, point).Bind(4, Format.Crc(data)).Bind(5, data).Run();
+    public void Put(int store, int key, long crc, ReadOnlySpan<byte> payload) =>
+        _put.Bind(1, store).Bind(2, key).Bind(3, crc).Bind(4, payload).Run();
 
-    /// <summary>Makes a pending block current: what it replaces goes, and so does a block without rows.</summary>
-    public void Settle(int store, int block, long point, bool empty)
-    {
-        _dropOlder.Bind(1, store).Bind(2, block).Bind(3, point).Run();
-        if (empty)
-        {
-            _dropBlock.Bind(1, store).Bind(2, block).Bind(3, point).Run();
-        }
-    }
+    public void Delete(int store, int key) => _delete.Bind(1, store).Bind(2, key).Run();
+
+    public void PutName(string list, int number, string name, string fact) =>
+        _putName.Bind(1, list).Bind(2, number).Bind(3, name).Bind(4, fact).Run();
 
     public void PutPoint(long point, long now, ReadOnlySpan<byte> periodic)
     {
-        _putSection.Bind(1, point).Bind(2, Format.Crc(periodic)).Bind(3, periodic).Run();
-        _dropSections.Bind(1, point).Run();
+        _putSection.Bind(1, Format.Crc(periodic)).Bind(2, periodic).Run();
         _putNow.Bind(1, now).Run();
         _putWritten.Bind(1, DateTime.UtcNow.Ticks).Run();
         _putPoint.Bind(1, point).Run();
     }
 
-    public void PutName(string list, int number, string name, string fact) =>
-        _putName.Bind(1, list).Bind(2, number).Bind(3, name).Bind(4, fact).Run();
+    public void Dispose() => Close();
 
-    public void Dispose()
-    {
-        foreach (var statement in (ReadOnlySpan<Statement>)
-            [_begin, _commit, _rollback, _putBlock, _dropOlder, _dropBlock, _putSection, _dropSections, _putPoint, _putNow, _putWritten, _putName])
-        {
-            statement.Dispose();
-        }
-
-        Connection.Dispose();
-    }
-
-    /// <summary>Removes a file of a session with the files SQLite puts beside it.</summary>
+    /// <summary>Removes a database with the files SQLite puts beside it.</summary>
     public static void Delete(string path)
     {
         File.Delete(path);
@@ -225,28 +221,56 @@ internal sealed class WorkingFile : IDisposable
         File.Delete(path + "-shm");
         File.Delete(path + "-journal");
     }
-}
 
-internal static class AtomicFile
-{
-    private const int ReplaceExisting = 1;
-    private const int WriteThrough = 8;
-
-    /// <summary>Renames over an existing file and writes the rename through.</summary>
-    public static void Replace(string from, string to)
+    private void Open(bool create)
     {
-        if (!OperatingSystem.IsWindows())
+        Connection = Sqlite.Open(Path, create ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite);
+        try
         {
-            File.Move(from, to, overwrite: true);
+            Sqlite.Execute(Connection, "PRAGMA locking_mode=EXCLUSIVE");
+            Sqlite.Execute(Connection, "PRAGMA journal_mode=WAL");
+            Sqlite.Execute(Connection, "PRAGMA synchronous=NORMAL");
+            Sqlite.Execute(Connection, "PRAGMA cache_size=-2000");
+            if (create)
+            {
+                Sqlite.Execute(Connection, Schema);
+            }
+
+            _begin = Prepare("BEGIN IMMEDIATE");
+            _commit = Prepare("COMMIT");
+            _rollback = Prepare("ROLLBACK");
+            _put = Prepare(
+                "INSERT INTO record (store_id, record_key, crc, payload) VALUES (?1, ?2, ?3, ?4) " +
+                "ON CONFLICT (store_id, record_key) DO UPDATE SET crc = excluded.crc, payload = excluded.payload");
+            _delete = Prepare("DELETE FROM record WHERE store_id = ?1 AND record_key = ?2");
+            _putSection = Prepare("INSERT OR REPLACE INTO section (name, crc, data) VALUES ('periodic', ?1, ?2)");
+            _putPoint = Prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('point', ?1)");
+            _putNow = Prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('now', ?1)");
+            _putWritten = Prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('written', ?1)");
+            _putName = Prepare("INSERT OR REPLACE INTO name (list, number, name, fact) VALUES (?1, ?2, ?3, ?4)");
         }
-        else if (!MoveFileExW(from, to, ReplaceExisting | WriteThrough))
+        catch
         {
-            var error = Marshal.GetLastPInvokeError();
-            throw new IOException($"'{to}' could not be replaced: {Marshal.GetPInvokeErrorMessage(error)} ({error}).");
+            Close();
+            throw;
         }
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern bool MoveFileExW(string existing, string replacement, int flags);
+    private Statement Prepare(string sql)
+    {
+        var statement = new Statement(Connection, sql);
+        _statements.Add(statement);
+        return statement;
+    }
+
+    private void Close()
+    {
+        foreach (var statement in _statements)
+        {
+            statement.Dispose();
+        }
+
+        _statements.Clear();
+        Connection.Dispose();
+    }
 }

@@ -17,5 +17,6 @@
     <Compile Include="..\Engine.Navigation.Tests\NavWorld.cs" Link="NavWorld.cs" />
     <Compile Include="..\Engine.Planning.Tests\Workshop.cs" Link="Workshop.cs" />
     <Compile Include="..\Engine.Gameplay.Tests\InventorySupport.cs" Link="InventorySupport.cs" />
+    <Compile Include="..\Engine.Gameplay.Tests\ActivityLab.cs" Link="ActivityLab.cs" />
   </ItemGroup>
 </Project>

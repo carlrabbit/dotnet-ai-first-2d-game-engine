@@ -1,360 +1,375 @@
-using System.Diagnostics;
+using Engine.Simulation;
 using Microsoft.Data.Sqlite;
 
 namespace Engine.Persistence;
 
+/// <summary>A recovery database that was loaded and is replaced by the first point of the new session.</summary>
+internal sealed record Superseded(string Path, Lease Lease, string Session, long Point);
+
 /// <summary>
-/// The one background thread of a session. It writes batches in order; a failed one is written again from the
-/// same buffers, and only a committed one gives its buffers back.
+/// The one background thread of a session and the single place between it and the host: at most one capture is
+/// outstanding. The writer alone uses the database connection and never touches the world.
 /// </summary>
 internal sealed class Writer
 {
-    private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
+    /// <summary>Where the one capture is.</summary>
+    public enum Stage
+    {
+        Free,
+        Published,
+        Writing,
+        Publishing,
+        Done,
+    }
+
     private static readonly TimeSpan SwapPatience = TimeSpan.FromSeconds(5);
+    private const int ScratchKept = 1 << 20;
 
     private readonly WorkingFile _file;
     private readonly PersistenceOptions _options;
     private readonly int[] _queues;
     private readonly int _world;
     private readonly Thread _thread;
+    private readonly Dictionary<Part, RecordEncoder> _encoders = [];
+    private byte[] _raw = new byte[64 * 1024];
+    private byte[] _encoded = new byte[64 * 1024];
+    private int _largest;
+    private int _small;
+    private long _committed;
+    private Superseded? _superseded;
 
-    // Blocks written for the point that is not closed yet, and whether they are empty.
-    private readonly Dictionary<(int Part, int Block), bool> _pending = [];
-    private readonly Dictionary<Part, RowEncoder> _encoders = [];
-    private byte[] _raw = new byte[Batch.BufferSize];
-    private byte[] _encoded = new byte[Batch.BufferSize];
-    private string? _replaces;
+    // Shared with the host and used under the gate. The batch belongs to the writer from Published to Done.
+    private CaptureBatch? _batch;
+    private bool _stopping;
 
-    // Everything below is shared with the host and read under the gate.
-    private readonly Queue<Batch> _queue;
-    private readonly Stack<Batch> _spare;
-    private readonly Stack<byte[]> _free;
-
-    public Writer(WorkingFile file, PersistenceOptions options, int world, int[] queues, string? replaces)
+    public Writer(WorkingFile file, PersistenceOptions options, int world, int[] queues, Superseded? superseded)
     {
         _file = file;
         _options = options;
         _world = world;
         _queues = queues;
-        _replaces = replaces;
-        BufferCount = options.Buffers;
-        _free = new(options.Buffers);
-        _queue = new(options.Buffers + 2);
-        _spare = new(options.Buffers + 2);
-        for (var i = 0; i < options.Buffers; i++)
-        {
-            _free.Push(new byte[Batch.BufferSize]);
-        }
-
-        for (var i = 0; i < options.Buffers + 2; i++)
-        {
-            _spare.Push(new Batch());
-        }
-
+        _superseded = superseded;
         _thread = new Thread(Run) { IsBackground = true, Name = "persistence writer" };
     }
 
     public object Gate { get; } = new();
 
-    public int BufferCount { get; private set; }
+    public Stage State { get; private set; }
 
-    /// <summary>The last consistent point, 0 before the first.</summary>
-    public long CommittedPoint { get; private set; }
+    /// <summary>The outstanding capture is durable, even if its publication is still running.</summary>
+    public bool Committed { get; private set; }
 
-    public long CommittedNow { get; private set; }
+    /// <summary>Why the outstanding capture was not written.</summary>
+    public PersistenceIssue? Failure { get; private set; }
 
-    public long CommittedAt { get; private set; }
-
-    /// <summary>The last write failed and is being retried.</summary>
-    public bool Failing { get; private set; }
-
-    public PersistenceIssue? Error { get; private set; }
-
-    /// <summary>Counts passes that had to be thrown away; the session then copies everything again.</summary>
-    public int Discarded { get; private set; }
-
-    private bool Stopping { get; set; }
+    /// <summary>A commit whose outcome is not yet known; nothing is written until it is.</summary>
+    public PersistenceIssue? Unresolved { get; private set; }
 
     public void Start() => _thread.Start();
 
-    public void Stop()
+    public void Publish(CaptureBatch batch)
     {
         lock (Gate)
         {
-            Stopping = true;
+            _batch = batch;
+            (Committed, Failure, State) = (false, null, Stage.Published);
             Monitor.PulseAll(Gate);
         }
-
-        if (_thread.ThreadState != System.Threading.ThreadState.Unstarted)
-        {
-            _thread.Join();
-        }
-
-        foreach (var batch in _queue)
-        {
-            batch.Save?.Fail("save.cancelled", "The session ended before the save was written.");
-        }
     }
 
-    public Batch Take()
+    /// <summary>The host has taken the outcome; the batch is its own again.</summary>
+    public void Release()
     {
         lock (Gate)
         {
-            return _spare.TryPop(out var batch) ? batch : new Batch();
+            _batch = null;
+            (Committed, Failure, State) = (false, null, Stage.Free);
         }
     }
 
-    /// <summary>Gives back a batch that was not submitted.</summary>
-    public void Return(Batch batch)
+    public void Wait(int milliseconds)
     {
         lock (Gate)
         {
-            Release(batch);
-        }
-    }
-
-    /// <summary>The bytes the free buffers and the rest of the batch's own can take.</summary>
-    public long Capacity(Batch? batch)
-    {
-        lock (Gate)
-        {
-            return ((long)_free.Count * Batch.BufferSize) + (batch?.Room ?? 0);
-        }
-    }
-
-    /// <summary>Gives the batch buffers for this many more bytes, or false when not enough are free.</summary>
-    public bool TryReserve(Batch batch, int size)
-    {
-        lock (Gate)
-        {
-            if (size > (long)BufferCount * Batch.BufferSize)
+            if (State is not (Stage.Done or Stage.Free))
             {
-                // A single block larger than all buffers together: the pool grows once, when it is all free.
-                if (batch.Records.Count != 0 || _free.Count != BufferCount)
-                {
-                    return false;
-                }
-
-                while ((long)BufferCount * Batch.BufferSize < size)
-                {
-                    _free.Push(new byte[Batch.BufferSize]);
-                    BufferCount++;
-                }
+                Monitor.Wait(Gate, milliseconds);
             }
-
-            var missing = size - batch.Room;
-            var need = missing <= 0 ? 0 : (int)((missing + Batch.BufferSize - 1) / Batch.BufferSize);
-            if (need > _free.Count)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < need; i++)
-            {
-                batch.Buffers.Add(_free.Pop());
-            }
-
-            return true;
         }
     }
 
     /// <summary>
-    /// Queues a batch, unless a pass was thrown away since the session read <paramref name="discarded"/>: what
-    /// it copied then is only part of a pass and must never be written.
+    /// A write in progress completes, one not begun is dropped, and a save not yet renamed is cancelled. Nothing
+    /// can interrupt a file operation that the system never returns from.
     /// </summary>
-    public void Submit(Batch batch, int discarded)
+    public void Stop()
     {
         lock (Gate)
         {
-            if (discarded != Discarded)
-            {
-                // Only a discard leads here, and its error stays until a later pass is committed.
-                batch.Save?.Fail(Error!.Code, Error.Message);
-                Release(batch);
-                return;
-            }
-
-            _queue.Enqueue(batch);
+            _stopping = true;
             Monitor.PulseAll(Gate);
         }
-    }
 
-    private void Release(Batch batch)
-    {
-        foreach (var buffer in batch.Buffers)
+        if ((_thread.ThreadState & ThreadState.Unstarted) == 0)
         {
-            _free.Push(buffer);
+            _thread.Join();
         }
 
-        batch.Buffers.Clear();
-        batch.Reset();
-        _spare.Push(batch);
+        _superseded?.Lease.Dispose();
+        _superseded = null;
+    }
+
+    private bool Stopping
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return _stopping;
+            }
+        }
     }
 
     private void Run()
     {
-        var delay = _options.FirstRetry;
         while (true)
         {
-            Batch batch;
+            CaptureBatch batch;
             lock (Gate)
             {
-                while (_queue.Count == 0 && !Stopping)
+                while (State != Stage.Published && !_stopping)
                 {
                     Monitor.Wait(Gate);
                 }
 
-                if (Stopping)
+                if (_stopping)
                 {
                     return;
                 }
 
-                batch = _queue.Peek();
+                batch = _batch!;
+                State = Stage.Writing;
             }
 
-            try
-            {
-                Write(batch);
-            }
-            catch (ForeignIdentityException foreign)
-            {
-                Discard(new("id.foreign", foreign.Message, foreign.Store));
-                continue;
-            }
-            catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
-            {
-                TryRollback();
-                lock (Gate)
-                {
-                    Failing = true;
-                    Error = new("file.write", exception.Message);
-                    batch.Save?.Fail("file.write", exception.Message);
-                    batch.Save = null;
-                    Monitor.PulseAll(Gate);
-                    var until = Stopwatch.GetTimestamp();
-                    while (!Stopping && Stopwatch.GetElapsedTime(until) < delay)
-                    {
-                        Monitor.Wait(Gate, delay);
-                    }
-                }
-
-                delay = delay * 2 < LongestRetry ? delay * 2 : LongestRetry;
-                continue;
-            }
-
-            delay = _options.FirstRetry;
             var save = batch.Save;
             var point = batch.Point;
-            var closes = batch.Closes;
-            var now = batch.Now;
+            var failure = batch.Writes ? Commit(batch) : null;
             lock (Gate)
             {
-                _queue.Dequeue();
-                Release(batch);
-                Failing = false;
-                if (Error?.Code == "file.write" || (closes && Error is not null))
+                (Committed, Failure) = (failure is null, failure);
+                if (failure is null && save is not null)
                 {
-                    Error = null;
-                }
-
-                if (closes)
-                {
-                    CommittedPoint = point;
-                    CommittedNow = now;
-                    CommittedAt = Stopwatch.GetTimestamp();
+                    State = Stage.Publishing;
                 }
 
                 Monitor.PulseAll(Gate);
             }
 
-            if (closes && _replaces is { } replaced)
+            if (failure is null)
             {
-                _replaces = null;
-                TryDelete(replaced);
+                Supersede();
             }
 
             if (save is not null)
             {
-                Save(save, point);
-                lock (Gate)
+                if (failure is null)
                 {
-                    Monitor.PulseAll(Gate);
+                    Publication(save, point);
                 }
+                else
+                {
+                    save.Fail(failure.Code, failure.Message);
+                }
+            }
+
+            lock (Gate)
+            {
+                State = Stage.Done;
+                Monitor.PulseAll(Gate);
             }
         }
     }
 
-    private void Write(Batch batch)
+    // One transaction for the whole point. Null when it is committed.
+    private PersistenceIssue? Commit(CaptureBatch batch)
     {
-        _options.Probe?.Invoke("write");
-        _file.Begin();
-        var offset = 0;
-        foreach (var record in batch.Records)
+        var committing = false;
+        try
         {
-            if (_raw.Length < record.Length)
+            _options.Probe?.Invoke("write");
+            if (_file.InTransaction)
             {
-                _raw = new byte[Grow(record.Length)];
+                _file.Rollback();
             }
 
-            batch.Read(offset, _raw.AsSpan(0, record.Length));
-            offset += record.Length;
-            if (_encoded.Length < RowEncoder.Bound(record.Length))
-            {
-                _encoded = new byte[Grow(RowEncoder.Bound(record.Length))];
-            }
-
-            if (!_encoders.TryGetValue(record.Part, out var encoder))
-            {
-                _encoders.Add(record.Part, encoder = new(record.Part.Shape, record.Part.Name, _world, _queues));
-            }
-
-            var length = encoder.Encode(_raw.AsSpan(0, record.Length), record.Rows, _encoded);
-            _file.PutBlock(record.Part.Id, record.Block, batch.Point, _encoded.AsSpan(0, length));
-            _pending[(record.Part.Id, record.Block)] = record.Rows == 0;
-        }
-
-        if (batch.Closes)
-        {
-            _options.Probe?.Invoke("close");
-            foreach (var ((part, block), empty) in _pending)
-            {
-                _file.Settle(part, block, batch.Point, empty);
-            }
-
+            _file.Begin();
+            Records(batch);
             foreach (var row in batch.Names)
             {
                 _file.PutName(row.List, row.Number, row.Name, row.Fact);
             }
 
             _file.PutPoint(batch.Point, batch.Now, batch.Periodic.AsSpan(0, batch.PeriodicLength));
+            _options.Probe?.Invoke("commit");
+            committing = true;
+            _file.Commit();
+            _options.Probe?.Invoke("committed");
+            _committed = batch.Point;
+            return null;
         }
-
-        _options.Probe?.Invoke("commit");
-        _file.Commit();
-        if (batch.Closes)
+        catch (ForeignIdentityException foreign)
         {
-            _pending.Clear();
+            TryRollback();
+            return new("id.foreign", foreign.Message, foreign.Store);
+        }
+        catch (Exception exception)
+        {
+            // Nothing may escape a background thread; whatever failed, the capture is kept by the host.
+            if (committing)
+            {
+                return Resolve(batch.Point, exception);
+            }
+
+            TryRollback();
+            return new("file.write", exception.Message);
         }
     }
 
-    private static int Grow(int length) => (int)Math.Min(Array.MaxLength, System.Numerics.BitOperations.RoundUpToPowerOf2((uint)length));
-
-    // The pass cannot be written as it is. Everything queued goes, and the session copies the world again.
-    private void Discard(PersistenceIssue error)
+    // COMMIT was called and something failed: the database says which point it holds.
+    private PersistenceIssue? Resolve(long point, Exception cause)
     {
-        TryRollback();
-        lock (Gate)
+        var delay = _options.FirstRetry;
+        while (true)
         {
-            while (_queue.TryDequeue(out var batch))
+            try
             {
-                batch.Save?.Fail(error.Code, error.Message);
-                Release(batch);
+                _file.Rollback();
+                var found = _file.Point();
+                if (found == point)
+                {
+                    _committed = point;
+                    ClearUnresolved();
+                    return null;
+                }
+
+                if (found == _committed)
+                {
+                    ClearUnresolved();
+                    return new("file.write", cause.Message);
+                }
+            }
+            catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException
+                or InvalidOperationException)
+            {
+                try
+                {
+                    _file.Reopen();
+                    continue;
+                }
+                catch (Exception again) when (again is SqliteException or IOException or UnauthorizedAccessException)
+                {
+                    cause = again;
+                }
             }
 
-            Error = error;
-            Discarded++;
-            Monitor.PulseAll(Gate);
+            lock (Gate)
+            {
+                Unresolved = new("file.unresolved", $"Whether point {point} was committed cannot be read: {cause.Message}");
+                Monitor.PulseAll(Gate);
+                if (!_stopping)
+                {
+                    Monitor.Wait(Gate, delay);
+                }
+
+                if (_stopping)
+                {
+                    return Unresolved;
+                }
+            }
+
+            delay = delay * 2 < TimeSpan.FromSeconds(30) ? delay * 2 : TimeSpan.FromSeconds(30);
         }
+    }
+
+    private void ClearUnresolved()
+    {
+        lock (Gate)
+        {
+            Unresolved = null;
+        }
+    }
+
+    private void Records(CaptureBatch batch)
+    {
+        var records = batch.Records;
+        records.Rewind();
+        _largest = 0;
+        var probe = _options.Probe;
+        foreach (var run in batch.Runs)
+        {
+            var part = run.Part;
+            if (!_encoders.TryGetValue(part, out var encoder))
+            {
+                _encoders.Add(part, encoder = new(part.Shape, part.Name, _world, _queues));
+            }
+
+            for (var i = 0; i < run.Records; i++)
+            {
+                var key = records.TakeInt32();
+                var length = records.TakeInt32();
+                probe?.Invoke("record");
+                if (length < 0)
+                {
+                    _file.Delete(part.Id, key);
+                    continue;
+                }
+
+                if (length > _raw.Length)
+                {
+                    var size = (int)Math.Min(Array.MaxLength, System.Numerics.BitOperations.RoundUpToPowerOf2((uint)length));
+                    (_raw, _encoded) = (new byte[size], new byte[size]);
+                }
+
+                _largest = Math.Max(_largest, length);
+                var encoded = encoder.Encode(records.Take(length, _raw), _encoded);
+                var payload = _encoded.AsSpan(0, encoded);
+                _file.Put(part.Id, key, Format.Crc(part.Id, key, payload), payload);
+            }
+        }
+
+        // Scratch that one exceptional record grew is not kept for long.
+        _small = _raw.Length > ScratchKept && _largest < _raw.Length / 4 ? _small + 1 : 0;
+        if (_small >= 8)
+        {
+            (_raw, _encoded, _small) = (new byte[ScratchKept], new byte[ScratchKept], 0);
+        }
+    }
+
+    // The loaded database stays until the new one can be recovered.
+    private void Supersede()
+    {
+        if (_superseded is not { } old || _committed == 0)
+        {
+            return;
+        }
+
+        _superseded = null;
+        try
+        {
+            var found = SavedFile.Inspect(old.Path, old.Lease);
+            if (found.Session == old.Session && found.Point == old.Point)
+            {
+                WorkingFile.Delete(old.Path);
+                old.Lease.Remove();
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A file that stays is offered again; it does not harm this session.
+        }
+
+        old.Lease.Dispose();
     }
 
     private void TryRollback()
@@ -365,31 +380,33 @@ internal sealed class Writer
         }
         catch (SqliteException)
         {
-            // The next attempt begins a transaction and reports what is still wrong.
+            // The next attempt rolls back again and reports what is still wrong.
         }
     }
 
-    private static void TryDelete(string path)
+    /// <summary>Copies the committed point beside the save, checks the copy and renames it over the save.</summary>
+    private void Publication(SaveTicket ticket, long point)
     {
-        try
-        {
-            WorkingFile.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // A file that stays is offered again; it does not harm this session.
-        }
-    }
-
-    /// <summary>Copies the closed point beside the save, checks the copy and renames it over the save.</summary>
-    private void Save(SaveTicket ticket, long point)
-    {
-        var copy = ticket.Path + ".new";
         var code = "file.write";
+        string? copy = null;
+        FileStream? owner = null;
         try
         {
+            try
+            {
+                // One publisher of a destination at a time, in this process and others.
+                owner = new FileStream(
+                    ticket.Path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1,
+                    FileOptions.DeleteOnClose);
+            }
+            catch (IOException exception)
+            {
+                ticket.Fail("file.locked", $"Another save is being written to '{ticket.Path}': {exception.Message}");
+                return;
+            }
+
+            copy = $"{ticket.Path}.{Guid.NewGuid():N}.tmp";
             _options.Probe?.Invoke("vacuum");
-            File.Delete(copy);
             Sqlite.Execute(_file.Connection, "VACUUM INTO $path", ("$path", copy));
 
             code = "save.check";
@@ -402,37 +419,62 @@ internal sealed class Writer
             Verify(copy, point);
 
             code = "save.swap";
-            var started = Stopwatch.GetTimestamp();
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             while (true)
             {
-                lock (Gate)
+                if (Stopping)
                 {
-                    if (Stopping)
-                    {
-                        ticket.Fail("save.cancelled", "The session ended before the save was renamed.");
-                        break;
-                    }
+                    ticket.Fail("save.cancelled", "The session ended before the save was renamed.");
+                    return;
+                }
+
+                // The path may have become something else since it was asked for.
+                if (Destination.Check(ticket.Path, _options.RecoveryDirectory).Issue is { } refused)
+                {
+                    ticket.Fail(refused.Code, refused.Message);
+                    return;
                 }
 
                 try
                 {
                     _options.Probe?.Invoke("swap");
                     AtomicFile.Replace(copy, ticket.Path);
+                    copy = null;
                     ticket.Succeed();
+                    _options.Probe?.Invoke("swapped");
                     return;
                 }
-                catch (IOException) when (Stopwatch.GetElapsedTime(started) < SwapPatience)
+                catch (IOException) when (copy is not null && System.Diagnostics.Stopwatch.GetElapsedTime(started) < SwapPatience)
                 {
                     Thread.Sleep(50);
                 }
             }
         }
-        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
             ticket.Fail(code, exception.Message);
         }
+        finally
+        {
+            if (copy is not null)
+            {
+                TryDelete(copy);
+            }
 
-        TryDelete(copy);
+            owner?.Dispose();
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A temporary file of its own name that stays harms nothing.
+        }
     }
 
     private void Verify(string copy, long point)
@@ -443,25 +485,39 @@ internal sealed class Writer
             throw new IOException("The copy is not an intact database.");
         }
 
-        if (Sqlite.Scalar(connection, "SELECT value FROM meta WHERE key = 'point'") is not long found || found != point)
+        if (Sqlite.Scalar(connection, "SELECT value FROM meta WHERE key = 'format'") is not long format ||
+            format != Format.Version ||
+            Sqlite.Scalar(connection, "SELECT value FROM meta WHERE key = 'point'") is not long found || found != point)
         {
-            throw new IOException("The copy does not hold the point that was closed.");
+            throw new IOException("The copy does not hold the point that was captured.");
         }
 
-        const string Count = "SELECT count(*) FROM block";
-        if (!Equals(Sqlite.Scalar(connection, Count), Sqlite.Scalar(_file.Connection, Count)))
+        foreach (var table in (ReadOnlySpan<string>)["meta", "store", "name", "record", "section"])
         {
-            throw new IOException("The copy does not hold every block.");
-        }
-
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT crc, data FROM block UNION ALL SELECT crc, data FROM section";
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            if (Format.Crc(reader.GetFieldValue<byte[]>(1)) != reader.GetInt64(0))
+            var count = $"SELECT count(*) FROM {table}";
+            if (!Equals(Sqlite.Scalar(connection, count), Sqlite.Scalar(_file.Connection, count)))
             {
-                throw new IOException("A block of the copy has the wrong checksum.");
+                throw new IOException($"The copy does not hold every row of '{table}'.");
+            }
+        }
+
+        using (var records = new Statement(connection, "SELECT store_id, record_key, crc, payload FROM record"))
+        {
+            while (records.Step())
+            {
+                if (Format.Crc((int)records.Integer(0), (int)records.Integer(1), records.Blob(3)) != records.Integer(2))
+                {
+                    throw new IOException("A record of the copy has the wrong checksum.");
+                }
+            }
+        }
+
+        using var sections = new Statement(connection, "SELECT crc, data FROM section");
+        while (sections.Step())
+        {
+            if (Format.Crc(sections.Blob(1)) != sections.Integer(0))
+            {
+                throw new IOException("A section of the copy has the wrong checksum.");
             }
         }
     }

@@ -34,7 +34,7 @@ This authority is adopted for greenfield scope only; no draft milestone authoriz
 
 ## Subsystem contracts
 
-- [Persistence](persistence.md): what a save guarantees, how a game declares state, streaming, explicit saves, loading, compatibility, recovery, the file, limits and commands (M073).
+- [Persistence](persistence.md): what a save guarantees, how a game declares state, change capture, explicit saves, loading, compatibility, recovery, the file, limits and commands (M073).
 - [Multimedia](multimedia.md): architecture, exact build, test, host, benchmark and regeneration commands, limitations (M054, M055, M057, M063).
 - [Simulation core](simulation.md): state authority, access, atomicity, observation and execution contracts, commands, measured limits (M056).
 - [Temporal execution](temporal-execution.md): semantic time, clock authority, periodic and scheduled execution, ordering, faults and measured limits (M058).

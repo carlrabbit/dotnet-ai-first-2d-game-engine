@@ -27,4 +27,12 @@ if (args.Length > 0 && args[0] is "gpu" or "gpu-effects" or "terrain")
     return;
 }
 
+// persistence [--out FILE] measures the save and recovery pipeline on the local disk.
+if (args.Length > 0 && args[0] == "persistence")
+{
+    var at = Array.IndexOf(args, "--out");
+    PersistenceMeasurement.Run(at >= 0 && at + 1 < args.Length ? args[at + 1] : null);
+    return;
+}
+
 BenchmarkSwitcher.FromAssembly(typeof(PrepareBenchmarks).Assembly).Run(args);

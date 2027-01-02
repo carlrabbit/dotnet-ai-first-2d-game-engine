@@ -109,7 +109,7 @@ public class CompatibilityTests
 
         var changed = folder.File("changed.save");
         File.Copy(path, changed);
-        Tamper.Block(changed, "ledger", data => data[20] ^= 1, keepChecksum: true);
+        Tamper.Record(changed, "ledger", data => { data[3] ^= 1; return data; }, keepChecksum: true);
 
         await Assert.That(Try(truncated)).IsEqualTo("file.damaged");
         await Assert.That(Try(text)).IsEqualTo("file.format");

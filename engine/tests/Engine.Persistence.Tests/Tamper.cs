@@ -17,28 +17,41 @@ internal static class Tamper
             ("$second", second));
     }
 
-    public static void Block(string path, string store, Action<byte[]> change, bool keepChecksum = false)
+    /// <summary>Changes the first record of a store, with its checksum unless it is kept as it was.</summary>
+    public static void Record(string path, string store, Func<byte[], byte[]> change, bool keepChecksum = false)
     {
         using var connection = Sqlite.Open(path, SqliteOpenMode.ReadWrite);
         using var read = connection.CreateCommand();
-        read.CommandText = "SELECT b.store, b.block, b.data FROM block b JOIN store s ON s.id = b.store WHERE s.name = $name ORDER BY b.block LIMIT 1";
+        read.CommandText =
+            "SELECT r.store_id, r.record_key, r.payload FROM record r JOIN store s ON s.id = r.store_id " +
+            "WHERE s.name = $name ORDER BY r.record_key LIMIT 1";
         read.Parameters.AddWithValue("$name", store);
-        long id, block;
+        int id, key;
         byte[] data;
         using (var reader = read.ExecuteReader())
         {
-            reader.Read();
-            (id, block, data) = (reader.GetInt64(0), reader.GetInt64(1), reader.GetFieldValue<byte[]>(2));
+            if (!reader.Read())
+            {
+                throw new InvalidOperationException($"'{store}' has no record.");
+            }
+
+            (id, key, data) = (reader.GetInt32(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2));
         }
 
-        var checksum = Format.Crc(data);
-        change(data);
+        var checksum = Format.Crc(id, key, data);
+        var changed = change(data);
         Sqlite.Execute(
             connection,
-            "UPDATE block SET data = $data, crc = $crc WHERE store = $store AND block = $block",
-            ("$data", data),
-            ("$crc", keepChecksum ? checksum : Format.Crc(data)),
+            "UPDATE record SET payload = $data, crc = $crc WHERE store_id = $store AND record_key = $key",
+            ("$data", changed),
+            ("$crc", keepChecksum ? checksum : Format.Crc(id, key, changed)),
             ("$store", id),
-            ("$block", block));
+            ("$key", key));
+    }
+
+    public static void Execute(string path, string sql, params (string Name, object Value)[] values)
+    {
+        using var connection = Sqlite.Open(path, SqliteOpenMode.ReadWrite);
+        Sqlite.Execute(connection, sql, values);
     }
 }

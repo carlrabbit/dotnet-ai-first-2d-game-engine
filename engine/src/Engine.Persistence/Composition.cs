@@ -17,8 +17,6 @@ internal sealed class Part
 
     public required bool Scratch { get; init; }
 
-    public required int Shift { get; init; }
-
     public required string Layout { get; init; }
 }
 
@@ -60,7 +58,6 @@ internal sealed class Composition
         issues.AddRange(save.Problems.Select(p => new PersistenceIssue("declaration.invalid", p)));
 
         var table = new StoreShape(StoreKind.Entities, []);
-        var tableShift = Format.BlockShift(table);
         var parts = new List<Part>
         {
             new()
@@ -70,8 +67,7 @@ internal sealed class Composition
                 Store = null,
                 Shape = table,
                 Scratch = false,
-                Shift = tableShift,
-                Layout = Format.Layout(table, tableShift),
+                Layout = Format.Layout(table),
             },
         };
         var queues = new int[world.Stores.Count];
@@ -105,7 +101,6 @@ internal sealed class Composition
                 }
             }
 
-            var shift = Format.BlockShift(shape);
             var id = parts.Count;
             parts.Add(new()
             {
@@ -114,8 +109,7 @@ internal sealed class Composition
                 Store = store,
                 Shape = shape,
                 Scratch = entry.Scratch,
-                Shift = shift,
-                Layout = Format.Layout(shape, shift),
+                Layout = Format.Layout(shape),
             });
             if (shape.Kind == StoreKind.Request && !entry.Scratch)
             {

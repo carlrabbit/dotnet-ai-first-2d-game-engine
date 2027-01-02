@@ -424,6 +424,9 @@ internal sealed class SequenceJournal<T>(SequenceStore<T> store) : Journal
             {
                 _images.AsSpan(entry.Start, entry.Before.Count).CopyTo(store.Block(in entry.Before));
             }
+
+            // A reservation inside the scope flagged the key; an extra record is harmless, a missing one is not.
+            store.MarkChanged(entry.Key);
         }
 
         foreach (var (size, block) in _provisional)

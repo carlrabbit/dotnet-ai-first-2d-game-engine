@@ -178,7 +178,7 @@ Callbacks receive retained records after the publishing execution released its c
 
 `MutationExport.WriteJson` writes retained records on demand.
 
-While a [persistence](persistence.md) session is attached every store and the entity table keep one change flag for each block of keys. A flag is set at publication, rollback never needs to, and two changes are flagged although they are not commits that raise a revision: a sequence's `Reserve`, and an entity creation that is rolled back, which still uses up its generation. Without a session the cost is one null check for each committed change. A store cannot be registered while a session is attached (`store.attached`). State has a third origin beside setup and gameplay: a load, which restores identities and rows in one atomic scope and skips rules that apply only to gameplay.
+While a [persistence](persistence.md) session is attached every saved store and the entity table keep one byte flag for each logical key. A flag is set at publication; a rollback never clears one and sets it for a sequence it restores, and two changes are flagged although they are not commits that raise a revision: a sequence's `Reserve`, and an entity creation that is rolled back, which still uses up its generation. Without a session the cost is one null check for each committed change. A store cannot be registered while a session is attached (`store.attached`). State has a third origin beside setup and gameplay: a load, which restores identities and rows in one atomic scope and skips rules that apply only to gameplay.
 
 ## Cost model
 

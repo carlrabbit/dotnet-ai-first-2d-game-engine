@@ -56,7 +56,11 @@ public class IdentityTests
         var path = new Depot().Populate().SaveOnce(folder);
 
         // The first friend gets a generation that was never issued; the checksum is made right again.
-        Tamper.Block(path, "holdings", data => data[4 + 4 + 12 + 4] = 99);
+        Tamper.Record(path, "holdings", data =>
+        {
+            data[4 + 12 + 4] = 99;
+            return data;
+        });
         var result = SavedGame.Load(path, () => new Depot());
 
         await Assert.That(result.Game).IsNull();

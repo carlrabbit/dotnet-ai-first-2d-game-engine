@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -11,20 +10,21 @@ namespace Engine.Persistence;
 /// <summary>Constants of the file, its checksum and the text that describes a stored type.</summary>
 internal static class Format
 {
-    public const long Version = 1;
+    public const long Version = 2;
 
     /// <summary>The name the entity table is stored under.</summary>
     public const string Entities = "@entities";
 
     public const string Periodic = "periodic";
 
-    private const int LargestShift = 12;
-    private const int BlockBytes = 16 * 1024;
-    private const int SequenceShift = 5;
+    public static long Crc(ReadOnlySpan<byte> data) => ~Add(uint.MaxValue, data);
 
-    public static long Crc(ReadOnlySpan<byte> data)
+    /// <summary>The checksum of a record covers where it belongs, so that a moved record is damage too.</summary>
+    public static long Crc(int store, int key, ReadOnlySpan<byte> data) =>
+        ~Add(BitOperations.Crc32C(BitOperations.Crc32C(uint.MaxValue, (uint)store), (uint)key), data);
+
+    private static uint Add(uint crc, ReadOnlySpan<byte> data)
     {
-        var crc = uint.MaxValue;
         while (data.Length >= 8)
         {
             crc = BitOperations.Crc32C(crc, BinaryPrimitives.ReadUInt64LittleEndian(data));
@@ -36,7 +36,7 @@ internal static class Format
             crc = BitOperations.Crc32C(crc, value);
         }
 
-        return ~crc;
+        return crc;
     }
 
     /// <summary>The bytes of one field in the file: ids leave out the number of their world.</summary>
@@ -54,43 +54,13 @@ internal static class Format
         return size;
     }
 
-    public static int EncodedRowSize(StoreShape shape)
-    {
-        var size = shape.HeaderSize;
-        foreach (var part in shape.Parts)
-        {
-            size += EncodedSize(part);
-        }
-
-        return size;
-    }
-
-    /// <summary>The largest shift, up to 12, at which a full block is at most 16 KB; sequences vary in length.</summary>
-    public static int BlockShift(StoreShape shape)
-    {
-        if (shape.Kind == StoreKind.Sequence)
-        {
-            return SequenceShift;
-        }
-
-        var row = Math.Max(1, EncodedRowSize(shape));
-        var shift = LargestShift;
-        while (shift > 0 && ((long)row << shift) > BlockBytes)
-        {
-            shift--;
-        }
-
-        return shift;
-    }
-
     /// <summary>
-    /// The block size and one line for each field, so that a rejected load can name the difference. A value whose
+    /// The kind and one line for each field, so that a rejected load can name the difference. A value whose
     /// numbers are translated has a line of its type as well.
     /// </summary>
-    public static string Layout(StoreShape shape, int shift)
+    public static string Layout(StoreShape shape)
     {
-        // The size of a row lets a load skip the rows of a store it no longer has.
-        var text = new StringBuilder().Append("shift ").Append(shift).Append(" row ").Append(EncodedRowSize(shape));
+        var text = new StringBuilder().Append(shape.Kind);
         foreach (var part in shape.Parts)
         {
             foreach (var field in part.Fields)
@@ -115,13 +85,6 @@ internal static class Format
         }
 
         return text.ToString();
-    }
-
-    /// <summary>The block shift and the encoded row size of a saved layout.</summary>
-    public static (int Shift, int Row) Head(string layout)
-    {
-        var words = layout.Split('\n')[0].Split(' ');
-        return (int.Parse(words[1], CultureInfo.InvariantCulture), int.Parse(words[3], CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -163,8 +126,8 @@ internal sealed class ForeignIdentityException(string store, string field)
     public string Store { get; } = store;
 }
 
-/// <summary>Turns the raw rows of one store into the rows of the file: field by field, without padding.</summary>
-internal sealed class RowEncoder
+/// <summary>Turns the raw records of one store into those of the file: field by field, without padding.</summary>
+internal sealed class RecordEncoder
 {
     private readonly StoreShape _shape;
     private readonly string _store;
@@ -172,7 +135,7 @@ internal sealed class RowEncoder
     private readonly int[] _queues;
 
     /// <param name="queues">The file number of each request queue, by its number in the world.</param>
-    public RowEncoder(StoreShape shape, string store, int world, int[] queues)
+    public RecordEncoder(StoreShape shape, string store, int world, int[] queues)
     {
         _shape = shape;
         _store = store;
@@ -180,45 +143,38 @@ internal sealed class RowEncoder
         _queues = queues;
     }
 
-    /// <summary>An upper bound of the encoded block of a raw one.</summary>
-    public static int Bound(int rawBytes) => checked(4 + rawBytes);
-
-    /// <summary>The count of rows and the rows; returns the number of bytes.</summary>
-    public int Encode(ReadOnlySpan<byte> raw, int rows, Span<byte> into)
+    /// <summary>No encoded record is longer than its raw one: fields do not overlap, and ids get shorter.</summary>
+    public int Encode(ReadOnlySpan<byte> raw, Span<byte> into) => _shape.Kind switch
     {
-        BinaryPrimitives.WriteInt32LittleEndian(into, rows);
-        var at = 4;
-        var header = _shape.HeaderSize;
-        for (var row = 0; row < rows; row++)
+        StoreKind.Component => Values(raw, into, header: 4, repeat: 1),
+        StoreKind.Dense or StoreKind.Relationship => Values(raw, into, header: 0, repeat: 1),
+        StoreKind.Sequence => Values(raw, into, header: 9, repeat: BinaryPrimitives.ReadInt32LittleEndian(raw[5..])),
+        StoreKind.Request => raw[4] == 0 ? Copy(raw, into, 5) : Values(raw, into, header: 13, repeat: 1),
+        _ => Copy(raw, into, raw.Length),
+    };
+
+    private static int Copy(ReadOnlySpan<byte> raw, Span<byte> into, int length)
+    {
+        raw[..length].CopyTo(into);
+        return length;
+    }
+
+    private int Values(ReadOnlySpan<byte> raw, Span<byte> into, int header, int repeat)
+    {
+        var at = Copy(raw, into, header);
+        raw = raw[header..];
+        for (var i = 0; i < repeat; i++)
         {
-            var head = raw[..header];
-            head.CopyTo(into[at..]);
-            raw = raw[header..];
-            at += header;
-            if (_shape.Kind == StoreKind.Sequence)
+            foreach (var part in _shape.Parts)
             {
-                var count = BinaryPrimitives.ReadInt32LittleEndian(head[5..]);
-                var part = _shape.Parts[0];
-                for (var i = 0; i < count; i++)
-                {
-                    at = Value(part, raw[..part.Size], into, at);
-                    raw = raw[part.Size..];
-                }
-            }
-            else
-            {
-                foreach (var part in _shape.Parts)
-                {
-                    at = Value(part, raw[..part.Size], into, at);
-                    raw = raw[part.Size..];
-                }
+                at = Value(part, raw[..part.Size], into, at);
+                raw = raw[part.Size..];
             }
         }
 
         return at;
     }
 
-    // No encoded row is longer than its raw one: fields do not overlap, and ids get shorter.
     private int Value(RowPart part, ReadOnlySpan<byte> value, Span<byte> into, int at)
     {
         foreach (var field in part.Fields)

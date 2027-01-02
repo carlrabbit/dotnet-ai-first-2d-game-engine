@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Engine.Gameplay.Perception;
 using Engine.Simulation;
 
@@ -189,9 +186,6 @@ public sealed class PerceptionWorld : IPersistentGame
         {
             save.Saved(cohort);
         }
-
-        // The walls are built in code, so the game says which map saved positions are valid on.
-        save.Map("walls", WallsSha256());
     }
 
     /// <summary>Refills the lists from the stores.</summary>
@@ -493,13 +487,6 @@ public sealed class PerceptionWorld : IPersistentGame
     }
 
     private static StaticPhysicalField BuildWalls() => new(Catalog, Walls());
-
-    // What the walls are, as text: definition by name, so that reordering the catalog is no change of the map.
-    private static string WallsSha256() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
-        '\n',
-        Walls().Select(w => string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Catalog.Definitions[w.Definition.Value - 1].Name} {w.Position.X} {w.Position.Y} {w.Position.Z} {w.Yaw.Degrees}"))))));
 
     private static List<SpatialBody> Walls()
     {

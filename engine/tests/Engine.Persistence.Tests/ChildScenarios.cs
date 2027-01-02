@@ -1,4 +1,6 @@
 using Engine.Gameplay.Examples;
+using Engine.Simulation;
+
 namespace Engine.Persistence.Tests;
 
 /// <summary>What a child process of these tests does; nothing in a normal run.</summary>
@@ -8,7 +10,7 @@ public class ChildEntry
     {
         var village = RoundTripTests.Village(new DecisionOptions { Claims = true }, out _);
         village.Run(5.5);
-        using (var session = PersistenceSession.Attach(village, new() { RecoveryDirectory = directory, Build = "child" }))
+        using (var session = PersistenceSession.Attach(village, new() { RecoveryDirectory = Path.Combine(directory, "recovery"), Build = "child" }))
         {
             session.Save(Path.Combine(directory, "village.save"), expectSaved: true);
             session.End();
@@ -20,14 +22,13 @@ public class ChildEntry
 
     private static (Field Game, PersistenceSession Session) Start(string directory, Action<string> probe)
     {
-        var game = new Field().Add(60_000);
+        var game = new Field().Add(20_000);
         var session = PersistenceSession.Attach(game, new()
         {
-            RecoveryDirectory = directory,
+            RecoveryDirectory = Path.Combine(directory, "recovery"),
             Build = "child",
             Settings = "child settings",
-            PassPause = TimeSpan.Zero,
-            Buffers = 8,
+            CaptureInterval = TimeSpan.Zero,
             Probe = probe,
         });
         session.Save(Path.Combine(directory, "game.save"), expectSaved: true);
@@ -39,59 +40,56 @@ public class ChildEntry
     {
         for (var i = 0; i < 100; i++)
         {
-            game.Change(i * 500, -i - 1);
+            game.Change(i * 150, -i - 1);
         }
 
         game.Append(1, 5);
         game.Add(100);
+        game.Destroy(7);
+        game.Clock.AdvanceBy(SimulationDuration.FromSeconds(1));
     }
 
-    // Blocks of the next pass are committed as pending and the pass is left open.
-    private static void CrashWithPendingBlocks(string directory)
-    {
-        var commits = 0;
-        var (game, session) = Start(directory, step => commits += step == "commit" ? 1 : 0);
-        ChangeMuch(game);
-        var before = commits;
-        session.Stream(1);
-        SpinWait.SpinUntil(() => Volatile.Read(ref commits) > before, TimeSpan.FromSeconds(30));
-        Thread.Sleep(200);
-        ChildProcess.Ready(directory);
-    }
-
-    // The process stops with everything of the closing transaction written and not committed.
-    private static void CrashInsideTheClosingTransaction(string directory)
+    // The process stops at one step of the writer, for the second time it is reached.
+    private static void CrashAt(string directory, string step, int count)
     {
         var armed = false;
-        var closing = false;
-        var (game, session) = Start(directory, step =>
+        var seen = 0;
+        var (game, session) = Start(directory, reached =>
         {
-            closing |= armed && step == "close";
-            if (closing && step == "commit")
+            if (armed && reached == step && ++seen == count)
             {
                 ChildProcess.Ready(directory);
             }
         });
         ChangeMuch(game);
+
+        // A point that is durable although nothing has acknowledged it is what must come back.
+        if (step == "committed")
+        {
+            File.WriteAllText(Path.Combine(directory, "expected.txt"), WorldDump.Of(game.Clock));
+        }
+
         armed = true;
         while (true)
         {
-            session.Stream(64 * 1024);
+            session.Pump();
             Thread.Sleep(1);
         }
     }
 
-    private static void CrashWhileSaving(string directory)
+    // The process stops while an explicit save of the changed state is copied, checked or just renamed.
+    private static void CrashWhileSaving(string directory, string step)
     {
         var armed = false;
-        var (game, session) = Start(directory, step =>
+        var (game, session) = Start(directory, reached =>
         {
-            if (armed && step == "verify")
+            if (armed && reached == step)
             {
                 ChildProcess.Ready(directory);
             }
         });
         ChangeMuch(game);
+        File.WriteAllText(Path.Combine(directory, "changed.txt"), WorldDump.Of(game.Clock));
         armed = true;
         session.Finish(session.Save(Path.Combine(directory, "game.save")), TimeSpan.FromSeconds(80));
     }
@@ -110,7 +108,7 @@ public class ChildEntry
             case "save-depot":
                 var depot = new Depot().Populate();
                 File.WriteAllText(Path.Combine(directory, "expected.txt"), depot.Describe());
-                using (var session = PersistenceSession.Attach(depot, new() { RecoveryDirectory = directory, Build = "child" }))
+                using (var session = PersistenceSession.Attach(depot, new() { RecoveryDirectory = Path.Combine(directory, "recovery"), Build = "child" }))
                 {
                     session.Save(Path.Combine(directory, "depot.save"), expectSaved: true);
                     session.End();
@@ -120,14 +118,29 @@ public class ChildEntry
             case "save-village":
                 SaveAVillage(directory);
                 break;
-            case "crash-pending":
-                CrashWithPendingBlocks(directory);
+            case "crash-before":
+                CrashAt(directory, "write", 1);
                 break;
-            case "crash-closing":
-                CrashInsideTheClosingTransaction(directory);
+            case "crash-rows":
+                CrashAt(directory, "record", 150);
                 break;
-            case "crash-saving":
-                CrashWhileSaving(directory);
+            case "crash-commit":
+                CrashAt(directory, "commit", 1);
+                break;
+            case "crash-committed":
+                CrashAt(directory, "committed", 1);
+                break;
+            case "crash-copy":
+                CrashWhileSaving(directory, "vacuum");
+                break;
+            case "crash-check":
+                CrashWhileSaving(directory, "verify");
+                break;
+            case "crash-swap":
+                CrashWhileSaving(directory, "swap");
+                break;
+            case "crash-swapped":
+                CrashWhileSaving(directory, "swapped");
                 break;
             default:
                 throw new InvalidOperationException($"Unknown scenario '{scenario}'.");

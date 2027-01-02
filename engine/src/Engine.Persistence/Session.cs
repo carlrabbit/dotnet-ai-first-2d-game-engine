@@ -6,80 +6,111 @@ using Engine.Simulation;
 namespace Engine.Persistence;
 
 /// <summary>
-/// Keeps a recovery file of one running game and writes its saves. Every member is a host call, made from
-/// outside operations, and takes the coordinator's lock like an advance. See docs/greenfield/persistence.md.
+/// Keeps the recovery database of one running game and writes its saves. Every member is a host call, made from
+/// outside operations. <see cref="Pump"/> copies what changed at a settled instant and hands it to a background
+/// writer; nothing here waits for the disk except <see cref="Finish"/>, <see cref="End"/> and
+/// <see cref="Dispose"/>. See docs/greenfield/persistence.md.
 /// </summary>
 public sealed class PersistenceSession : IDisposable
 {
-    private enum Phase
-    {
-        /// <summary>No pass is open.</summary>
-        Idle,
+    private const int PreparedSegments = 16;
+    private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
 
-        /// <summary>A pass is open and changed blocks are copied.</summary>
-        Streaming,
-
-        /// <summary>The closing copy runs and the clock is held.</summary>
-        Closing,
-    }
-
+    private readonly Lock _host = new();
     private readonly Composition _composition;
     private readonly PersistenceOptions _options;
     private readonly WorkingFile _file;
+    private readonly Lease _lease;
     private readonly Writer _writer;
+    private readonly SegmentPool _pool;
+    private readonly CaptureBatch _batch;
     private readonly SimulationInstant _attached;
-    private readonly Action _step;
-    private readonly Dictionary<string, int> _namesWritten = new(StringComparer.Ordinal);
+    private readonly Action _capture;
+    private readonly Action _restore;
+    private readonly Dictionary<string, int> _namesCommitted = new(StringComparer.Ordinal);
     private readonly Dictionary<PeriodicSystem, byte[]> _systemNames = [];
+    private readonly byte[] _scratch = new byte[4096];
 
-    private Phase _phase;
-    private int _part;
-    private int _block;
-    private int _lastRound = int.MaxValue;
-    private bool _noSmaller;
-    private long _closedPoint;
-    private int _discarded;
-    private PersistenceIssue? _scratch;
-    private SaveTicket? _waiting;
+    // How many segments each of the last captures took; buffers beyond the largest of them are dropped.
+    private readonly int[] _recent = new int[8];
+    private int _recentAt;
+
+    private long _point;
+    private long _committedNow;
+    private long _committedAt;
+    private bool _acknowledged;
+    private byte[] _committedPeriodic = [];
+    private int _committedPeriodicLength;
+    private byte[] _periodic = [];
+    private int _periodicLength;
+
+    private long _notBefore;
+    private TimeSpan _retry;
+    private bool _retrying;
+    private PersistenceIssue? _issue;
+
     private SaveTicket? _ticket;
-    private int _budget;
-    private long _copied;
+    private bool _pinned;
+
+    private int _capturedRecords;
+    private long _capturedBytes;
+    private TimeSpan _captureTime;
+    private long _lastCapture;
     private bool _disposed;
 
-    private PersistenceSession(Composition composition, PersistenceOptions options, WorkingFile file, string? replaces)
+    private PersistenceSession(
+        Composition composition, PersistenceOptions options, WorkingFile file, Lease lease, Superseded? superseded)
     {
         _composition = composition;
         _options = options;
         _file = file;
-        _writer = new(file, options, composition.World.Id, composition.Queues, replaces);
+        _lease = lease;
+        _writer = new(file, options, composition.World.Id, composition.Queues, superseded);
+        _pool = new(options.SegmentSize);
+        _batch = new(_pool);
         _attached = composition.Clock.Now;
-        _step = Step;
+        _retry = options.FirstRetry;
+        _capture = Capture;
+        _restore = Restore;
+        _lastCapture = Stopwatch.GetTimestamp();
     }
 
-    /// <summary>For tests: runs between the copy of a batch and its submission.</summary>
-    internal Action? BeforeSubmit { get; set; }
+    /// <summary>For tests: runs after the records are copied and before the flags are cleared.</summary>
+    internal Action? BeforeClear { get; set; }
 
-    /// <summary>For tests: how many passes the writer has thrown away.</summary>
-    internal int Discards
+    /// <summary>For tests: runs after the flags are cleared and before the writer can see the capture.</summary>
+    internal Action? BeforePublish { get; set; }
+
+    /// <summary>The recovery database of this session.</summary>
+    internal string RecoveryPath => _file.Path;
+
+    internal Writer.Stage Outstanding
     {
         get
         {
             lock (_writer.Gate)
             {
-                return _writer.Discarded;
+                return _writer.State;
             }
         }
     }
 
-    /// <summary>The recovery file of this session.</summary>
-    internal string RecoveryPath => _file.Path;
-
-    /// <summary>The copy buffers; more than configured only after a single block outgrew them all.</summary>
-    public int Buffers => _writer.BufferCount;
+    /// <summary>Where persistence stands, without doing anything.</summary>
+    public PersistenceStatus Status
+    {
+        get
+        {
+            lock (_host)
+            {
+                return Snapshot();
+            }
+        }
+    }
 
     /// <summary>
     /// Starts persisting a composed game, before or after its first advance. Refused with every issue when
-    /// something is undeclared or wrong, which leaves the world as it was.
+    /// something is undeclared or wrong, which leaves the world as it was. The first point is captured by the
+    /// following calls of <see cref="Pump"/>.
     /// </summary>
     /// <param name="replaces">A recovery file that was loaded; it is deleted once this session has a point.</param>
     public static PersistenceSession Attach(IPersistentGame game, PersistenceOptions options, SavedFile? replaces = null)
@@ -89,92 +120,100 @@ public sealed class PersistenceSession : IDisposable
         ArgumentException.ThrowIfNullOrEmpty(options.RecoveryDirectory);
         ArgumentNullException.ThrowIfNull(options.Build);
         ArgumentNullException.ThrowIfNull(options.Settings);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Buffers, 4);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.PassPause, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.CaptureInterval, TimeSpan.Zero);
 
-        PersistenceSession? session = null;
+        Composition? composition = null;
         game.Clock.Persist(() =>
         {
-            var world = game.Clock.World;
-            if (world.Persisted is not null)
+            if (game.Clock.World.Persisted is not null)
             {
-                throw new PersistenceException([new("session.attached", "The world already has a persistence session.")]);
+                throw new PersistenceException("session.attached", "The world already has a persistence session.");
             }
 
             List<PersistenceIssue> issues = [];
-            var composition = Composition.Build(game, issues);
+            composition = Composition.Build(game, issues);
             if (issues.Count != 0)
             {
                 throw new PersistenceException(issues);
             }
+        });
 
-            var file = Create(composition, options);
-            session = new(composition, options, file, replaces?.Path);
-            foreach (var part in composition.Parts)
+        // Files are made with nothing held: an attach that fails leaves the world as it was.
+        var superseded = replaces is null ? null : Take(replaces);
+        Lease? lease = null;
+        WorkingFile? file = null;
+        try
+        {
+            (file, lease) = Create(composition!, options);
+            var session = new PersistenceSession(composition!, options, file, lease, superseded);
+            game.Clock.Persist(session.Install);
+            session._pool.Prepare(PreparedSegments);
+            session._writer.Start();
+            return session;
+        }
+        catch (Exception exception)
+        {
+            if (file is not null)
             {
-                if (part.Store is null)
-                {
-                    world.Entities.Track(part.Shift);
-                }
-                else if (!part.Scratch)
-                {
-                    part.Store.Track(part.Shift);
-                }
+                file.Dispose();
+                TryDelete(file.Path);
+                lease!.Remove();
             }
 
-            world.Persisted = session;
-        });
-        session!._writer.Start();
-        return session;
+            superseded?.Lease.Dispose();
+            if (exception is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                throw new PersistenceException("file.write", exception.Message);
+            }
+
+            throw;
+        }
     }
 
     /// <summary>
-    /// Copies changed blocks, up to <paramref name="budget"/> bytes, and closes the pass when the rest is small
-    /// enough and the instant is settled. A positive budget copies at least one block; 0 only carries on what
-    /// already has to finish.
+    /// The one call of a frame: takes the outcome of the writer and, when one is due and the instant is settled,
+    /// copies what changed and hands it over. It never waits for the writer.
     /// </summary>
-    public StreamStatus Stream(int budget)
+    public PersistenceStatus Pump()
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(budget);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        _budget = budget;
-        _composition.Clock.Persist(_step);
-        return Status();
+        lock (_host)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            Step();
+            return Snapshot();
+        }
     }
 
     /// <summary>
-    /// Saves the next settled instant to a file, replacing it only when the new one is complete and checked.
-    /// Keep calling <see cref="Stream"/> until the ticket is no longer pending, or use <see cref="Finish"/>.
+    /// Saves the current instant, or the next settled one, to a file, replacing it only when the new one is
+    /// complete and checked. Writes and the clock are refused from that instant until it is copied. Keep calling
+    /// <see cref="Pump"/> until the ticket is no longer pending, or use <see cref="Finish"/>.
     /// </summary>
     public SaveTicket Save(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var ticket = new SaveTicket(System.IO.Path.GetFullPath(path));
-        _composition.Clock.Persist(() =>
+        lock (_host)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var ticket = new SaveTicket(path);
             if (_ticket is { State: SaveState.Pending })
             {
                 ticket.Fail("save.busy", "Another save is pending.");
+                return ticket;
             }
-            else if (_composition.Clock.Fault is not null)
+
+            var (full, refused) = Destination.Check(path, _options.RecoveryDirectory);
+            if (refused is not null)
             {
-                ticket.Fail("save.faulted", "The world has a fault that was not acknowledged.");
+                ticket.Fail(refused.Code, refused.Message);
+                return ticket;
             }
-            else if (!Directory.Exists(System.IO.Path.GetDirectoryName(ticket.Path)))
-            {
-                ticket.Fail("file.write", $"The directory of '{ticket.Path}' does not exist.");
-            }
-            else
-            {
-                // A pass thrown away before this save was asked for must not fail it.
-                NoticeDiscard();
-                _ticket = _waiting = ticket;
-                _budget = 0;
-                Step();
-            }
-        });
-        return ticket;
+
+            ticket.Path = full;
+            _ticket = ticket;
+            Step();
+            return ticket;
+        }
     }
 
     /// <summary>
@@ -184,17 +223,17 @@ public sealed class PersistenceSession : IDisposable
     public bool Finish(SaveTicket ticket, TimeSpan timeout)
     {
         ArgumentNullException.ThrowIfNull(ticket);
-        ObjectDisposedException.ThrowIf(_disposed && ticket.State == SaveState.Pending, this);
         var started = Stopwatch.GetTimestamp();
         while (ticket.State == SaveState.Pending)
         {
-            var unsettled = false;
-            _composition.Clock.Persist(() =>
+            bool unsettled;
+            lock (_host)
             {
-                _budget = 0;
+                ObjectDisposedException.ThrowIf(_disposed, this);
                 Step();
-                unsettled = _waiting is not null && !_composition.Clock.IsHeld && !_composition.Clock.IsSettled;
-            });
+                unsettled = ReferenceEquals(ticket, _ticket) && !_pinned && !ticket.Captured;
+            }
+
             if (ticket.State != SaveState.Pending)
             {
                 break;
@@ -205,247 +244,435 @@ public sealed class PersistenceSession : IDisposable
                 return false;
             }
 
-            lock (_writer.Gate)
-            {
-                Monitor.Wait(_writer.Gate, 2);
-            }
+            _writer.Wait(2);
         }
 
         return true;
     }
 
-    /// <summary>The orderly end: abandons the running pass and removes the recovery file.</summary>
+    /// <summary>The orderly end: abandons what is outstanding and removes the recovery database.</summary>
     public void End() => Close(delete: true);
 
-    /// <summary>Without <see cref="End"/> the recovery file stays, as after a crash.</summary>
+    /// <summary>Without <see cref="End"/> the recovery database stays, as after a crash.</summary>
     public void Dispose() => Close(delete: false);
 
-    private static WorkingFile Create(Composition composition, PersistenceOptions options)
+    private static Superseded Take(SavedFile replaces)
     {
-        Directory.CreateDirectory(options.RecoveryDirectory);
-        var file = new WorkingFile(System.IO.Path.Combine(
-            System.IO.Path.GetFullPath(options.RecoveryDirectory), $"{Guid.NewGuid():N}.recovery"));
-        file.Begin();
-        Meta("format", Format.Version);
-        Meta("build", options.Build);
-        Meta("settings", options.Settings);
-        foreach (var (name, hash) in composition.Save.Maps)
+        var lease = Lease.TryAcquire(replaces.Path)
+            ?? throw new PersistenceException("file.locked", "A running session holds the file to replace.");
+        var found = SavedFile.Inspect(replaces.Path, lease);
+        if (found.Session is not { } session || session != replaces.Session || found.Point != replaces.Point)
         {
-            Meta("map:" + name, hash);
+            lease.Dispose();
+            throw new PersistenceException("file.changed", $"'{replaces.Path}' is no longer the file that was inspected.");
         }
 
-        foreach (var part in composition.Parts)
-        {
-            if (!part.Scratch)
-            {
-                Sqlite.Execute(
-                    file.Connection,
-                    "INSERT INTO store (id, name, kind, layout) VALUES ($id, $name, $kind, $layout)",
-                    ("$id", part.Id),
-                    ("$name", part.Name),
-                    ("$kind", part.Shape.Kind.ToString()),
-                    ("$layout", part.Layout));
-            }
-        }
-
-        file.Commit();
-        return file;
-
-        void Meta(string key, object value) =>
-            Sqlite.Execute(file.Connection, "INSERT INTO meta (key, value) VALUES ($key, $value)", ("$key", key), ("$value", value));
+        return new(replaces.Path, lease, session, found.Point);
     }
 
-    private void Close(bool delete)
+    private static (WorkingFile, Lease) Create(Composition composition, PersistenceOptions options)
     {
-        if (_disposed)
+        Directory.CreateDirectory(options.RecoveryDirectory);
+        var session = Guid.NewGuid().ToString("N");
+        var path = System.IO.Path.Combine(System.IO.Path.GetFullPath(options.RecoveryDirectory), session + ".recovery");
+        var lease = Lease.TryAcquire(path) ?? throw new IOException($"'{path}' is held by another.");
+        WorkingFile? file = null;
+        try
         {
-            return;
+            file = new WorkingFile(path);
+            file.Begin();
+            Meta("format", Format.Version);
+            Meta("session", session);
+            Meta("build", options.Build);
+            Meta("settings", options.Settings);
+            foreach (var (name, hash) in composition.Save.Maps)
+            {
+                Meta("map:" + name, hash);
+            }
+
+            foreach (var part in composition.Parts)
+            {
+                if (!part.Scratch)
+                {
+                    Sqlite.Execute(
+                        file.Connection,
+                        "INSERT INTO store (id, name, kind, layout) VALUES ($id, $name, $kind, $layout)",
+                        ("$id", part.Id),
+                        ("$name", part.Name),
+                        ("$kind", part.Shape.Kind.ToString()),
+                        ("$layout", part.Layout));
+                }
+            }
+
+            file.Commit();
+            return (file, lease);
+        }
+        catch
+        {
+            file?.Dispose();
+            TryDelete(path);
+            lease.Remove();
+            throw;
         }
 
-        _composition.Clock.Persist(() =>
+        void Meta(string key, object value) =>
+            Sqlite.Execute(file!.Connection, "INSERT INTO meta (key, value) VALUES ($key, $value)", ("$key", key), ("$value", value));
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
         {
-            _composition.Clock.IsHeld = false;
-            _waiting = null;
+            WorkingFile.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // It holds no point and is never offered.
+        }
+    }
+
+    // Flags are allocated for declared saved state only, and all of them or none.
+    private void Install()
+    {
+        var world = _composition.World;
+        if (world.Persisted is not null)
+        {
+            throw new PersistenceException("session.attached", "The world already has a persistence session.");
+        }
+
+        if (world.Stores.Count + 1 < _composition.Parts.Length || world.Stores.Count != _composition.Queues.Length)
+        {
+            throw new PersistenceException("declaration.invalid", "Stores were registered while the session was attached.");
+        }
+
+        try
+        {
             foreach (var part in _composition.Parts)
             {
                 if (part.Store is null)
                 {
-                    _composition.World.Entities.Dirty = null;
+                    world.Entities.Track();
                 }
-                else
+                else if (!part.Scratch)
                 {
-                    part.Store.Untrack();
+                    part.Store.Track();
                 }
             }
+        }
+        catch
+        {
+            Untrack();
+            throw;
+        }
 
-            _composition.World.Persisted = null;
+        world.Persisted = this;
+    }
+
+    private void Untrack()
+    {
+        _composition.World.Entities.Dirty = null;
+        foreach (var part in _composition.Parts)
+        {
+            part.Store?.Untrack();
+        }
+    }
+
+    private void Close(bool delete)
+    {
+        lock (_host)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
-        });
+            _composition.Clock.Persist(() =>
+            {
+                Unpin();
+                Untrack();
+                _composition.World.Persisted = null;
+            });
+        }
+
+        // Outside every lock: the writer finishes what it is doing.
         _writer.Stop();
         _ticket?.Fail("save.cancelled", "The session ended before the save was complete.");
+        _batch.Reset();
         _file.Dispose();
         if (delete)
         {
-            WorkingFile.Delete(_file.Path);
+            TryDelete(_file.Path);
+            _lease.Remove();
+        }
+        else
+        {
+            _lease.Dispose();
         }
     }
 
-    private StreamStatus Status()
+    private void Unpin()
     {
-        long remaining = 0;
-        foreach (var part in _composition.Parts)
+        if (_pinned)
         {
-            if (DirtyOf(part) is { } dirty)
-            {
-                var flagged = dirty.Length - dirty.AsSpan().Count((byte)0);
-                remaining += (long)flagged * Format.EncodedRowSize(part.Shape) << part.Shift;
-            }
+            _composition.Clock.IsHeld = false;
+            _pinned = false;
         }
+    }
 
+    private PersistenceStatus Snapshot()
+    {
+        Writer.Stage stage;
+        PersistenceIssue? unresolved;
         lock (_writer.Gate)
         {
-            SimulationInstant? point = _writer.CommittedPoint == 0 ? null : new SimulationInstant(_writer.CommittedNow);
-            var lag = _composition.Clock.Now - (point ?? _attached);
-            return new(_copied, remaining, point, lag, _composition.Clock.IsHeld, _writer.Error ?? _scratch);
+            (stage, unresolved) = (_writer.State, _writer.Unresolved);
         }
+
+        var writer = stage switch
+        {
+            Writer.Stage.Published or Writer.Stage.Writing => WriterState.Writing,
+            Writer.Stage.Publishing => WriterState.Publishing,
+            _ => _retrying ? WriterState.Retrying : WriterState.Idle,
+        };
+        SimulationInstant? instant = _point == 0 ? null : new SimulationInstant(_committedNow);
+        return new(
+            _point,
+            instant,
+            _composition.Clock.Now - (instant ?? _attached),
+            _point == 0 ? null : Stopwatch.GetElapsedTime(_committedAt),
+            writer,
+            _pinned,
+            _capturedRecords,
+            _capturedBytes,
+            _captureTime,
+            (long)_pool.Made * _pool.SegmentSize,
+            unresolved ?? _issue);
     }
 
-    private byte[]? DirtyOf(Part part) =>
-        part.Store is null ? _composition.World.Entities.Dirty : part.Scratch ? null : part.Store.Dirty;
-
-    // One step of saving, under the coordinator's lock with nothing else admitted.
     private void Step()
     {
-        _copied = 0;
-        var clock = _composition.Clock;
-        NoticeDiscard();
-        long committed, committedAt;
-        bool failing;
+        Collect();
+        if (_ticket is { State: SaveState.Pending, Captured: false } || Due())
+        {
+            _composition.Clock.Persist(_capture);
+        }
+    }
+
+    private bool Due() => Outstanding == Writer.Stage.Free && Stopwatch.GetTimestamp() >= _notBefore;
+
+    private long After(TimeSpan delay) => Stopwatch.GetTimestamp() + (long)(delay.TotalSeconds * Stopwatch.Frequency);
+
+    // Takes what the writer has finished. A commit counts as soon as it is durable, before any publication ends.
+    private void Collect()
+    {
+        Writer.Stage stage;
+        bool committed;
+        PersistenceIssue? failure;
         lock (_writer.Gate)
         {
-            (committed, committedAt, failing) = (_writer.CommittedPoint, _writer.CommittedAt, _writer.Failing);
+            (stage, committed, failure) = (_writer.State, _writer.Committed, _writer.Failure);
         }
 
-        if (_waiting is not null && clock.Fault is not null)
+        if (stage == Writer.Stage.Free)
         {
-            _waiting.Fail("save.faulted", "The world faulted while the save was waiting.");
-            _waiting = null;
-        }
-
-        // A hold must not depend on a broken disk: the pass stays open and the game goes on.
-        if (failing)
-        {
-            clock.IsHeld = false;
-            _waiting?.Fail("file.write", "The disk refused a write; the save was not made.");
-            _waiting = null;
-            if (_phase == Phase.Closing)
+            if (_pool.Made > PreparedSegments && Stopwatch.GetElapsedTime(_lastCapture) >= _options.IdleRelease)
             {
-                _phase = Phase.Streaming;
+                Array.Clear(_recent);
+                _pool.Trim(PreparedSegments);
+            }
+
+            return;
+        }
+
+        if (committed && !_acknowledged)
+        {
+            _acknowledged = true;
+            Acknowledge();
+        }
+
+        if (stage != Writer.Stage.Done)
+        {
+            return;
+        }
+
+        if (failure is not null)
+        {
+            // The captured keys become dirty again, beside whatever changed since.
+            _composition.Clock.Persist(_restore);
+
+            // A save that waits for this predecessor is not made from a state the disk refused.
+            if (_ticket is { State: SaveState.Pending, Captured: false } ticket)
+            {
+                ticket.Fail(failure.Code, failure.Message);
+                _composition.Clock.Persist(Unpin);
+            }
+
+            _issue = failure;
+            _retrying = true;
+            _notBefore = After(_retry);
+            _retry = _retry * 2 < LongestRetry ? _retry * 2 : LongestRetry;
+        }
+
+        Recycle();
+        _writer.Release();
+        _acknowledged = false;
+    }
+
+    private void Acknowledge()
+    {
+        if (_batch.Writes)
+        {
+            _point = _batch.Point;
+            _committedNow = _batch.Now;
+            _committedAt = Stopwatch.GetTimestamp();
+            if (_committedPeriodic.Length < _batch.PeriodicLength)
+            {
+                _committedPeriodic = new byte[_batch.PeriodicLength];
+            }
+
+            _batch.Periodic.AsSpan(0, _batch.PeriodicLength).CopyTo(_committedPeriodic);
+            _committedPeriodicLength = _batch.PeriodicLength;
+            foreach (var row in _batch.Names)
+            {
+                _namesCommitted[row.List] = _namesCommitted.GetValueOrDefault(row.List) + 1;
             }
         }
 
-        var inFlight = _closedPoint > committed;
-        switch (_phase)
+        _issue = null;
+        _retrying = false;
+        _retry = _options.FirstRetry;
+        _notBefore = After(_options.CaptureInterval);
+    }
+
+    // Under exclusive access: a failed write gives its keys back, deletions among them.
+    private void Restore()
+    {
+        var records = _batch.Records;
+        records.Rewind();
+        foreach (var run in _batch.Runs)
         {
-            case Phase.Closing:
-                CopyRest();
-                return;
-            case Phase.Idle:
-                if (inFlight)
-                {
-                    // A save shows the moment the player chose, so the clock waits for the point before.
-                    if (_waiting is not null && clock.IsSettled)
-                    {
-                        clock.IsHeld = true;
-                    }
-
-                    return;
-                }
-
-                if (_waiting is not null)
-                {
-                    if (clock.IsSettled)
-                    {
-                        clock.IsHeld = false;
-                        BeginClose();
-                    }
-
-                    return;
-                }
-
-                var due = committed == 0 || (AnyFlagged() && Stopwatch.GetElapsedTime(committedAt) >= _options.PassPause);
-                if (_budget == 0 || !due)
-                {
-                    return;
-                }
-
-                _phase = Phase.Streaming;
-                (_part, _block, _lastRound, _noSmaller) = (0, 0, int.MaxValue, false);
-                goto case Phase.Streaming;
-            case Phase.Streaming:
-                if (_waiting is not null)
-                {
-                    if (clock.IsSettled)
-                    {
-                        BeginClose();
-                    }
-
-                    return;
-                }
-
-                if (_budget == 0)
-                {
-                    return;
-                }
-
-                CopyRound();
-                if (clock.IsSettled && (Fits() || (_noSmaller && !failing)))
-                {
-                    BeginClose();
-                }
-
-                return;
+            DirtyFlags.Restore(FlagsOf(run.Part)!, records, run.Records, _scratch);
         }
     }
 
-    // What is submitted from here on was copied after every discard seen here.
-    private void NoticeDiscard()
-    {
-        long committed;
-        int discarded;
-        PersistenceIssue? error;
-        lock (_writer.Gate)
-        {
-            (committed, discarded, error) = (_writer.CommittedPoint, _writer.Discarded, _writer.Error);
-        }
+    private byte[]? FlagsOf(Part part) =>
+        part.Store is null ? _composition.World.Entities.Dirty : part.Scratch ? null : part.Store.Dirty;
 
-        if (discarded != _discarded)
+    private void Recycle()
+    {
+        var used = _batch.Records.Segments;
+        var writes = _batch.Writes;
+        _batch.Reset();
+        if (writes)
         {
-            _discarded = discarded;
-            Abandon(committed, error);
+            _recent[_recentAt] = used;
+            _recentAt = (_recentAt + 1) % _recent.Length;
+            var keep = PreparedSegments;
+            foreach (var segments in _recent)
+            {
+                keep = Math.Max(keep, segments);
+            }
+
+            _pool.Trim(keep);
         }
     }
 
-    // The writer threw the pass away: every block counts as changed again.
-    private void Abandon(long committed, PersistenceIssue? error)
+    // Under the coordinator's lock with nothing else admitted. Memory only.
+    private void Capture()
     {
-        _composition.Clock.IsHeld = false;
-        _phase = Phase.Idle;
-        _closedPoint = committed;
-        _namesWritten.Clear();
-        _waiting?.Fail(error?.Code ?? "file.write", error?.Message ?? "The pass was thrown away.");
-        _waiting = null;
+        var clock = _composition.Clock;
+        var ticket = _ticket is { State: SaveState.Pending, Captured: false } ? _ticket : null;
+        if (ticket is not null)
+        {
+            if (clock.Fault is not null)
+            {
+                ticket.Fail("save.faulted", "The world has a fault that was not acknowledged.");
+                Unpin();
+                ticket = null;
+            }
+            else if (!_pinned && clock.IsSettled)
+            {
+                // The instant of the save is this one: nothing may change it until it is copied.
+                clock.IsHeld = true;
+                _pinned = true;
+                ticket.Fix(clock.Now);
+            }
+        }
+
+        var saving = ticket is not null && _pinned;
+        if (Outstanding != Writer.Stage.Free || !clock.IsSettled || (!saving && Stopwatch.GetTimestamp() < _notBefore))
+        {
+            return;
+        }
+
         foreach (var part in _composition.Parts)
         {
-            DirtyOf(part)?.AsSpan().Fill(1);
+            if (part.Scratch && !part.Store!.IsEmpty)
+            {
+                _issue = new("store.scratch", $"Scratch store '{part.Name}' is not empty at a settled instant.", part.Name);
+                if (saving)
+                {
+                    ticket!.Fail(_issue.Code, _issue.Message);
+                    Unpin();
+                }
+
+                return;
+            }
+        }
+
+        if (_issue?.Code == "store.scratch")
+        {
+            _issue = null;
+        }
+
+        Schedules();
+        if (!Changed())
+        {
+            if (saving)
+            {
+                // The committed point is this instant exactly: publish it without writing again.
+                _batch.Point = _point;
+                _batch.Save = ticket;
+                _writer.Publish(_batch);
+                ticket!.MarkCaptured();
+                Unpin();
+            }
+            else
+            {
+                _notBefore = After(_options.CaptureInterval);
+            }
+
+            return;
+        }
+
+        Copy(saving ? ticket : null);
+        if (saving)
+        {
+            // Captured, or failed and reported: either way the pause has done its work.
+            Unpin();
         }
     }
 
-    private bool AnyFlagged()
+    private bool Changed()
     {
+        if (_point == 0 || _composition.Clock.Now.Ticks != _committedNow ||
+            !_periodic.AsSpan(0, _periodicLength).SequenceEqual(_committedPeriodic.AsSpan(0, _committedPeriodicLength)))
+        {
+            return true;
+        }
+
         foreach (var part in _composition.Parts)
         {
-            if (DirtyOf(part) is { } dirty && dirty.AsSpan().ContainsAnyExcept((byte)0))
+            if (FlagsOf(part) is { } flags && flags.AsSpan().ContainsAnyExcept((byte)0))
+            {
+                return true;
+            }
+        }
+
+        foreach (var (list, names) in _composition.Save.Lists)
+        {
+            if (names.Names.Count != _namesCommitted.GetValueOrDefault(list))
             {
                 return true;
             }
@@ -454,213 +681,81 @@ public sealed class PersistenceSession : IDisposable
         return false;
     }
 
-    private int Flagged()
+    // Ownership of the changes passes from the flags to the batch here: copy, clear, then let the writer see it.
+    private void Copy(SaveTicket? ticket)
     {
-        var count = 0;
-        foreach (var part in _composition.Parts)
+        var started = Stopwatch.GetTimestamp();
+        var cleared = false;
+        try
         {
-            if (DirtyOf(part) is { } dirty)
+            _batch.Point = _point + 1;
+            _batch.Now = _composition.Clock.Now.Ticks;
+            _batch.Writes = true;
+            _batch.Save = ticket;
+            foreach (var part in _composition.Parts)
             {
-                count += dirty.Length - dirty.AsSpan().Count((byte)0);
-            }
-        }
-
-        return count;
-    }
-
-    private int Measure(Part part, int block, out int rows)
-    {
-        var first = block << part.Shift;
-        var end = (int)Math.Min(int.MaxValue, ((long)block + 1) << part.Shift);
-        return part.Store is null
-            ? _composition.World.Entities.MeasureBlock(first, end, out rows)
-            : part.Store.MeasureBlock(first, end, out rows);
-    }
-
-    /// <summary>Whether everything that is flagged fits into the free buffers.</summary>
-    private bool Fits()
-    {
-        var capacity = _writer.Capacity(null);
-        long size = 0;
-        foreach (var part in _composition.Parts)
-        {
-            if (DirtyOf(part) is not { } dirty)
-            {
-                continue;
-            }
-
-            for (var block = 0; block < dirty.Length; block++)
-            {
-                if (dirty[block] != 0 && (size += Measure(part, block, out _)) > capacity)
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    private Batch NewBatch()
-    {
-        var batch = _writer.Take();
-        batch.Point = _closedPoint + 1;
-        return batch;
-    }
-
-    private bool TryCopy(Batch batch, Part part, int block, int size, int rows)
-    {
-        if (!_writer.TryReserve(batch, size))
-        {
-            return false;
-        }
-
-        var first = block << part.Shift;
-        var end = (int)Math.Min(int.MaxValue, ((long)block + 1) << part.Shift);
-        if (part.Store is null)
-        {
-            _composition.World.Entities.CopyBlock(first, end, batch);
-        }
-        else
-        {
-            part.Store.CopyBlock(first, end, batch);
-        }
-
-        batch.Records.Add(new(part, block, rows, size));
-        DirtyOf(part)![block] = 0;
-        _copied += size;
-        return true;
-    }
-
-    private void Submit(Batch batch)
-    {
-        if (batch.Records.Count != 0 || batch.Closes)
-        {
-            BeforeSubmit?.Invoke();
-            _writer.Submit(batch, _discarded);
-        }
-        else
-        {
-            _writer.Return(batch);
-        }
-    }
-
-    // Streaming: flagged blocks in order, round after round, up to the budget.
-    private void CopyRound()
-    {
-        var batch = NewBatch();
-        var parts = _composition.Parts;
-        var wrapped = false;
-        while (true)
-        {
-            if (_part == parts.Length)
-            {
-                var flagged = Flagged();
-                _noSmaller |= flagged >= _lastRound;
-                _lastRound = flagged;
-                (_part, _block) = (0, 0);
-
-                // A round that ends twice in one call found everything it can take.
-                if (flagged == 0 || wrapped)
-                {
-                    break;
-                }
-
-                wrapped = true;
-                continue;
-            }
-
-            var part = parts[_part];
-            var dirty = DirtyOf(part);
-            if (dirty is null || _block >= dirty.Length)
-            {
-                (_part, _block) = (_part + 1, 0);
-                continue;
-            }
-
-            if (dirty[_block] == 0)
-            {
-                _block++;
-                continue;
-            }
-
-            var size = Measure(part, _block, out var rows);
-            if ((_copied > 0 && _copied + size > _budget) || !TryCopy(batch, part, _block, size, rows))
-            {
-                break;
-            }
-
-            _block++;
-        }
-
-        Submit(batch);
-    }
-
-    private void BeginClose()
-    {
-        foreach (var part in _composition.Parts)
-        {
-            if (part.Scratch && !part.Store!.IsEmpty)
-            {
-                _scratch = new("store.scratch", $"Scratch store '{part.Name}' is not empty at a settled instant.", part.Name);
-                _waiting?.Fail(_scratch.Code, _scratch.Message);
-                _waiting = null;
-                return;
-            }
-        }
-
-        _scratch = null;
-        _phase = Phase.Closing;
-        _waiting?.Fix(_composition.Clock.Now);
-        CopyRest();
-    }
-
-    // The closing copy: limited by the free buffers, not by a budget. Nothing changes while it runs.
-    private void CopyRest()
-    {
-        var clock = _composition.Clock;
-
-        // A save asked for during the hold of an ordinary pass shows this same instant.
-        _waiting?.Fix(clock.Now);
-        var batch = NewBatch();
-        foreach (var part in _composition.Parts)
-        {
-            if (DirtyOf(part) is not { } dirty)
-            {
-                continue;
-            }
-
-            for (var block = 0; block < dirty.Length; block++)
-            {
-                if (dirty[block] == 0)
+                if (part.Scratch)
                 {
                     continue;
                 }
 
-                var size = Measure(part, block, out var rows);
-                if (!TryCopy(batch, part, block, size, rows))
+                var records = part.Store is null
+                    ? _composition.World.Entities.CaptureDirty(_batch.Records)
+                    : part.Store.CaptureDirty(_batch.Records);
+                if (records != 0)
                 {
-                    Submit(batch);
-                    clock.IsHeld = true;
-                    return;
+                    _batch.Runs.Add(new(part, records));
                 }
             }
+
+            NewNames();
+            if (_batch.Periodic.Length < _periodicLength)
+            {
+                _batch.Periodic = new byte[_periodicLength];
+            }
+
+            _periodic.AsSpan(0, _periodicLength).CopyTo(_batch.Periodic);
+            _batch.PeriodicLength = _periodicLength;
+            BeforeClear?.Invoke();
+            foreach (var run in _batch.Runs)
+            {
+                Array.Clear(FlagsOf(run.Part)!);
+            }
+
+            cleared = true;
+            BeforePublish?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            // Nothing was handed over: the flags keep, or get back, every change.
+            if (cleared)
+            {
+                Restore();
+            }
+
+            _batch.Reset();
+            _issue = new("capture.failed", $"The changes could not be copied: {exception.Message}");
+            _retrying = true;
+            _notBefore = After(_retry);
+            if (ticket is not null)
+            {
+                ticket.Fail(_issue.Code, _issue.Message);
+                Unpin();
+            }
+
+            return;
         }
 
-        batch.Closes = true;
-        batch.Now = clock.Now.Ticks;
-        Schedules(batch);
-        NewNames(batch);
-        batch.Save = _waiting;
-        _waiting = null;
-        _closedPoint = batch.Point;
-        _phase = Phase.Idle;
-        clock.IsHeld = false;
-        Submit(batch);
+        _capturedRecords = _batch.RecordCount;
+        _capturedBytes = _batch.Records.Length;
+        _captureTime = Stopwatch.GetElapsedTime(started);
+        _lastCapture = Stopwatch.GetTimestamp();
+        _writer.Publish(_batch);
+        ticket?.MarkCaptured();
     }
 
     // The count, then for each system: length and name, next due, last success, exhausted.
-    private void Schedules(Batch batch)
+    private void Schedules()
     {
         var sources = _composition.Clock.Sources;
         var count = 0;
@@ -679,13 +774,13 @@ public sealed class PersistenceSession : IDisposable
             }
         }
 
-        if (batch.Periodic.Length < length)
+        if (_periodic.Length < length)
         {
-            batch.Periodic = new byte[length];
+            _periodic = new byte[length];
         }
 
-        var into = batch.Periodic.AsSpan(0, length);
-        batch.PeriodicLength = length;
+        var into = _periodic.AsSpan(0, length);
+        _periodicLength = length;
         BinaryPrimitives.WriteInt32LittleEndian(into, count);
         into = into[4..];
         for (var i = 0; i < sources.Count; i++)
@@ -704,24 +799,16 @@ public sealed class PersistenceSession : IDisposable
         }
     }
 
-    // Lists only grow while a game runs, so the entries after those already written are new.
-    private void NewNames(Batch batch)
+    // Lists only grow while a game runs, so the entries after those already committed are new.
+    private void NewNames()
     {
         foreach (var (list, names) in _composition.Save.Lists)
         {
-            _namesWritten.TryGetValue(list, out var written);
-            if (written == names.Names.Count)
-            {
-                continue;
-            }
-
-            for (var i = written; i < names.Names.Count; i++)
+            for (var i = _namesCommitted.GetValueOrDefault(list); i < names.Names.Count; i++)
             {
                 var number = names.First + i;
-                batch.Names.Add(new(list, number, names.Names[i], _composition.Fact(list, number)));
+                _batch.Names.Add(new(list, number, names.Names[i], _composition.Fact(list, number)));
             }
-
-            _namesWritten[list] = names.Names.Count;
         }
     }
 }

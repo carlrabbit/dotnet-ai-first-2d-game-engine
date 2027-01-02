@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using Engine.Simulation;
 using Microsoft.Data.Sqlite;
 
@@ -11,18 +10,47 @@ namespace Engine.Persistence;
 public sealed record SavedFile(
     string Path, SimulationInstant Instant, DateTimeOffset Written, string Build, string Settings, PersistenceIssue? Problem)
 {
-    /// <summary>Reads the header only; the content is checked by a load.</summary>
+    private const string RecoveryExtension = ".recovery";
+
+    /// <summary>Which session wrote it and which point it held when inspected.</summary>
+    internal string? Session { get; private init; }
+
+    internal long Point { get; private init; }
+
+    internal static bool IsRecovery(string path) => path.EndsWith(RecoveryExtension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reads the header only; the content is checked by a load. Changes and deletes nothing.</summary>
     public static SavedFile Inspect(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        return Read(path).File;
+        if (!IsRecovery(path) || !File.Exists(path))
+        {
+            return Read(path);
+        }
+
+        var lease = Lease.TryAcquire(path);
+        if (lease is null)
+        {
+            return Broken(path, new("file.locked", "A running session holds the file."));
+        }
+
+        try
+        {
+            return Read(path);
+        }
+        finally
+        {
+            Release(lease);
+        }
     }
+
+    internal static SavedFile Inspect(string path, Lease held) => Read(path);
 
     /// <summary>
     /// The recovery files of sessions that did not end, newest first. A file a running session holds is left
-    /// out, and one without a consistent point is deleted.
+    /// out. One without a committed point is left out too, unless asked for. Nothing is deleted.
     /// </summary>
-    public static IReadOnlyList<SavedFile> FindRecovery(string directory)
+    public static IReadOnlyList<SavedFile> FindRecovery(string directory, bool includeIncomplete = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         List<SavedFile> found = [];
@@ -31,24 +59,68 @@ public sealed record SavedFile(
             return found;
         }
 
-        foreach (var path in Directory.GetFiles(System.IO.Path.GetFullPath(directory), "*.recovery"))
+        foreach (var path in Directory.GetFiles(System.IO.Path.GetFullPath(directory), "*" + RecoveryExtension))
         {
-            var (file, hasNoPoint) = Read(path);
-            if (hasNoPoint)
+            if (!IsRecovery(path))
             {
-                TryDelete(path);
+                continue;
             }
-            else if (file.Problem?.Code is not ("file.locked" or "file.missing"))
+
+            var file = Inspect(path);
+            if (file.Problem?.Code is "file.locked" or "file.missing" ||
+                (file.Problem?.Code == "file.incomplete" && !includeIncomplete))
             {
-                found.Add(file);
+                continue;
             }
+
+            found.Add(file);
         }
 
         return [.. found.OrderByDescending(f => f.Written).ThenBy(f => f.Path, StringComparer.Ordinal)];
     }
 
-    /// <summary>Removes the file, and what SQLite keeps beside it.</summary>
-    public void Delete() => WorkingFile.Delete(Path);
+    /// <summary>
+    /// Removes the file and what SQLite keeps beside it: how a player declines a recovery. Refused for a file a
+    /// running session holds, and for a recovery file that is no longer the one that was inspected.
+    /// </summary>
+    public void Delete()
+    {
+        if (!IsRecovery(Path))
+        {
+            WorkingFile.Delete(Path);
+            return;
+        }
+
+        var lease = Lease.TryAcquire(Path)
+            ?? throw new PersistenceException("file.locked", "A running session holds the file.");
+        var removed = false;
+        try
+        {
+            if (File.Exists(Path))
+            {
+                var now = Read(Path);
+                if (now.Session != Session || now.Point != Point)
+                {
+                    throw new PersistenceException("file.changed", $"'{Path}' is no longer the file that was inspected.");
+                }
+
+                WorkingFile.Delete(Path);
+            }
+
+            removed = true;
+        }
+        finally
+        {
+            if (removed)
+            {
+                lease.Remove();
+            }
+            else
+            {
+                Release(lease);
+            }
+        }
+    }
 
     internal static PersistenceIssue Failure(SqliteException exception) => exception.SqliteErrorCode switch
     {
@@ -57,25 +129,26 @@ public sealed record SavedFile(
         _ => new("file.damaged", exception.Message),
     };
 
-    private static void TryDelete(string path)
+    // A lease file that only this look created goes again.
+    internal static void Release(Lease lease)
     {
-        try
+        if (lease.Existed)
         {
-            WorkingFile.Delete(path);
+            lease.Dispose();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        else
         {
-            // Someone holds it after all.
+            lease.Remove();
         }
     }
 
-    private static (SavedFile File, bool HasNoPoint) Read(string path)
-    {
-        SavedFile Broken(PersistenceIssue problem) => new(path, default, default, "", "", problem);
+    private static SavedFile Broken(string path, PersistenceIssue problem) => new(path, default, default, "", "", problem);
 
+    private static SavedFile Read(string path)
+    {
         if (!File.Exists(path))
         {
-            return (Broken(new("file.missing", $"'{path}' does not exist.")), false);
+            return Broken(path, new("file.missing", $"'{path}' does not exist."));
         }
 
         try
@@ -85,64 +158,80 @@ public sealed record SavedFile(
             // A session that was killed while it created its file left no table at all.
             if (Sqlite.Scalar(connection, "SELECT count(*) FROM sqlite_schema") is 0L)
             {
-                return (Broken(new("file.damaged", "The file is empty.")), true);
+                return Broken(path, new("file.incomplete", "The file is empty."));
             }
 
             var meta = SaveContent.ReadMeta(connection);
             if (meta.GetValueOrDefault("format") is not Format.Version)
             {
-                return (Broken(new("file.format", "The file is not a save of a known format.")), false);
+                return Broken(path, new("file.format", "The file is not a save of a known format."));
             }
 
-            if (meta.GetValueOrDefault("point") is not long)
+            var session = meta.GetValueOrDefault("session") as string;
+            if (meta.GetValueOrDefault("point") is not long point)
             {
-                return (Broken(new("file.damaged", "The file holds no consistent point.")), true);
+                return Broken(path, new("file.incomplete", "The file holds no committed point.")) with { Session = session };
             }
 
-            return (new(
+            return new(
                 path,
                 new SimulationInstant((long)meta["now"]),
                 new DateTimeOffset((long)meta["written"], TimeSpan.Zero),
                 (string)meta["build"],
                 (string)meta["settings"],
-                null), false);
+                null)
+            {
+                Session = session,
+                Point = point,
+            };
         }
         catch (SqliteException exception)
         {
-            return (Broken(Failure(exception)), false);
+            return Broken(path, Failure(exception));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or KeyNotFoundException or InvalidCastException or ArgumentException)
         {
-            return (Broken(new("file.damaged", exception.Message)), false);
+            return Broken(path, new("file.damaged", exception.Message));
         }
     }
 }
 
 internal sealed record SavedStore(int Id, string Name, StoreKind Kind, string Layout)
 {
-    public int Shift { get; } = Format.Head(Layout).Shift;
-
-    public int RowSize { get; } = Format.Head(Layout).Row;
-
-    /// <summary>The blocks of the last consistent point, by block number.</summary>
-    public List<(int Block, byte[] Data)> Blocks { get; } = [];
-
-    public int Rows => Blocks.Sum(b => BinaryPrimitives.ReadInt32LittleEndian(b.Data));
+    /// <summary>Its records in the file.</summary>
+    public int Rows { get; set; }
 }
 
-/// <summary>Everything a file holds of its last consistent point, read and checksummed.</summary>
-internal sealed class SaveContent
+/// <summary>
+/// A file opened for a load, inside one read transaction. The header is read and every record checksummed; the
+/// records themselves are read as they are needed.
+/// </summary>
+internal sealed class SaveContent : IDisposable
 {
-    public required SimulationInstant Now { get; init; }
+    private readonly SqliteConnection _connection;
 
-    public required Dictionary<string, object> Meta { get; init; }
+    private SaveContent(SqliteConnection connection) => _connection = connection;
 
-    public required Dictionary<int, SavedStore> Stores { get; init; }
+    public SimulationInstant Now { get; private set; }
 
-    public required Dictionary<string, Dictionary<int, (string Name, string Fact)>> Lists { get; init; }
+    public Dictionary<string, object> Meta { get; private set; } = [];
 
-    public required byte[] Periodic { get; init; }
+    public Dictionary<int, SavedStore> Stores { get; } = [];
+
+    public Dictionary<string, Dictionary<int, (string Name, string Fact)>> Lists { get; } = new(StringComparer.Ordinal);
+
+    public byte[] Periodic { get; private set; } = [];
+
+    public void Dispose() => _connection.Dispose();
+
+    /// <summary>The records of one store by key: key, then payload.</summary>
+    public Statement Records(SavedStore store)
+    {
+        var statement = new Statement(_connection, "SELECT record_key, payload FROM record WHERE store_id = ?1 ORDER BY record_key");
+        statement.Bind(1, store.Id);
+        return statement;
+    }
 
     public static Dictionary<string, object> ReadMeta(SqliteConnection connection)
     {
@@ -159,119 +248,138 @@ internal sealed class SaveContent
     }
 
     /// <summary>The content, or null with the reason added to the issues.</summary>
-    public static SaveContent? Read(string path, List<PersistenceIssue> issues)
+    public static SaveContent? Open(string path, List<PersistenceIssue> issues)
     {
-        SaveContent? Refuse(string code, string message)
+        if (!File.Exists(path))
         {
-            issues.Add(new(code, message));
+            issues.Add(new("file.missing", $"'{path}' does not exist."));
             return null;
         }
 
-        if (!File.Exists(path))
-        {
-            return Refuse("file.missing", $"'{path}' does not exist.");
-        }
-
+        SqliteConnection? connection = null;
         try
         {
-            using var connection = Sqlite.Open(path, SqliteOpenMode.ReadOnly);
-            if (Sqlite.Scalar(connection, "PRAGMA integrity_check") as string != "ok")
+            connection = Sqlite.Open(path, SqliteOpenMode.ReadOnly);
+
+            // One read transaction: what is checked here is what is decoded later.
+            Sqlite.Execute(connection, "BEGIN");
+            var content = new SaveContent(connection);
+            if (content.Read() is { } refused)
             {
-                return Refuse("file.damaged", "The file is not an intact database.");
+                issues.Add(refused);
+                connection.Dispose();
+                return null;
             }
 
-            var meta = ReadMeta(connection);
-            if (meta.GetValueOrDefault("format") is not Format.Version)
-            {
-                return Refuse("file.format", "The file is not a save of a known format.");
-            }
-
-            if (meta.GetValueOrDefault("point") is not long point)
-            {
-                return Refuse("file.damaged", "The file holds no consistent point.");
-            }
-
-            var stores = new Dictionary<int, SavedStore>();
-            using (var command = connection.CreateCommand())
-            {
-                command.CommandText = "SELECT id, name, kind, layout FROM store";
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    stores.Add(reader.GetInt32(0), new(
-                        reader.GetInt32(0), reader.GetString(1), Enum.Parse<StoreKind>(reader.GetString(2)), reader.GetString(3)));
-                }
-            }
-
-            using (var command = connection.CreateCommand())
-            {
-                command.CommandText = "SELECT store, block, crc, data FROM block WHERE point <= $point ORDER BY store, block";
-                command.Parameters.AddWithValue("$point", point);
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    var data = reader.GetFieldValue<byte[]>(3);
-                    if (Format.Crc(data) != reader.GetInt64(2) || data.Length < 4)
-                    {
-                        return Refuse("file.damaged", "A block has the wrong checksum.");
-                    }
-
-                    stores[reader.GetInt32(0)].Blocks.Add((reader.GetInt32(1), data));
-                }
-            }
-
-            var lists = new Dictionary<string, Dictionary<int, (string, string)>>(StringComparer.Ordinal);
-            using (var command = connection.CreateCommand())
-            {
-                command.CommandText = "SELECT list, number, name, fact FROM name";
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    if (!lists.TryGetValue(reader.GetString(0), out var list))
-                    {
-                        lists.Add(reader.GetString(0), list = []);
-                    }
-
-                    list[reader.GetInt32(1)] = (reader.GetString(2), reader.GetString(3));
-                }
-            }
-
-            byte[] periodic;
-            using (var command = connection.CreateCommand())
-            {
-                command.CommandText = "SELECT crc, data FROM section WHERE name = 'periodic' AND point <= $point";
-                command.Parameters.AddWithValue("$point", point);
-                using var reader = command.ExecuteReader();
-                if (!reader.Read())
-                {
-                    return Refuse("file.damaged", "The periodic schedules are missing.");
-                }
-
-                periodic = reader.GetFieldValue<byte[]>(1);
-                if (Format.Crc(periodic) != reader.GetInt64(0))
-                {
-                    return Refuse("file.damaged", "The periodic schedules have the wrong checksum.");
-                }
-            }
-
-            return new()
-            {
-                Now = new((long)meta["now"]),
-                Meta = meta,
-                Stores = stores,
-                Lists = lists,
-                Periodic = periodic,
-            };
+            return content;
         }
         catch (SqliteException exception)
         {
             issues.Add(SavedFile.Failure(exception));
-            return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or KeyNotFoundException
-            or InvalidCastException or ArgumentException or FormatException or IndexOutOfRangeException)
+            or InvalidCastException or ArgumentException or FormatException or OverflowException)
         {
-            return Refuse("file.damaged", exception.Message);
+            issues.Add(new("file.damaged", exception.Message));
         }
+
+        connection?.Dispose();
+        return null;
+    }
+
+    private PersistenceIssue? Read()
+    {
+        static PersistenceIssue Damaged(string message) => new("file.damaged", message);
+
+        if (Sqlite.Scalar(_connection, "PRAGMA integrity_check") as string != "ok")
+        {
+            return Damaged("The file is not an intact database.");
+        }
+
+        Meta = ReadMeta(_connection);
+        if (Meta.GetValueOrDefault("format") is not Format.Version)
+        {
+            return new("file.format", "The file is not a save of a known format.");
+        }
+
+        if (Meta.GetValueOrDefault("point") is not (long and > 0) || Meta.GetValueOrDefault("now") is not long now || now < 0)
+        {
+            return Damaged("The file holds no committed point.");
+        }
+
+        Now = new(now);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = "SELECT id, name, kind, layout FROM store";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var id = reader.GetInt32(0);
+                var name = reader.GetString(1);
+                if (!Enum.TryParse<StoreKind>(reader.GetString(2), out var kind) || !Enum.IsDefined(kind) ||
+                    !names.Add(name) || !Stores.TryAdd(id, new(id, name, kind, reader.GetString(3))))
+                {
+                    return Damaged($"The store table has a wrong or repeated entry for '{name}'.");
+                }
+            }
+        }
+
+        using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = "SELECT list, number, name, fact FROM name";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                if (!Lists.TryGetValue(reader.GetString(0), out var list))
+                {
+                    Lists.Add(reader.GetString(0), list = []);
+                }
+
+                if (!list.TryAdd(reader.GetInt32(1), (reader.GetString(2), reader.GetString(3))))
+                {
+                    return Damaged($"The list '{reader.GetString(0)}' names a number twice.");
+                }
+            }
+        }
+
+        using (var periodic = new Statement(_connection, "SELECT crc, data FROM section WHERE name = 'periodic'"))
+        {
+            if (!periodic.Step() || !periodic.IsBlob(1))
+            {
+                return Damaged("The periodic schedules are missing.");
+            }
+
+            Periodic = periodic.Blob(1).ToArray();
+            if (Format.Crc(Periodic) != periodic.Integer(0))
+            {
+                return Damaged("The periodic schedules have the wrong checksum.");
+            }
+        }
+
+        using var records = new Statement(_connection, "SELECT store_id, record_key, crc, payload FROM record");
+        while (records.Step())
+        {
+            if (!records.IsInteger(0) || !records.IsInteger(1) || !records.IsBlob(3))
+            {
+                return Damaged("A record has a column of the wrong type.");
+            }
+
+            long store = records.Integer(0), key = records.Integer(1);
+            if (store is < 0 or > int.MaxValue || !Stores.TryGetValue((int)store, out var saved) ||
+                key is < 0 or >= int.MaxValue)
+            {
+                return Damaged("A record belongs to no store or has an impossible key.");
+            }
+
+            if (Format.Crc((int)store, (int)key, records.Blob(3)) != records.Integer(2))
+            {
+                return Damaged($"A record of '{saved.Name}' has the wrong checksum.");
+            }
+
+            saved.Rows++;
+        }
+
+        return null;
     }
 }

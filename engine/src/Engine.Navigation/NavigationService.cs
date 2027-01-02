@@ -127,7 +127,6 @@ public sealed partial class NavigationService
         save.EngineNames("terrain.contexts", content.Contexts, first: 1, none: 0);
         save.EngineNames("terrain.connections", [.. content.Connections.Select(c => c.Id)], none: -1);
         save.EngineNames("navigation.areas", [.. _areas.Select(a => a.Name)]);
-        save.Map("terrain", content.ManifestSha256);
         save.Translate<TerrainContextId>((context, names) =>
             context.Value == 0 ? context : ContextOf(names.Map("terrain.contexts", context.Value)));
         save.Translate<NavigationBody>((body, names) =>

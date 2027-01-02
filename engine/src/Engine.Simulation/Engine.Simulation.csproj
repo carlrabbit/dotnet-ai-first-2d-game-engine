@@ -7,5 +7,6 @@
     <InternalsVisibleTo Include="Engine.Planning" />
     <InternalsVisibleTo Include="Engine.Persistence" />
     <InternalsVisibleTo Include="Engine.Persistence.Tests" />
+    <InternalsVisibleTo Include="Engine.Benchmarks" />
   </ItemGroup>
 </Project>

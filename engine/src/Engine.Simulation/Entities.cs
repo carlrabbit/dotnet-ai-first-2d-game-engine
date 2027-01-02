@@ -12,49 +12,51 @@ internal sealed class EntityTable(int world)
     private int[] _free = new int[16];
     private int _freeCount;
 
-    /// <summary>One byte per block of slots; null while the world is not persisted.</summary>
+    /// <summary>One byte per slot, set by every change; null while the world is not persisted.</summary>
     internal byte[]? Dirty;
-
-    internal int BlockShift;
 
     public int KeyBound { get; private set; }
 
     public int Count { get; private set; }
 
-    internal int KeyCapacity => _generations.Length;
-
-    internal int BlockCount(int shift) => (int)(((long)KeyCapacity + (1 << shift) - 1) >> shift);
-
-    internal void Track(int shift)
+    /// <summary>Starts tracking with every slot that was ever used flagged.</summary>
+    internal void Track()
     {
-        BlockShift = shift;
-        Dirty = new byte[BlockCount(shift)];
-        Dirty.AsSpan().Fill(1);
+        var dirty = new byte[_generations.Length];
+        dirty.AsSpan(0, KeyBound).Fill(1);
+        Dirty = dirty;
     }
 
-    internal int MeasureBlock(int first, int end, out int rows)
+    /// <summary>Appends a record for every flagged slot and returns how many. Flags are kept.</summary>
+    internal int CaptureDirty(SegmentBuffer into)
     {
-        rows = Math.Max(0, Math.Min(end, KeyBound) - first);
-        return rows * 13;
-    }
-
-    internal void CopyBlock<TSink>(int first, int end, TSink sink)
-        where TSink : IBlockSink
-    {
-        for (var index = first; index < Math.Min(end, KeyBound); index++)
+        if (Dirty is not { } dirty)
         {
-            sink.Value(in index);
-            sink.Value(in _generations[index]);
-            sink.Value(in _issued[index]);
-            sink.Value(_alive[index] ? (byte)1 : (byte)0);
+            return 0;
         }
+
+        var records = 0;
+        for (var from = 0; DirtyFlags.Next(dirty, ref from, out var mask); from += 32)
+        {
+            for (; mask != 0; mask &= mask - 1)
+            {
+                var index = from + System.Numerics.BitOperations.TrailingZeroCount(mask);
+                into.Record(index, 9);
+                into.Value(in _generations[index]);
+                into.Value(in _issued[index]);
+                into.Value(_alive[index] ? (byte)1 : (byte)0);
+                records++;
+            }
+        }
+
+        return records;
     }
 
     private void MarkChanged(int index)
     {
-        if (Dirty is { } dirty && dirty[index >> BlockShift] == 0)
+        if (Dirty is { } dirty && dirty[index] == 0)
         {
-            dirty[index >> BlockShift] = 1;
+            dirty[index] = 1;
         }
     }
 
@@ -83,7 +85,7 @@ internal sealed class EntityTable(int world)
                 Array.Resize(ref _free, size);
                 if (Dirty is { } dirty)
                 {
-                    Array.Resize(ref dirty, BlockCount(BlockShift));
+                    Array.Resize(ref dirty, size);
                     Dirty = dirty;
                 }
             }

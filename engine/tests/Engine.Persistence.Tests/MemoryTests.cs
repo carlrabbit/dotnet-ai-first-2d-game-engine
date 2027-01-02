@@ -8,7 +8,7 @@ public class MemoryTests
 {
     private static readonly SimulationDuration Step = SimulationDuration.FromMilliseconds(1);
 
-    // One warmed pass: values, sequences and the clock change, a point is closed and written.
+    // One warmed round: values and the clock change, the changes are captured and written.
     private static void Pass(Field game, PersistenceSession session, int round)
     {
         for (var i = 0; i < 20; i++)
@@ -17,12 +17,23 @@ public class MemoryTests
         }
 
         game.Clock.AdvanceBy(Step);
-        var target = game.Clock.Now;
-        var status = session.Stream(64 * 1024);
-        while (status.Point != target)
+        Commit(game.Clock, session);
+    }
+
+    // Until the current instant is committed and the capture is free again. Yields, so that waiting is not measured
+    // as allocation of its own.
+    private static void Commit(SimulationCoordinator clock, PersistenceSession session)
+    {
+        var status = session.Pump();
+        while (status.Writer != WriterState.Idle || status.Instant != clock.Now)
         {
+            if (status.Issue is { } issue)
+            {
+                throw new InvalidOperationException(issue.ToString());
+            }
+
             Thread.Yield();
-            status = session.Stream(64 * 1024);
+            status = session.Pump();
         }
     }
 
@@ -34,6 +45,8 @@ public class MemoryTests
         private readonly RelationshipStore<EntityId, EntityId, long> _pairs;
         private readonly Operation<long, CommitResult> _write;
         private readonly EntityId[] _ids = new EntityId[4_000];
+        private readonly RequestQueue<long> _requests;
+        private readonly ExecutionBatch _parallel = new();
 
         public Churn()
         {
@@ -42,6 +55,17 @@ public class MemoryTests
             _values = world.RegisterComponent<long>("values");
             _lists = world.RegisterSequence<long>("lists");
             _pairs = world.RegisterRelationship<EntityId, EntityId, long>("pairs", EndpointPolicy.Historical, EndpointPolicy.Historical);
+            _requests = Clock.RegisterRequests<long>("requests");
+            Clock.Handle(_requests, Operation.Define<long, CommitResult>(
+                "churn.request", AccessSet.Of(), static (context, _) => context.Atomic(0, static (_, _) => Decision.Commit)));
+            foreach (var range in KeyRange.Partition(4_000, 4))
+            {
+                _parallel.Add(
+                    Operation.Define<Unit, int>("churn.age", AccessSet.Of(Access.Write(_values, range)), (context, _) =>
+                        context.Write(_values).Update(1L, static (EntityId _, ref long value, long by) => value += by)),
+                    default);
+            }
+
             _write = Operation.Define<long, CommitResult>(
                 "churn",
                 AccessSet.Of(Access.Structure(_values), Access.Structure(_lists), Access.Structure(_pairs)),
@@ -97,13 +121,23 @@ public class MemoryTests
 
         public SimulationCoordinator Clock { get; }
 
-        public void Write(long round) => Clock.Execute(_write, round);
+        public void Write(long round)
+        {
+            Clock.Execute(_write, round);
+            Clock.Run(_parallel).ThrowIfFailed();
+
+            // A request is scheduled, moved and withdrawn: its slot is reused with a new generation.
+            var handle = Clock.Schedule(_requests, Clock.Now + SimulationDuration.FromSeconds(60), round);
+            Clock.Reschedule(_requests, handle, Clock.Now + SimulationDuration.FromSeconds(90));
+            Clock.Cancel(_requests, handle);
+        }
 
         public void Declare(SaveDeclaration save)
         {
             save.Saved(_values);
             save.Saved(_lists);
             save.Saved(_pairs);
+            save.Saved(_requests);
         }
 
         public void AfterLoad(SimContext context)
@@ -114,7 +148,8 @@ public class MemoryTests
     private static long Least(Action measured)
     {
         var least = long.MaxValue;
-        for (var attempt = 0; attempt < 5 && least > 0; attempt++)
+        // Workers of a parallel run are new threads now and then; the smallest of several rounds leaves that out.
+        for (var attempt = 0; attempt < 20 && least > 0; attempt++)
         {
             var before = GC.GetTotalAllocatedBytes(precise: true);
             measured();
@@ -144,97 +179,39 @@ public class MemoryTests
         }
 
         var without = Least(Write);
-        using var session = PersistenceSession.Attach(game, folder.Options(buffers: 16));
-        void Passes()
+        using var session = PersistenceSession.Attach(game, folder.Options());
+        void Captures()
         {
             for (var i = 0; i < 10; i++)
             {
                 game.Write(++round);
                 game.Clock.AdvanceBy(Step);
-                var target = game.Clock.Now;
-                var status = session.Stream(32 * 1024);
-                while (status.Point != target)
-                {
-                    Thread.Yield();
-                    status = session.Stream(32 * 1024);
-                }
+                Commit(game.Clock, session);
             }
         }
 
         for (var i = 0; i < 20; i++)
         {
-            Passes();
+            Captures();
         }
 
         await Assert.That(without).IsEqualTo(0);
         await Assert.That(Least(Write)).IsEqualTo(0);
-        await Assert.That(Least(Passes)).IsEqualTo(0);
-    }
-
-    // Reported, not judged: what one pass copies and writes for a known change.
-    [Test]
-    public async Task The_bytes_of_one_pass_are_reported()
-    {
-        using var folder = new Folder();
-        var game = new Field().Add(100_000);
-        using var session = PersistenceSession.Attach(game, folder.Options(buffers: 64));
-        var status = session.Stream(256 * 1024);
-        long first = status.Copied, mostInOneCall = status.Copied;
-        while (status.Point is null)
-        {
-            Thread.Sleep(1);
-            status = session.Stream(256 * 1024);
-            first += status.Copied;
-            mostInOneCall = Math.Max(mostInOneCall, status.Copied);
-        }
-
-        long Wal() => new DirectoryInfo(folder.Recovery).GetFiles("*-wal").Sum(f => f.Length);
-
-        // Let the log reach its steady size before measuring what one pass adds.
-        const int Rows = 200;
-        long copied = 0, written = 0, counted = 0;
-        for (var pass = 0; pass < 20; pass++)
-        {
-            for (var i = 0; i < Rows; i++)
-            {
-                game.Change(i * 500, (pass * 1_000L) + i);
-            }
-
-            game.Clock.AdvanceBy(Step);
-            var before = Wal();
-            var bytes = 0L;
-            do
-            {
-                status = session.Stream(256 * 1024);
-                bytes += status.Copied;
-                Thread.Yield();
-            }
-            while (status.Point != game.Clock.Now);
-
-            if (Wal() > before)
-            {
-                (copied, written, counted) = (copied + bytes, written + Wal() - before, counted + 1);
-            }
-        }
-
-        Console.WriteLine($"first point: {first} bytes copied, at most {mostInOneCall} in one call (budget {256 * 1024}, closing copy included)");
-        Console.WriteLine(
-            $"per pass of {Rows} changed 8 byte values: {copied / counted} bytes copied, {written / counted} bytes added to the log, " +
-            $"{written / counted / (Rows * 8)} written per changed byte");
-        await Assert.That(counted).IsGreaterThan(0);
+        await Assert.That(Least(Captures)).IsEqualTo(0);
     }
 
     [Test]
-    public async Task Repeated_passes_retain_no_more_memory()
+    public async Task Repeated_captures_retain_no_more_memory_and_no_more_rows()
     {
         using var folder = new Folder();
         var game = new Field().Add(20_000);
-        using var session = PersistenceSession.Attach(game, folder.Options(buffers: 16));
+        using var session = PersistenceSession.Attach(game, folder.Options());
         for (var i = 0; i < 30; i++)
         {
             Pass(game, session, i);
         }
 
+        var buffers = session.Status.BufferBytes;
         var before = GC.GetTotalMemory(forceFullCollection: true);
         for (var i = 30; i < 530; i++)
         {
@@ -242,8 +219,16 @@ public class MemoryTests
         }
 
         var after = GC.GetTotalMemory(forceFullCollection: true);
-        Console.WriteLine($"retained after 30 passes {before}, after 530 passes {after}");
+        Console.WriteLine($"retained after 30 captures {before}, after 530 captures {after}, capture buffers {buffers}");
         await Assert.That(after - before).IsLessThan(256 * 1024);
+        await Assert.That(session.Status.BufferBytes).IsEqualTo(buffers);
+
+        var path = session.RecoveryPath;
+        session.Dispose();
+        using var connection = Sqlite.Open(path, Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly);
+
+        // One row for each value and entity, however often each was written.
+        await Assert.That(Sqlite.Scalar(connection, "SELECT count(*) FROM record")).IsEqualTo(40_000L);
     }
 
     [Test]
