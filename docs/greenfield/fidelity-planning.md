@@ -1,6 +1,6 @@
 # Fidelity transitions — planning record
 
-Status: discussion; no implementation authorization. Baseline: `247fb47098c7328d86efaa0c2da0eccd14eb7b93` (M073 accepted and merged). Greenfield only. Planning context, not operative implementation authority.
+Status: architecture agreed; consolidated review and technical investigation; no implementation authorization. Baseline: `247fb47098c7328d86efaa0c2da0eccd14eb7b93` (M073 accepted and merged). Greenfield only. Planning context, not operative implementation authority.
 
 ## Owner-agreed direction — 2027-01-02
 
@@ -13,7 +13,7 @@ Status: discussion; no implementation authorization. Baseline: `247fb47098c7328d
 - Game-authored fidelity policy expresses preferences; capabilities/activities may express execution requirements and request necessary transitions. Investigate reusable coordination, ownership transfer, unmet requirement reporting and recovery; the author should not have to orchestrate every handoff manually. Distinguish desired from required fidelity, including temporary requirements. A blocked gameplay obligation is not automatically a technical deadlock.
 - Use Farm-Punk individual settlers, production, starvation/departure and mixed claims, plus Zombie Survival aggregate horde and detailed interactions as grounding cases.
 
-## Discussion order (open detailed decisions)
+## Original discussion order (historical)
 
 A1. Semantic progression and actual scope of DES.
 A2. Gameplay events, consumption and history.
@@ -21,7 +21,7 @@ A3. Mixed-fidelity interactions and dependencies.
 A4. Fidelity policy, requests and execution requirements.
 A5. Execution ownership and transition composition.
 A6. Semantic activity and movement continuation.
-A7. Spatial materialization and aggregate subjects.
+A7. Individual spatial representation and materialization (aggregate subjects subsequently excluded).
 A8. Persistence and accelerated execution.
 
 Consult operative greenfield simulation, temporal execution, capability composition, activity execution, needs, navigation, decision-making, coordination and persistence contracts plus actual affected sources/tests. Historical research is planning evidence. Do not prepare a ready milestone until material decisions and technical uncertainties are resolved or bounded. No separate event sourcing, geographic region ownership or universal capability interface is implied by these decisions.
@@ -58,3 +58,33 @@ A7–A8 remain open. No implementation authorized.
 - A8: Persist actual execution ownership, meaningful continuation, active requirements, consequential requests, obligations, DES journey state and authoritative scheduled work at the existing settled save boundary; no fidelity normalization. Derived indexes/caches/presentation are reconstructible. Preserve route information necessary for meaningful spatial continuity. Restore saved authority before applying current policy through ordinary transitions. Acceleration and fidelity are independent; authored policy may respond to speed/game mode. Investigate inactive periodic invocation costs and optional dormancy without skipping meaningful work, inappropriate catch-up or weakening scheduler guarantees.
 
 Architectural discussion complete, subject to consolidated critical review and technical investigation. Spatial algorithms, scheduler dormancy, concrete APIs and source-level feasibility remain unresolved. No implementation authorized.
+
+## Consolidated architectural review — 2027-01-02
+
+Status: A1–A8 and authoring are accepted; aggregate and statistical simulation are excluded. Review finds the overall direction coherent, but identifies the following proposed clarifications and technical investigations, not new owner-approved requirements. The earlier open-status notes document the discussion sequence and are superseded by this status. No ready milestone, implementation authorization or operative spec change.
+
+Evidence: operative temporal-execution, needs, activity-execution, navigation, spatial, knowledge-perception, coordination, decision-making and persistence contracts; representative source inspection of Coordinator.cs (periodic schedule/dispatch), Requests.cs (handle lifecycle), Need.cs (prediction/operations), DecisionWorld.cs (reconsideration, commitment, save composition). Full source/test inspection and experiments remain pending.
+
+### Findings and proposed corrections
+
+- R1 (high): Current SpatialBody contract says a body-less entity has no world place; physical index and perception consume bodies. Introduce a domain-scoped semantic location query over stationary/trajectory/detailed representations; keep physical collision/perception distinct. Never leave a stale physical body at the departure pose merely to preserve old query behavior. Investigate body, navigation membership, interaction components, relative destinations, contained items, and materialization atomicity. A derived index is not another authority.
+- R2 (high): A strategic corridor is connectivity guidance, not necessarily a traversable straight trajectory inside concave components. Journey representation must use structural geometry at the accuracy warranted by authored semantics (e.g. refined path without local avoidance), integrate material speeds/connections, and preserve meaningful location under interruption, geometry revision, reroute and load. A changed route must not retrospectively change already elapsed progression. Determine targeted invalidation and relevance discovery, not unconditional periodic per-actor pose updates.
+- R3 (high): Existing activity root is one graph/run per actor; held cleanup arguments and claims are tied to run/plan identities; cancellation can release claims. Preserve run and request identity in standard shared-graph movement; use notification-driven arrival instead of detailed-frequency polling. For genuinely different decompositions, investigate explicit semantic checkpoints and typed continuation handoff with obligation transfer, rather than arbitrary graph/node migration. No implicit cancellation. Demonstrate genuinely reusable support, not example-only conversion.
+- R4 (high): A fidelity requirement is not satisfied by scheduling a transition. Revalidate actual representation and authority in the admitted operation; requirements have owner/lifetime, outcomes and explicit conflict/unsupported handling. A request may be withdrawn/superseded; no recursive transition or same-instant unconditional retry. Conflicting requirements/requests are resolved by authored policy subject to execution feasibility. Keep source progressing while pending; use wait/notification, not blocking an execution. Claims remain voluntary and distinct from requirements.
+- R5 (high): Transfer must partition temporal progress without gaps or duplicate advancement; an atomic write alone is insufficient. Determine detailed batch boundary, DES settlement and due-at-same-instant ordering; scheduler newly scheduled work goes to later waves, already-dispatched requests cannot be cancelled. Guard by current ownership and identity; no global settle requirement unless demonstrated necessary. Test adversarial same-instant and bounded advancement.
+- R6 (high): Existing PlanCommitment checks a plan stamp, not all fidelity-dependent assumptions. Revalidate fidelity-sensitive gathered proposals/operation prerequisites at live commitment, using a relevant ownership revision where necessary; do not invalidate every plan merely because fidelity changed. Existing coalesced reconsideration supports reactive execution.
+- R7 (high): Typed events are factual committed occurrences, not enforcement of preconditions or universal change notification. Atomic publication and explicit queued consumers can reuse request infrastructure; same-time consumption is not synchronous or universally ordered ahead of other work. Specify failure/recovery/retention and stale identity semantics; do not silently lose consequential deliveries or claim universal exactly-once history. Selective history needs stable historical identity for departed/destroyed subjects. Avoid a second scheduler or global event sourcing.
+- R8 (medium-high): Need.Predict currently supports rising thresholds conditionally and returns AlreadyReached/NoCrossing/Unknown; needs mutations do not maintain a wakeup. Optional reusable monitor must re-evaluate on relevant mutations, handle unknown with authored fallback, and avoid immediate repeated firing while already above threshold (define crossing/rearm semantics). No mandatory monitor on all needs; use transactional request updates and revalidation on due delivery.
+- R9 (medium): Existing settled capture/translation is suitable if all meaningful continuation, active requirements and pending work are declared. Keep semantic routes (or equivalent progress representation), rebuild derived indices after load before advancement, and reevaluate policy using ordinary transitions. Distinguish dropped caches from authoritative data. Pending transition may exist at save if source is still valid, but no half-handoff.
+- R10 (medium): Periodic sources always run on their phase. Measure empty passes, active-subject traversal and same-instant queue admission overhead before modifying scheduler. Dormancy is optional investigation, not a requirement; if introduced, preserve phase/elapsed semantics, fault handling, save/restore and ordered advancement. A DES population should not incur detailed work or dirty physical rows each movement tick.
+
+### Technical investigation sequence (proposed)
+
+T1: concrete ownership, requirements, efficient membership and transition admission/lifecycle (R4/R5/R6).
+T2: DES journey algorithm, time/structural invalidation, materialization and semantic spatial relevance (R1/R2).
+T3: shared activity movement integration, notification and explicit continuation conversion/obligations (R3/R6).
+T4: typed semantic event publication/consumption/history and reusable threshold monitors (R7/R8).
+T5: policy selection/change detection and scheduling costs, including optional dormancy/retry cadence (R4/R10).
+T6: persistence declarations/checks and mixed-mode accelerated workloads (R5/R9/R10).
+
+Prioritize actual source/test review and concrete mechanisms. Scratchpad only for uncertainty that merits measurement (notably structural route quality/cost, moving candidate indexing and mixed/empty periodic execution). Establish discriminating workloads and hot-path allocation evidence. Do not prescribe a graph migration framework, second spatial authority, automatic resource revocation or aggregate abstractions. Use individual settlers and individual Zombie Survival actors for current evidence; horde examples are historical/future context only.
