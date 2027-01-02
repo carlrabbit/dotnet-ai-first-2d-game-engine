@@ -25,3 +25,12 @@ A7. Spatial materialization and aggregate subjects.
 A8. Persistence and accelerated execution.
 
 Consult operative greenfield simulation, temporal execution, capability composition, activity execution, needs, navigation, decision-making, coordination and persistence contracts plus actual affected sources/tests. Historical research is planning evidence. Do not prepare a ready milestone until material decisions and technical uncertainties are resolved or bounded. No separate event sourcing, geographic region ownership or universal capability interface is implied by these decisions.
+
+## Accepted A1–A4 — 2027-01-02
+
+- A1: Share time-derived, scheduled and periodic mechanisms across fidelities; only introduce distinct execution where representation or behavior warrants it. Reuse activity and decision infrastructure; provide reusable threshold wakeup lifecycle and event-driven progression support. Planning estimates are not authoritative execution.
+- A2: Typed authored semantic events, atomic publication with authoritative changes, explicit consumers and scheduled delivery under existing admission/wave semantics; coalesce reconsideration where appropriate. Selective optional history, separate knowledge disclosure, and persistence or reconstruction of consequential pending deliveries. No universal event sourcing.
+- A3: Shared semantic interactions and voluntary claims across fidelities; spatial and detailed interactions require suitable representations. Claims are not occupancy or guaranteed feasibility. Support coordinated transitions for genuinely coupled responsibilities, not every relationship.
+- A4: Separate current ownership, desired policy and scoped execution requirements. Engine coordinates valid transitions with authored policy; requirements have meaningful lifetimes and observable outcomes. Unmet requirements do not block semantic clock advancement; authored responses govern waiting, retry, alternatives and claim release. No mandatory expiry/revocation or universal dependency solver. Preserve ownership and avoid coordination-induced hidden deadlocks.
+
+Concrete authoring surface, APIs and source-level feasibility remain under investigation. A5–A8 remain open. No implementation authorized.
