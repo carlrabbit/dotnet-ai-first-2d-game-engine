@@ -290,6 +290,46 @@ Suggested order: (1) real preflight and identify reusable code/test seams; (2) f
 
 Reconcile docs/greenfield/persistence.md (primary operative contract), simulation.md, temporal-execution.md, capability-composition.md, activity-execution.md, navigation.md, terrain-content.md, relationships.md, coordination.md, needs.md, inventory.md, decision-making.md, engineering.md and any affected index/contract (inspect actual references). Remove fixed-range blocks, ordinary disk hold, blanket geometry hashing, old Stream budget/Buffer options and false completion claims. Preserve other milestones' behavior, real authored declaration guidance, compatible identity/continuation rules and original scope exclusions. Document commands, error codes, host API example, file ownership, exact compatibility policy, measured resource trade-offs, deferred platform qualifications. Research index and historical findings remain non-authoritative; update milestone index and completion note only on actual delivery.
 
+## Focused correction C1 — planner review of c84c5d8 (2027-01-02)
+
+**Disposition: corrections required.** The delivered architecture, measured key-order traversal choice, logical SQLite record format, recovery model and P1–P8/R01–R08 contracts stand. Prior completion note and valid checks remain historical evidence for unchanged behavior; do not redo SP1, introduce speculative traversal or storage optimization, or replace the accepted architecture. The findings below repair existing requirements, not a scope amendment.
+
+### F01 — Recovery supersession must never delete a named save (high)
+
+**Defect:** `PersistenceSession.Take` accepts any `SavedFile` with matching session and point; `Writer.Supersede` later deletes it. A named save returned by Inspect can therefore be passed as `replaces` and be deleted after the new baseline commits, contrary to P5. AC-06C/AC-12E.
+
+**Repair:** Before acquiring ownership or changing the world, verify that the replacement input identifies an eligible, committed abandoned recovery in the supported recovery namespace, not a named save or ambiguous/unsupported path; revalidate its session/point under the existing exclusive lease before supersession. Refuse with a structured issue and leave the world and both files untouched on rejection. Use existing recovery identity/ownership rules, no generalized filesystem identity service or new save-format requirement. Do not require old and new recovery directories to coincide.
+
+**Verification:** With a disposable named save produced by the real API, load it and call Attach with that inspected named file as replaces; refusal, unchanged named bytes and loadable original state, no tracking left attached, normal gameplay and valid subsequent attach. Also retain the existing abandoned-recovery replacement and live-session refusal tests.
+
+### F02 — Ambiguous commit must not bypass backoff or shutdown (medium–high)
+
+**Defect:** `Writer.Resolve` immediately continues after a successful Reopen even when reading the point keeps failing. This bypasses unresolved state publication, backoff and the stopping check; the worker can repeatedly reopen and prevent orderly shutdown even when all individual operations return. AC-06D/AC-06B.1/AC-07D/AC-12B.
+
+**Repair:** Make commit resolution a bounded attempt per retry cycle, including reopening as necessary, followed by one common unresolved path when the committed point is still unknown. Expose `file.unresolved`, wait with capped backoff without holding the gate over I/O and honor stop promptly between returning I/O operations. Keep the outstanding batch and captured keys owned and no further database writes or capture publication while the outcome is unresolved. When readable, reconcile only the verified prior or selected point, acknowledge metadata exactly once if committed, otherwise union captured keys back with later changes before releasing the slot. Neither ordinary advancement nor writes are blocked by resolution. Existing intentional explicit-save pin and timeout semantics remain. No guarantee to interrupt a genuinely hung OS call.
+
+**Verification:** Deterministic fault injection at the commit-outcome read/reopen seam, not only a throw after COMMIT. Exercise read repeatedly failing despite reopen succeeding: observable issue, bounded retry frequency, no overtaking capture, continued ordinary advancement and newer writes. Restore readability, establish whether selected or prior point actually committed and verify subsequent recovery with independent state oracle, including overlapping dirty keys and metadata; test both outcomes where feasible using the existing transaction injection seams. Separate persistent-unreadability case: End/Dispose exits when operations return, does not claim a save success, and releases pause/ownership according to P5. Retain the existing readable-ambiguity test.
+
+### F03 — Validate logical invariants of restored records (medium–high)
+
+**Defect:** `Load.cs` (ReadRequestSlots/Record/Translation.Fields) validates lengths and generations but bypasses normal scheduling checks and copies enum values without checking semantics. A checksum-valid malformed file can restore due work at/before the purported settled instant; duplicate insertion numbers within a queue are not checked. AC-12H/P4/P6.
+
+**Repair:** Validate request due instants against the settled-point guarantee for scheduled queues (use actual coordinator/work-source semantics rather than inventing rules for inert data); reject duplicate insertion identities within a queue, retain legitimate distinct ordering. Ensure a successfully loaded world represents a settled point. Validate persisted enum values where the stored type has a defined legal representation, preserving legitimate flags combinations, sentinels and explicitly supported authored representations; distinguish schema compatibility from value validity. Do not require blanket Enum.IsDefined for every value, introduce game rules or discard/repair malformed state. Report actionable structured file.damaged/state.invalid issues, preserve original files and running worlds. Follow existing author/type contracts, no new migration or general validation framework.
+
+**Verification:** Add focused real SQLite tamper regressions with recomputed CRC for impossible due time, duplicate insertion numbers and an invalid value in a representative closed enum, along with valid flags/sentinels where applicable. Assert structured refusal, unchanged source, and valid fresh-world continuation including request order. Existing malformed/round-trip/compatibility/continuation checks remain.
+
+### F04 — Complete allocation and ownership evidence (medium)
+
+**Defect:** `MemoryTests.Least` stops on the first zero allocation sample or selects the minimum, contrary to P8's explicit no-minimum-only evidence. AC-10A/AC-10B.1/AC-12I are not established by that helper. AC-12E was marked done with an in-process held-file stand-in rather than the required competing independent publishers.
+
+**Repair and verification:**
+- Replace minimum/early-exit allocation acceptance with fixed, adequately warmed repeated samples of actual detached and attached mutation and capture/encoding/writer workload. Report sample count, operation count, totals/distribution and recurring bytes; include worker thread. If shared runtime/executor noise is material, characterize it with a controlled baseline or controlled isolated disposable harness, distinguish incidental thread/runtime costs from actual persistence allocations, and state limits. No cherry-picking or masking recurring allocations; investigate and fix persistence-attributable recurring allocations at established capacity. No new wall-time threshold, no requirement to rerun unrelated full timing matrix.
+- Use the existing native child-process mechanism: two independent actual sessions publish to the same disposable destination. Hold the first after acquiring its destination ownership (deterministic barrier), attempt the second and verify serialized or structured refusal, unchanged checked file until legitimate publication, correct final selected point, no cross-session temp cleanup or lock-file interference. Verify follow-up successful publication after release. Preserve local Windows supported-path boundary and existing alias tests; no SUBST/link-race or power-loss qualification added.
+
+### Focused completion
+
+Reconcile reopened ledger obligations against C1 with actual evidence; no new IDs. Run Release build and the complete persistence suite on Windows, affected durable suites by actual change impact (especially Simulation if core scheduling/restore hooks change); repeat prior broad verification only where invalidated, record exact commands/results and revised allocation measurements. Sync operative persistence documentation (correct limitations and claims, named replacement refusal) and other contracts only where changed; retain historical rework results distinguished from correction. No new research or additional planning gate. Return the existing PR for planner review; do not merge.
+
 ## Completion note
 
 Rework delivered 2027-01-02 on PR #51, from planning baseline `1f25987d`, and returned for planner review. Nothing is merged. The implementation at `4d49d034` and its results are not used as evidence; its persistence code was replaced.
@@ -317,3 +357,5 @@ Rework delivered 2027-01-02 on PR #51, from planning baseline `1f25987d`, and re
 - Two publishers of one destination are shown with a held lock file in one process, not with two running games. Aliases made by `SUBST` drives or by changing links during a save are not covered.
 - A checksum-valid file may state a large sequence capacity within the format's classes; running out of memory is reported as an issue.
 - Linux, NativeAOT and power loss are not qualified.
+
+**Planner disposition 2027-01-02 (C1):** review of `c84c5d878532a27751a0a2f6271eea87d549397f` found F01–F04 above. Previous completion claims are not acceptance; affected obligations reopened for targeted correction. No corrective production work or tests by planner.
