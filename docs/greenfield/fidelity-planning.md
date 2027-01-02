@@ -34,3 +34,12 @@ Consult operative greenfield simulation, temporal execution, capability composit
 - A4: Separate current ownership, desired policy and scoped execution requirements. Engine coordinates valid transitions with authored policy; requirements have meaningful lifetimes and observable outcomes. Unmet requirements do not block semantic clock advancement; authored responses govern waiting, retry, alternatives and claim release. No mandatory expiry/revocation or universal dependency solver. Preserve ownership and avoid coordination-induced hidden deadlocks.
 
 Concrete authoring surface, APIs and source-level feasibility remain under investigation. A5–A8 remain open. No implementation authorized.
+
+## Accepted authoring model — 2027-01-02
+
+- Authors compose available execution models, define standing fidelity policies, declare scoped execution requirements, author semantic conversion for novel representations, and choose gameplay responses to unavailable execution. Ordinary content using existing capabilities should need no fidelity-specific plumbing.
+- Provide standing policies, explicit transition requests and scoped execution requirements. Policies may use spatial relevance, attention, activity or other authored conditions; support efficient selection/change detection and hysteresis without requiring author-written global scans. Explicit requests do not bypass transition feasibility or ownership. Reevaluate current policy and remaining requirements on release rather than restoring previous fidelity.
+- Engine owns coordination, requirement lifetimes, standard representation transitions and inspectable reasons/outcomes; authors control preferences, reconciliation policy and gameplay responses. Declarative by default, imperative where useful; no mandatory omniscient central controller.
+- Standard movement execution models and transitions should be reusable; specialized aggregate algorithms require authored behavior, membership, meaningful state and conversion semantics. Compose rather than duplicate shared capabilities.
+- Priority-based selection is a possible authoring direction; automatic performance-budget control is not approved absent concrete need. Performance preferences must not silently override execution prerequisites.
+- Illustrative C# authoring examples are not finalized API contracts. A5–A8 and technical feasibility remain open.
